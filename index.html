@@ -94,6 +94,18 @@ const data=[['1042-A','أحمد محمود السيد عبد الرحمن','رج
 const tariffs=[5000,4000,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500];
 const dailyRate=600;
 const money=n=>new Intl.NumberFormat('ar-EG').format(n)+' ج.م';
+function renderWeekly(){
+ const body=document.getElementById('weeklyRows');if(!body)return;
+ body.innerHTML=data.map((p,i)=>'<tr><td>'+p[1]+'<br><small>'+p[0]+'</small></td><td><input id="wm'+i+'" placeholder="وصف الوجبة"></td><td><input id="wa'+i+'" type="number" min="0" placeholder="المبلغ"></td><td>'+(p[2].includes('حريم')?'غير مطبق':'<input id="wh'+i+'" type="number" min="0" placeholder="مبلغ الحلاقة">')+'</td><td><button onclick="saveWeekly('+i+')">حفظ</button></td></tr>').join('');
+}
+function saveWeekly(i){
+ const meal=document.getElementById('wm'+i).value.trim(),amount=Number(document.getElementById('wa'+i).value||0),hair=document.getElementById('wh'+i),hairAmount=hair?Number(hair.value||0):0;
+ if(!meal&&!amount&&!hairAmount){alert('أدخل بيانات الوجبة أو الحلاقة أولًا');return}
+ if(amount<0||hairAmount<0){alert('المبلغ لا يمكن أن يكون سالبًا');return}
+ alert('تم تسجيل الإضافة تجريبيًا فقط — لا ترحيل فعلي قبل ربط قاعدة البيانات.');
+ document.getElementById('wm'+i).value='';document.getElementById('wa'+i).value='';if(hair)hair.value='';
+}
+function saveAllWeekly(){let n=0;data.forEach((p,i)=>{const m=document.getElementById('wm'+i),a=document.getElementById('wa'+i),h=document.getElementById('wh'+i);if(m&&(m.value.trim()||Number(a.value||0)||(h&&Number(h.value||0))))n++});if(!n){alert('لا توجد بيانات للحفظ');return}alert('تم التحقق من '+n+' حالات تجريبيًا. لا يتم تفريغ البيانات قبل الحفظ الفعلي.');}
 function draw(a=data){
  document.getElementById('rows').innerHTML=a.map(x=>'<tr><td>'+x[1]+'</td><td>'+x[0]+'</td><td>'+x[5]+'</td><td><button onclick="page(\'finance\')">فتح الملف</button></td></tr>').join('');
  const count=document.getElementById('patientCount');if(count)count.textContent=a.length+' حالات';
@@ -170,5 +182,5 @@ function register(){
  if((document.getElementById('initialStayMethod').value==='رقمي'&&stay>0&&!document.getElementById('initialStayReceipt').value.trim())||(document.getElementById('initialCanteenMethod').value==='رقمي'&&canteen>0&&!document.getElementById('initialCanteenReceipt').value.trim())){alert('رقم المعاملة مطلوب للدفع الرقمي');return}
  alert('تم التحقق من بيانات التسجيل تجريبيًا فقط. لا يتم حفظ بيانات فعلية قبل ربط قاعدة البيانات.');
 }
-draw();calculate();
+draw();renderWeekly();calculate();
 </script></body></html>
