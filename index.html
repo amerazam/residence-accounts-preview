@@ -31,7 +31,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 .footer-actions{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:15px}.footer-actions .right{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:900px){.patient-data{grid-template-columns:repeat(2,1fr);row-gap:14px}.patient-data>div:nth-child(2){border-left:0}.account-grid,.lower-grid{grid-template-columns:1fr}}
 @media(max-width:600px){main{padding:0 10px;margin:12px auto}header{padding:10px 12px;height:auto}header h2{font-size:14px}.fin-title{display:block}.fin-title h2{font-size:18px}.patient-data{grid-template-columns:1fr 1fr;padding:12px 4px}.patient-data>div{padding:0 9px}.patient-data>div:nth-child(2){border-left:0}.stats{grid-template-columns:1fr}.payment-grid{grid-template-columns:1fr}.payment-row{grid-template-columns:1fr 1fr}.payment-row .field:last-child{grid-column:1/-1}.quick-row{grid-template-columns:1fr 1fr}.quick-row label{grid-column:1/-1}.quick-row button{grid-column:2}.footer-actions{display:block}.footer-actions .right{margin-bottom:10px}nav button{flex:1}}
-@media print{nav,.footer-actions button,.card-head button{display:none!important}body{background:#fff}main{max-width:none;margin:0;padding:0}.card{box-shadow:none;break-inside:avoid}}
+#dailyCanteenTable th{background:#f0f3f6;text-align:center;white-space:normal;font-size:12px;border:1px solid #e1e6eb}#dailyCanteenTable td{border:1px solid #e7ece9;text-align:center;padding:7px 5px}#dailyCanteenTable input[type=number]{width:46px;text-align:center;padding:5px;height:32px}#dailyCanteenTable input[type=text]{width:105px;height:32px}#dailyCanteenTable input[type=checkbox]{width:16px;height:16px;accent-color:#28734b}#dailyCanteenTable .patient-cell{text-align:right;white-space:nowrap;min-width:145px}#dailyCanteenTable .code-cell{white-space:nowrap;min-width:82px}@media print{nav,.footer-actions button,.card-head button{display:none!important}body{background:#fff}main{max-width:none;margin:0;padding:0}.card{box-shadow:none;break-inside:avoid}}
 </style></head>
 <body>
 <header><h2>دار الحياة | حسابات الإقامة</h2><div>نموذج تفاعلي تجريبي — بيانات وأسعار توضيحية فقط</div></header>
@@ -100,7 +100,17 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <div class="card" style="margin-top:14px"><h3>استثناء الخروج الطبي المبكر</h3><p>للمالك فقط، عند خروج الحالة في نفس يوم الدخول أو اليوم التالي بأمر المستشفى لسبب طبي عضوي يمنع الإقامة. يُعاد كامل المدفوع في حساب الإقامة، وتُسوى حسابات الكانتين والتأمين بصورة مستقلة، مع تسجيل العملية في سجل التدقيق.</p><label class="field">سبب الخروج الطبي (اختياري)<input id="medicalExitReason"></label><p class="muted">هذا النموذج لا يفعّل الاستثناء ولا يثبت الصلاحية؛ يلزم تسجيل دخول وصلاحيات فعلية قبل التنفيذ.</p></div>
 </section>
 <section id="exitSuccess"><div class="card"><h3>تم خروج الحالة بنجاح</h3><p>اسم المريض: <strong id="successPatientName">—</strong></p><p>مدة الإقامة: <strong id="successStayDuration">—</strong></p><p>كود المريض: <strong id="successPatientCode">—</strong></p><div class="actions"><button onclick="window.print()">طباعة كشف حساب الحالة</button><button class="secondary" onclick="page('finance')">عرض ملف الحالة</button><button class="secondary" onclick="page('home')">العودة للقائمة الرئيسية</button></div><p class="muted">المعاينة شكلية فقط؛ لا يتم اعتماد خروج أو حفظ معاملات فعلية.</p></div></section>
-<section id="canteen"><div class="card"><h3>إضافة كانتين يومي</h3><p class="muted">الأسعار من قائمة الإدارة؛ أدخل الكميات فقط. التسجيل تجريبي حتى ربط قاعدة البيانات.</p><div style="overflow-x:auto"><table><thead><tr><th>المريض / الكود</th><th>الأصناف والكميات</th><th>حفظ</th></tr></thead><tbody id="canteenRows"></tbody></table></div><div class="actions"><button onclick="saveAllCanteen()">حفظ جماعي</button><button class="secondary" onclick="page('home')">الرئيسية</button></div></div><div class="card"><h3>كشف الكانتين اليومي</h3><table><thead><tr><th>اسم المريض</th><th>المشروبات</th><th>المسحوبات</th><th>الاتفاق اليومي</th></tr></thead><tbody id="canteenReport"></tbody></table><button class="secondary" onclick="window.print()">طباعة / PDF</button></div></section>
+<section id="canteen">
+<div class="fin-title"><div><div class="meta">الرئيسية　/　الاستقبال والكانتين　/　إضافة الكانتين اليومي</div><h2>إضافة الكانتين اليومي</h2><div class="meta">تسجيل الاستهلاكات والطلبات اليومية للمرضى المقيمين في الكانتين والبوفية</div></div><div class="actions" style="margin-top:0"><label class="field">تاريخ الكانتين<input id="canteenDate" type="date"></label><label class="field">الفترة<select id="canteenPeriod"><option>اليومية</option></select></label><button class="secondary" onclick="page('home')">رجوع إلى الرئيسية</button></div></div>
+<div class="card" style="padding:12px;overflow-x:auto">
+<table id="dailyCanteenTable" style="min-width:1180px">
+<thead>
+<tr><th colspan="2">أسماء المرضى المقيمين</th><th colspan="2">البوفيه</th><th colspan="3">السجائر</th><th colspan="6">الكانتين</th><th colspan="2">أخرى</th></tr>
+<tr><th>كود المريض</th><th>اسم المريض</th><th>شاي / أعشاب</th><th>قهوة / نسكافيه</th><th>L&amp;M</th><th>K</th><th>M</th><th>شبسي</th><th>عصير</th><th>ساقع صغير</th><th>ساقع عائلي كبير</th><th>مياه صغيرة</th><th>مياه كبيرة</th><th>القيمة بالجنيه</th><th>البيان / الملاحظات</th></tr>
+</thead><tbody id="canteenRows"></tbody></table>
+<div class="footer-actions"><div class="muted">ملاحظة: يتم احتساب الأسعار تلقائيًا بناءً على قائمة أسعار الكانتين المعتمدة من الإدارة.</div><div class="right"><button class="secondary" onclick="exportCanteen()">تصدير كشف الكانتين (Excel)</button><button onclick="saveAllCanteen()">حفظ الكانتين اليومي　✓</button></div></div>
+</div>
+</section>
 </main>
 <script>
 const data=[['1042-A','أحمد محمود السيد عبد الرحمن','رجال / نفسي','فردي','01012345678','26/11/2026'],['1038-B','محمد إبراهيم علي السعيد','رجال / نفسي','زوجي','01022334455','02/12/2026'],['1025-A','مصطفى كمال السيد النجار','رجال / تأهيل','فردي','01033445566','10/12/2026'],['1048-S','نورهان عادل أحمد الشامي','حريم','VIP','01044556677','18/12/2026']];
@@ -117,10 +127,21 @@ function validateExit(){
 }
 function renderCanteen(){
  const body=document.getElementById('canteenRows');if(!body)return;
- body.innerHTML=data.map((p,i)=>'<tr><td>'+p[1]+'</td><td><textarea id="ci'+i+'" placeholder="الأصناف والكميات"></textarea></td><td><button onclick="saveCanteen('+i+')">حفظ</button></td></tr>').join('');
+ const qty=(id)=>'<input type="number" min="0" step="1" id="'+id+'" value="0" aria-label="الكمية">';
+ const cig=(id)=>'<input type="checkbox" id="'+id+'" aria-label="اختيار نوع السجائر">';
+ body.innerHTML=data.map((p,i)=>'<tr><td class="code-cell">'+p[0]+'</td><td class="patient-cell">'+p[1]+'</td><td>'+qty('ctea'+i)+'</td><td>'+qty('ccoffee'+i)+'</td><td>'+cig('clm'+i)+'</td><td>'+cig('ck'+i)+'</td><td>'+cig('cm'+i)+'</td><td>'+qty('cchips'+i)+'</td><td>'+qty('cjuice'+i)+'</td><td>'+qty('csmall'+i)+'</td><td>'+qty('cfamily'+i)+'</td><td>'+qty('cwaterS'+i)+'</td><td>'+qty('cwaterL'+i)+'</td><td><input type="number" min="0" id="cotherAmount'+i+'" placeholder="-" /></td><td><input type="text" id="cotherNote'+i+'" placeholder="البيان / الملاحظات"></td></tr>').join('');
 }
-function saveCanteen(i){const x=document.getElementById('ci'+i);if(!x||!x.value.trim()){alert('أدخل الأصناف والكميات');return}alert('تجريبي فقط: لم يتم ترحيل مبالغ فعلية.')}
-function saveAllCanteen(){alert('الحفظ الجماعي تجريبي فقط حتى ربط قاعدة البيانات.')}
+function saveAllCanteen(){
+ const hasData=data.some((p,i)=>['ctea','ccoffee','cchips','cjuice','csmall','cfamily','cwaterS','cwaterL'].some(prefix=>Number(document.getElementById(prefix+i)?.value||0)>0)||['clm','ck','cm'].some(prefix=>document.getElementById(prefix+i)?.checked)||Number(document.getElementById('cotherAmount'+i)?.value||0)>0||document.getElementById('cotherNote'+i)?.value.trim());
+ if(!hasData){alert('لا توجد بيانات كانتين مدخلة للحفظ.');return}
+ alert('تم التحقق من بيانات الكانتين تجريبيًا فقط. لا يتم ترحيل أي مبالغ فعلية قبل ربط قاعدة البيانات.');
+}
+function exportCanteen(){
+ const headers=['كود المريض','اسم المريض','شاي / أعشاب','قهوة / نسكافيه','L&M','K','M','شبسي','عصير','ساقع صغير','ساقع عائلي كبير','مياه صغيرة','مياه كبيرة','القيمة بالجنيه','البيان / الملاحظات'];
+ const rows=data.map((p,i)=>[p[0],p[1],document.getElementById('ctea'+i).value,document.getElementById('ccoffee'+i).value,...['clm','ck','cm'].map(x=>document.getElementById(x+i).checked?'نعم':'لا'),...['cchips','cjuice','csmall','cfamily','cwaterS','cwaterL'].map(x=>document.getElementById(x+i).value),document.getElementById('cotherAmount'+i).value,document.getElementById('cotherNote'+i).value]);
+ const csv='\\uFEFF'+[headers,...rows].map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');
+ const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='daily-canteen.csv';a.click();URL.revokeObjectURL(url);
+}
 function renderWeekly(){
  const body=document.getElementById('weeklyRows');if(!body)return;
  body.innerHTML=data.map((p,i)=>'<tr><td>'+p[1]+'<br><small>'+p[0]+'</small></td><td><input id="wm'+i+'" placeholder="وصف الوجبة"></td><td><input id="wa'+i+'" type="number" min="0" placeholder="المبلغ"></td><td>'+(p[2].includes('حريم')?'غير مطبق':'<input id="wh'+i+'" type="number" min="0" placeholder="مبلغ الحلاقة">')+'</td><td><button onclick="saveWeekly('+i+')">حفظ</button></td></tr>').join('');
