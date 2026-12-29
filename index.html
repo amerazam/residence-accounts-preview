@@ -95,7 +95,7 @@ const tariffs=[5000,4000,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,
 const dailyRate=600;
 const money=n=>new Intl.NumberFormat('ar-EG').format(n)+' ج.م';
 function draw(a=data){
- document.getElementById('rows').innerHTML=a.map(x=>'<tr><td>'+x[1]+'</td><td>'+x[0]+'</td><td>'+x[5]+'</td><td><button onclick="openPatient(\\''+x[1]+' — '+x[0]+'\\')">فتح الملف</button></td></tr>').join('');
+ document.getElementById('rows').innerHTML=a.map(x=>'<tr><td>'+x[1]+'</td><td>'+x[0]+'</td><td>'+x[5]+'</td><td><button onclick="page(\'finance\')">فتح الملف</button></td></tr>').join('');
  const count=document.getElementById('patientCount');if(count)count.textContent=a.length+' حالات';
 }
 function openPatient(label){document.getElementById('patientName').textContent=label;page('finance');calculate()}
