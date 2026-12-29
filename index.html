@@ -128,6 +128,25 @@ function quickExpense(type,amountId,descId,extraId){
  alert('تمت إضافة '+type+' تجريبيًا فقط — '+amount+' ج.م');
  [amountId,descId].concat(extraId?[extraId]:[]).forEach(id=>document.getElementById(id).value='');
 }
-function register(){if(!document.getElementById('name').value||!/^\d{14}$/.test(document.getElementById('nid').value)){alert('أدخل الاسم والرقم القومي المكون من 14 رقمًا');return}alert('تم التسجيل تجريبيًا فقط');page('finance')}
+function parseNationalId(){
+ const v=document.getElementById('nid').value,notice=document.getElementById('nidNotice');
+ if(!/^\d{14}$/.test(v)){['birthDate','age','gender'].forEach(id=>document.getElementById(id).value='');notice.textContent='';return}
+ const century=v[0]==='2'?1900:v[0]==='3'?2000:null,yy=Number(v.slice(1,3)),mm=Number(v.slice(3,5)),dd=Number(v.slice(5,7));
+ if(!century||mm<1||mm>12||dd<1||dd>31){notice.textContent='تعذر التحقق من تاريخ الميلاد في الرقم القومي.';return}
+ const date=new Date(century+yy,mm-1,dd);
+ if(date.getFullYear()!==century+yy||date.getMonth()!==mm-1||date.getDate()!==dd){notice.textContent='تاريخ الميلاد المستخرج غير صحيح.';return}
+ const today=new Date(),age=today.getFullYear()-date.getFullYear()-((today.getMonth()<date.getMonth()||(today.getMonth()===date.getMonth()&&today.getDate()<date.getDate()))?1:0);
+ document.getElementById('birthDate').value=date.getFullYear()+'-'+String(mm).padStart(2,'0')+'-'+String(dd).padStart(2,'0');document.getElementById('age').value=age+' سنة';document.getElementById('gender').value=Number(v[12])%2?'ذكر':'أنثى';
+ notice.textContent=age<16?'تنبيه: عمر المريض أقل من 16 سنة، ويمكن استكمال التسجيل.':'';
+}
+function register(){
+ const nid=document.getElementById('nid').value,parts=['father','grandfather','family'].map(id=>document.getElementById(id).value.trim());
+ if(!/^\d{14}$/.test(nid)||!document.getElementById('birthDate').value){alert('أدخل رقمًا قوميًّا صحيحًا مكونًا من 14 رقمًا');return}
+ if(parts.some(x=>!x)||!document.getElementById('guarantorFull').value.trim()||!/^\d{11}$/.test(document.getElementById('phone').value)){alert('استكمل الاسم وبيانات الضامن ورقم الهاتف المكون من 11 رقمًا');return}
+ const stay=Number(document.getElementById('initialStay').value||0),canteen=Number(document.getElementById('initialCanteen').value||0);
+ if((stay>0&&!document.getElementById('initialStayMethod').value)||(canteen>0&&!document.getElementById('initialCanteenMethod').value)){alert('حدد وسيلة دفع كل مبلغ تم إدخاله');return}
+ if((document.getElementById('initialStayMethod').value==='رقمي'&&stay>0&&!document.getElementById('initialStayReceipt').value.trim())||(document.getElementById('initialCanteenMethod').value==='رقمي'&&canteen>0&&!document.getElementById('initialCanteenReceipt').value.trim())){alert('رقم المعاملة مطلوب للدفع الرقمي');return}
+ alert('تم التحقق من بيانات التسجيل تجريبيًا فقط. لا يتم حفظ بيانات فعلية قبل ربط قاعدة البيانات.');
+}
 draw();calculate();
 </script></body></html>
