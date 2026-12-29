@@ -107,6 +107,14 @@ const data=[['1042-A','أحمد محمود السيد عبد الرحمن','رج
 const tariffs=[5000,4000,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500];
 const dailyRate=600;
 const money=n=>new Intl.NumberFormat('ar-EG').format(n)+' ج.م';
+function validateExit(){
+ const ids=['exitStayDebt','exitCanteenDebt','exitStayPaid','exitCanteenPaid','exitDeposit'];
+ const v=ids.map(id=>Number(document.getElementById(id).value||0));
+ if(v.some(n=>!Number.isFinite(n)||n<0)){document.getElementById('exitValidation').textContent='تحقق من المبالغ؛ لا تقبل قيم سالبة.';return}
+ const stayDue=Math.max(0,v[0]-v[2]),canteenDue=Math.max(0,v[1]-v[3]);
+ if(stayDue>0||canteenDue>0){document.getElementById('exitValidation').textContent='لا يمكن إتمام الخروج العادي. المتبقي للإقامة: '+money(stayDue)+' — المتبقي للكانتين: '+money(canteenDue)+'.';return}
+ document.getElementById('exitValidation').textContent='الحسابان مستوفيان وفق القيم المدخلة تجريبيًا. لا يتم اعتماد الخروج أو رد التأمين فعليًا قبل ربط قاعدة البيانات والتحقق من الصلاحيات.';
+}
 function renderCanteen(){
  const body=document.getElementById('canteenRows');if(!body)return;
  body.innerHTML=data.map((p,i)=>'<tr><td>'+p[1]+'</td><td><textarea id="ci'+i+'" placeholder="الأصناف والكميات"></textarea></td><td><button onclick="saveCanteen('+i+')">حفظ</button></td></tr>').join('');
