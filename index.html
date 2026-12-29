@@ -94,6 +94,12 @@ const data=[['1042-A','أحمد محمود السيد عبد الرحمن','رج
 const tariffs=[5000,4000,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500];
 const dailyRate=600;
 const money=n=>new Intl.NumberFormat('ar-EG').format(n)+' ج.م';
+function renderCanteen(){
+ const body=document.getElementById('canteenRows');if(!body)return;
+ body.innerHTML=data.map((p,i)=>'<tr><td>'+p[1]+'</td><td><textarea id="ci'+i+'" placeholder="الأصناف والكميات"></textarea></td><td><button onclick="saveCanteen('+i+')">حفظ</button></td></tr>').join('');
+}
+function saveCanteen(i){const x=document.getElementById('ci'+i);if(!x||!x.value.trim()){alert('أدخل الأصناف والكميات');return}alert('تجريبي فقط: لم يتم ترحيل مبالغ فعلية.')}
+function saveAllCanteen(){alert('الحفظ الجماعي تجريبي فقط حتى ربط قاعدة البيانات.')}
 function renderWeekly(){
  const body=document.getElementById('weeklyRows');if(!body)return;
  body.innerHTML=data.map((p,i)=>'<tr><td>'+p[1]+'<br><small>'+p[0]+'</small></td><td><input id="wm'+i+'" placeholder="وصف الوجبة"></td><td><input id="wa'+i+'" type="number" min="0" placeholder="المبلغ"></td><td>'+(p[2].includes('حريم')?'غير مطبق':'<input id="wh'+i+'" type="number" min="0" placeholder="مبلغ الحلاقة">')+'</td><td><button onclick="saveWeekly('+i+')">حفظ</button></td></tr>').join('');
@@ -182,5 +188,5 @@ function register(){
  if((document.getElementById('initialStayMethod').value==='رقمي'&&stay>0&&!document.getElementById('initialStayReceipt').value.trim())||(document.getElementById('initialCanteenMethod').value==='رقمي'&&canteen>0&&!document.getElementById('initialCanteenReceipt').value.trim())){alert('رقم المعاملة مطلوب للدفع الرقمي');return}
  alert('تم التحقق من بيانات التسجيل تجريبيًا فقط. لا يتم حفظ بيانات فعلية قبل ربط قاعدة البيانات.');
 }
-draw();renderWeekly();calculate();
+draw();renderWeekly();renderCanteen();calculate();
 </script></body></html>
