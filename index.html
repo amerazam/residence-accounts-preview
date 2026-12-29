@@ -4,7 +4,34 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>دار الحياة | حسابات الإقامة</title>
 <style>
-*{box-sizing:border-box}body{font-family:Tahoma,Arial;background:#f4f6f5;color:#20352a;margin:0}header{background:#174b3a;color:#fff;padding:18px 22px}main{max-width:1000px;margin:22px auto;padding:12px}.card{background:#fff;border:1px solid #dce4df;border-radius:12px;padding:18px;margin:12px 0;box-shadow:0 2px 8px #193b2710}button{background:#174b3a;color:white;border:0;padding:10px 16px;border-radius:8px;cursor:pointer}input,select{padding:10px;border:1px solid #cbd5cf;border-radius:8px;max-width:100%}nav{display:flex;gap:8px;flex-wrap:wrap}section{display:none}section.active{display:block}.muted{color:#66736a;font-size:13px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.field{display:flex;flex-direction:column;gap:6px;margin:8px 0}.value{font-size:22px;font-weight:bold;color:#174b3a}.notice{background:#f0f6f2;border-right:4px solid #39815e;padding:12px;border-radius:8px;margin:12px 0}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #ddd;text-align:right}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+:root{--green:#245b48;--green2:#eaf3ee;--blue:#294b91;--ink:#26332d;--muted:#6e7b74;--line:#d9e0dc;--bg:#f7f8fa;--red:#a34c4c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Tahoma,Arial,sans-serif;font-size:14px;line-height:1.65}
+header{height:64px;background:#fff;color:var(--ink);padding:10px max(5%,calc((100% - 1380px)/2));border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px}
+header h2{font-size:17px;margin:0;color:var(--green)}header div{font-size:12px;color:var(--muted)}
+main{max-width:1420px;margin:22px auto;padding:0 24px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}
+button{font-family:inherit;font-size:13px;background:var(--blue);color:#fff;border:1px solid var(--blue);padding:8px 13px;border-radius:7px;cursor:pointer;white-space:nowrap;min-height:36px}
+button:hover{filter:brightness(.94)}button.secondary{background:#fff;color:#4b5c54;border-color:#d4ddd7}button.danger{background:#fff;color:var(--red);border-color:#dfcaca}
+input,select{font-family:inherit;font-size:13px;padding:8px 10px;border:1px solid #cfd8d2;border-radius:7px;background:#fff;color:var(--ink);width:100%;min-width:0;height:36px}
+input:focus,select:focus{outline:2px solid #dcebe3;border-color:#7aa48f}
+section{display:none}section.active{display:block}.muted{color:var(--muted);font-size:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin:0;box-shadow:0 1px 3px #183c2910}
+h3{font-size:16px;margin:0 0 14px}h4{font-size:13px;margin:0 0 8px;color:#35443c}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:5px;margin:0;font-size:12px;color:#4d5c54}
+.value{font-size:22px;font-weight:bold;color:var(--green)}
+.notice{background:var(--green2);border-right:3px solid #6c9a7f;padding:9px 12px;border-radius:6px;margin:10px 0}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;border-bottom:1px solid #e7ece9;text-align:right}
+.fin-title{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:0 0 12px}.fin-title h2{font-size:21px;margin:0 0 3px}.meta{font-size:12px;color:var(--muted)}
+.patient-card{padding:0;overflow:hidden;margin-bottom:18px}.card-head{padding:10px 15px;border-bottom:1px solid var(--line);background:#fbfcfb;display:flex;justify-content:space-between;align-items:center;gap:10px}.card-head h3{margin:0;font-size:14px}
+.patient-data{display:grid;grid-template-columns:repeat(4,1fr);padding:14px 8px}.patient-data>div{padding:0 16px;border-left:1px solid #e6ebe8}.patient-data>div:last-child{border-left:0}.patient-data p{margin:3px 0;font-size:12px}
+.account-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px}.account-card{padding:14px}.account-card h3{margin-bottom:10px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat{padding:9px;background:#f7f9f8;border-radius:7px;min-width:0}.stat span{display:block;color:var(--muted);font-size:11px}.stat strong{font-size:17px;display:block;margin-top:3px}.stat.green{background:#eff8f1}.stat.red{background:#fff1f0}.stat.blue{background:#eef6fc}
+.lower-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:16px}.payment-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.payment-row{display:grid;grid-template-columns:1.1fr .8fr 1.1fr;gap:9px;align-items:end}.payment-block h4{margin-bottom:9px}.payment-block+.payment-block{margin-top:13px;padding-top:12px;border-top:1px solid #edf0ee}.quick-row{display:grid;grid-template-columns:100px 1fr 1fr auto;gap:7px;align-items:center;margin:9px 0}.quick-row label{font-size:12px;font-weight:bold}
+.footer-actions{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:15px}.footer-actions .right{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:900px){.patient-data{grid-template-columns:repeat(2,1fr);row-gap:14px}.patient-data>div:nth-child(2){border-left:0}.account-grid,.lower-grid{grid-template-columns:1fr}}
+@media(max-width:600px){main{padding:0 10px;margin:12px auto}header{padding:10px 12px;height:auto}header h2{font-size:14px}.fin-title{display:block}.fin-title h2{font-size:18px}.patient-data{grid-template-columns:1fr 1fr;padding:12px 4px}.patient-data>div{padding:0 9px}.patient-data>div:nth-child(2){border-left:0}.stats{grid-template-columns:1fr}.payment-grid{grid-template-columns:1fr}.payment-row{grid-template-columns:1fr 1fr}.payment-row .field:last-child{grid-column:1/-1}.quick-row{grid-template-columns:1fr 1fr}.quick-row label{grid-column:1/-1}.quick-row button{grid-column:2}.footer-actions{display:block}.footer-actions .right{margin-bottom:10px}nav button{flex:1}}
+@media print{nav,.footer-actions button,.card-head button{display:none!important}body{background:#fff}main{max-width:none;margin:0;padding:0}.card{box-shadow:none;break-inside:avoid}}
 </style></head>
 <body>
 <header><h2>دار الحياة | حسابات الإقامة</h2><div>نموذج تفاعلي تجريبي — بيانات وأسعار توضيحية فقط</div></header>
@@ -14,38 +41,32 @@
 <section id="new"><div class="card"><h3>تسجيل مريض جديد</h3><p class="muted">هذه شاشة أولية مختصرة؛ يجري استكمالها طبقًا للصورة المرجعية المعتمدة.</p><div class="grid"><label class="field">اسم المريض<input id="name" placeholder="اسم المريض رباعي"></label><label class="field">الرقم القومي<input id="nid" maxlength="14" placeholder="14 رقمًا"></label><label class="field">القسم<select id="dept" onchange="grades()"><option>رجال</option><option>حريم</option></select></label><label class="field">درجة الإقامة<select id="grade"><option>فردي</option><option>زوجي</option><option>جماعي</option><option>VIP</option></select></label><label class="field">الجناح<select id="ward"><option>جناح نفسي</option><option>جناح تأهيل</option></select></label><label class="field">تاريخ الدخول<input id="newAdmission" type="date"></label></div><button onclick="register()">تسجيل المريض</button></div></section>
 
 <section id="finance">
-<div class="card">
-<div class="muted">الرئيسية / الاستقبال / الملف المالي للمريض</div>
-<h2>الملف المالي للمريض — إدارة حسابات الإقامة والكانتين</h2>
-<div class="notice">الكود: <strong id="patientCode">1042-A</strong>　درجة الإقامة: <strong id="patientGrade">فردي (A)</strong>　حالة الحساب: نشط　—　مقيم حاليًا</div>
-<div class="card">
-<div class="actions" style="justify-content:space-between"><h3>بطاقة بيانات المريض والضامن والاتفاق</h3><button onclick="alert('التعديل التجريبي غير متصل بقاعدة بيانات')">تعديل البيانات الأساسية والكانتين</button></div>
-<div class="grid">
-<div><h4>بيانات المريض</h4><p>الاسم: <strong id="patientName">أحمد محمود السيد عبد الرحمن</strong></p><p>كود المريض: 1042-A</p><p>الرقم القومي: 29102031500432</p><p>السن: 35 سنة　النوع: ذكر</p></div>
+<div class="fin-title"><div><h2>الملف المالي للمريض — إدارة حسابات الإقامة والكانتين</h2><div class="meta">الرئيسية / الاستقبال / الملف المالي للمريض</div></div><div class="meta">الكود: <b id="patientCode">1042-A</b>　|　درجة الإقامة: <b id="patientGrade">فردي (A)</b>　|　حالة الحساب: نشط　<span style="color:#39815e">● مقيم حاليًا</span></div></div>
+<div class="card patient-card">
+<div class="card-head"><h3>▤ بطاقة بيانات المريض والضامن والاتفاق</h3><button class="secondary" onclick="alert('التعديل التجريبي غير متصل بقاعدة بيانات')">✎ تعديل البيانات الأساسية والكانتين</button></div>
+<div class="patient-data">
+<div><h4>بيانات المريض</h4><p>الاسم: <b id="patientName">أحمد محمود السيد عبد الرحمن</b></p><p>كود المريض: 1042-A</p><p>الرقم القومي: 29102031500432</p><p>السن: 35 سنة　 النوع: ذكر</p></div>
 <div><h4>الإقامة والأطباء</h4><p>تاريخ الدخول: 26/11/2026</p><p>درجة الإقامة: فردي (A)</p><p>طبيب التحويل: د. سامح عبد العزيز</p><p>طبيب الاستقبال: د. أحمد عبد الجوهري</p></div>
 <div><h4>بيانات الضامن</h4><p>الاسم: محمود السيد عبد الرحمن</p><p>صلة القرابة: الأب / الأم</p><p>رقم التليفون: 01012345678</p></div>
 <div><h4>اتفاق الكانتين</h4><p>السجائر: L&M</p><p>حد الإنفاق اليومي: 50 ج.م</p><p>خدمة الغسيل: غسيل</p><p>الوجبات: وجبتان</p></div>
 </div></div>
 <h3>الحسابات المالية حتى اليوم</h3>
-<div class="grid">
-<div class="card"><h4>حساب الإقامة (محاسبة أسبوعية)</h4><p>مدة الإقامة: <strong>4 أسابيع (باقي 4 أيام)</strong></p><p>تكلفة الإقامة حتى الآن: <strong>20,000 ج.م</strong></p><p>إجمالي المدفوع: <strong style="color:#28734b">15,000 ج.م</strong></p><p>المستحق / المتبقي: <strong style="color:#a43d37">5,000 ج.م</strong></p></div>
-<div class="card"><h4>حساب الكانتين والمصاريف الشخصية</h4><p>تكلفة الكانتين: <strong>1,450 ج.م</strong></p><p>إجمالي المدفوع للكانتين: <strong style="color:#28734b">2,000 ج.م</strong></p><p>الرصيد المتبقي (دائن): <strong style="color:#23618a">+550 ج.م</strong></p><p>حد الإنفاق اليومي: 50 ج.م</p></div>
-<div class="card"><h4>حساب التأمين</h4><p>مبلغ التأمين: <strong>3,000 ج.م</strong></p><p>ضمان مسترد مستقل — لا يُستخدم لسداد مديونية الإقامة أو الكانتين تلقائيًا.</p></div>
+<div class="account-grid">
+<div class="card account-card"><h3>▣ حساب الإقامة (محاسبة أسبوعية)</h3><p class="meta">مدة الإقامة: 4 أسابيع <span style="color:#b47a38">(باقي 4 أيام)</span></p><div class="stats"><div class="stat"><span>تكلفة الإقامة حتى الآن (4 أسابيع)</span><strong>20,000 ج.م</strong></div><div class="stat green"><span>إجمالي المدفوع</span><strong style="color:#28734b">15,000 ج.م</strong></div><div class="stat red"><span>المستحق / المتبقي</span><strong style="color:#a34c4c">5,000 ج.م</strong></div></div></div>
+<div class="card account-card"><h3>▣ حساب الكانتين والمصاريف الشخصية</h3><div class="stats"><div class="stat"><span>تكلفة الكانتين</span><strong>1,450 ج.م</strong></div><div class="stat green"><span>إجمالي المدفوع للكانتين</span><strong style="color:#28734b">2,000 ج.م</strong></div><div class="stat blue"><span>الرصيد المتبقي (دائن)</span><strong style="color:#23618a">+550 ج.م</strong></div></div><p class="meta" style="margin:8px 0 0">الحد اليومي: 50 ج.م</p></div>
 </div>
-<div class="grid">
-<div class="card"><h3>إضافة دفعات مالية جديدة</h3>
-<div class="grid">
-<div><h4>الإقامة</h4><label class="field">المبلغ المدفوع للإقامة (ج.م)<input id="stayPay" type="number" min="0" placeholder="أدخل المبلغ"></label><label class="field">وسيلة الدفع<select id="stayMethod"><option>نقدي</option><option>رقمي</option></select></label><label class="field">رقم الإيصال / المعاملة<input id="stayReceipt" placeholder="أدخل رقم الإيصال"></label></div>
-<div><h4>الكانتين</h4><label class="field">المبلغ المدفوع للكانتين (ج.م)<input id="canteenPay" type="number" min="0" placeholder="أدخل المبلغ"></label><label class="field">وسيلة الدفع<select id="canteenMethod"><option>نقدي</option><option>رقمي</option></select></label><label class="field">رقم الإيصال / المعاملة<input id="canteenReceipt" placeholder="أدخل رقم الإيصال"></label></div>
-</div><button onclick="savePayments()">حفظ وتسجيل الدفعات</button> <button onclick="page('exit')">تصفية وخروج الحالة</button>
-</div>
-<div class="card"><h3>إضافات سريعة ومصاريف</h3>
-<div class="field">وجبة<div class="grid"><input id="mealAmount" type="number" placeholder="المبلغ (ج.م)"><input id="mealDesc" placeholder="وصف الوجبة"><button onclick="quickExpense('وجبة','mealAmount','mealDesc')">إضافة</button></div></div>
-<div class="field">أدوية<div class="grid"><input id="medAmount" type="number" placeholder="المبلغ (ج.م)"><input id="medName" placeholder="اسم الدواء"><input id="medNurse" placeholder="الممرض"><button onclick="quickExpense('أدوية','medAmount','medName','medNurse')">إضافة</button></div></div>
-<div class="field">أخرى<div class="grid"><input id="otherAmount" type="number" placeholder="المبلغ (ج.م)"><input id="otherDesc" placeholder="الوصف"><button onclick="quickExpense('أخرى','otherAmount','otherDesc')">إضافة</button></div></div>
+<div class="lower-grid">
+<div class="card"><h3>▦ إضافة دفعات مالية جديدة</h3><div class="payment-grid">
+<div class="payment-block"><h4>الإقامة</h4><div class="payment-row"><label class="field">المبلغ المدفوع للإقامة (ج.م)<input id="stayPay" type="number" min="0" placeholder="أدخل المبلغ"></label><label class="field">وسيلة الدفع<select id="stayMethod"><option>نقدي</option><option>رقمي</option></select></label><label class="field">رقم الإيصال / المعاملة<input id="stayReceipt" placeholder="أدخل رقم الإيصال"></label></div></div>
+<div class="payment-block"><h4>الكانتين</h4><div class="payment-row"><label class="field">المبلغ المدفوع للكانتين (ج.م)<input id="canteenPay" type="number" min="0" placeholder="أدخل المبلغ"></label><label class="field">وسيلة الدفع<select id="canteenMethod"><option>نقدي</option><option>رقمي</option></select></label><label class="field">رقم الإيصال / المعاملة<input id="canteenReceipt" placeholder="أدخل رقم الإيصال"></label></div></div>
+</div><div class="actions"><button onclick="savePayments()">✓ حفظ وتسجيل الدفعات</button><button class="danger" onclick="page('exit')">⇥ تصفية وخروج الحالة</button></div></div>
+<div class="card"><h3>⚒ إضافات سريعة ومصاريف</h3>
+<div class="quick-row"><label>وجبة</label><input id="mealAmount" type="number" placeholder="المبلغ (ج.م)"><input id="mealDesc" placeholder="وصف الوجبة"><button onclick="quickExpense('وجبة','mealAmount','mealDesc')">إضافة</button></div>
+<div class="quick-row"><label>أدوية</label><input id="medAmount" type="number" placeholder="المبلغ (ج.م)"><input id="medName" placeholder="اسم الدواء"><input id="medNurse" placeholder="الممرض"><button onclick="quickExpense('أدوية','medAmount','medName','medNurse')">إضافة</button></div>
+<div class="quick-row"><label>أخرى</label><input id="otherAmount" type="number" placeholder="المبلغ (ج.م)"><input id="otherDesc" placeholder="الوصف"><button onclick="quickExpense('أخرى','otherAmount','otherDesc')">إضافة</button></div>
 </div></div>
-<div class="actions"><button onclick="page('home')">العودة للرئيسية (شاشة 1)</button><button onclick="alert('عرض تجريبي لمسحوبات الكانتين')">عرض مسحوبات الكانتين</button><button onclick="window.print()">طباعة كشف الحساب (PDF)</button></div>
-</div>
+<div class="footer-actions"><button class="secondary" onclick="page('home')">← العودة للرئيسية (شاشة 1)</button><div class="right"><button class="secondary" onclick="alert('عرض تجريبي لمسحوبات الكانتين')">عرض مسحوبات الكانتين</button><button class="secondary" onclick="window.print()">▣ طباعة كشف الحساب (PDF)</button></div></div>
+<div class="notice">حساب التأمين مستقل عن الإقامة والكانتين: مبلغ ضمان مسترد، ولا يُستخدم تلقائيًا لسداد المديونيات. تفاصيله تُراجع في تسوية الخروج.</div>
 </section>
 <section id="exit"><div class="card"><h3>التصفية والخروج</h3><p>تكلفة الإقامة عند التصفية: <strong id="exitCost">—</strong></p><p id="exitDetail" class="muted"></p><p>تُراجع مديونية الإقامة والكانتين كلٌّ على حدة. لا يتم الخروج العادي قبل تسويتهما بالكامل، والتأمين مستقل.</p><button onclick="calculate();alert('عرض تجريبي فقط — لا توجد معاملة مالية حقيقية')">تأكيد التصفية وإثبات خروج الحالة (تجريبي)</button></div></section>
 <section id="canteen"><div class="card"><h3>الكانتين اليومي</h3><p>نموذج توضيحي — سيتم استكمال شاشة الأصناف والكميات والحفظ الفردي والجماعي طبقًا للمرجع المعتمد.</p><p><input placeholder="اسم الصنف"> <input type="number" placeholder="الكمية"></p><button onclick="alert('حفظ تجريبي فقط')">حفظ</button></div><div class="card"><h3>كشف الكانتين اليومي</h3><table><tr><th>اسم المريض</th><th>المشروبات</th><th>المسحوبات</th><th>الاتفاق اليومي</th></tr><tr><td>أحمد محمود السيد</td><td></td><td></td><td>—</td></tr><tr><td>محمد إبراهيم علي</td><td></td><td></td><td>—</td></tr></table></div></section>
