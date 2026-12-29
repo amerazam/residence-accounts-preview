@@ -90,13 +90,16 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <section id="canteen"><div class="card"><h3>الكانتين اليومي</h3><p>نموذج توضيحي — سيتم استكمال شاشة الأصناف والكميات والحفظ الفردي والجماعي طبقًا للمرجع المعتمد.</p><p><input placeholder="اسم الصنف"> <input type="number" placeholder="الكمية"></p><button onclick="alert('حفظ تجريبي فقط')">حفظ</button></div><div class="card"><h3>كشف الكانتين اليومي</h3><table><tr><th>اسم المريض</th><th>المشروبات</th><th>المسحوبات</th><th>الاتفاق اليومي</th></tr><tr><td>أحمد محمود السيد</td><td></td><td></td><td>—</td></tr><tr><td>محمد إبراهيم علي</td><td></td><td></td><td>—</td></tr></table></div></section>
 </main>
 <script>
-const data=[['1042-A','أحمد محمود السيد عبد الرحمن','رجال / نفسي','فردي'],['1038-B','محمد إبراهيم علي السعيد','رجال / نفسي','زوجي'],['1025-A','مصطفى كمال السيد النجار','رجال / تأهيل','فردي'],['1048-S','نورهان عادل أحمد الشامي','حريم','VIP']];
+const data=[['1042-A','أحمد محمود السيد عبد الرحمن','رجال / نفسي','فردي','01012345678','26/11/2026'],['1038-B','محمد إبراهيم علي السعيد','رجال / نفسي','زوجي','01022334455','02/12/2026'],['1025-A','مصطفى كمال السيد النجار','رجال / تأهيل','فردي','01033445566','10/12/2026'],['1048-S','نورهان عادل أحمد الشامي','حريم','VIP','01044556677','18/12/2026']];
 const tariffs=[5000,4000,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500];
 const dailyRate=600;
 const money=n=>new Intl.NumberFormat('ar-EG').format(n)+' ج.م';
-function draw(a=data){document.getElementById('rows').innerHTML=a.map(x=>'<tr><td>'+x[0]+'</td><td>'+x[1]+'</td><td>'+x[2]+'</td><td>'+x[3]+'</td><td><button onclick="openPatient(\''+x[1]+' — '+x[0]+'\')">فتح ملف المريض</button></td></tr>').join('')}
+function draw(a=data){
+ document.getElementById('rows').innerHTML=a.map(x=>'<tr><td>'+x[1]+'</td><td>'+x[0]+'</td><td>'+x[5]+'</td><td><button onclick="openPatient(\\''+x[1]+' — '+x[0]+'\\')">فتح الملف</button></td></tr>').join('');
+ const count=document.getElementById('patientCount');if(count)count.textContent=a.length+' حالات';
+}
 function openPatient(label){document.getElementById('patientName').textContent=label;page('finance');calculate()}
-function search(){let q=document.getElementById('q').value;draw(data.filter(x=>x.join(' ').includes(q)))}
+function search(){const el=document.getElementById('q');if(!el)return;const q=el.value.trim().toLowerCase();draw(data.filter(x=>x.join(' ').toLowerCase().includes(q)))}
 function page(id){document.querySelectorAll('section').forEach(x=>x.classList.remove('active'));document.getElementById(id).classList.add('active');if(id==='finance'||id==='exit')calculate();window.scrollTo(0,0)}
 function grades(){let w=document.getElementById('dept').value==='حريم';document.getElementById('grade').innerHTML=(w?['فردي','زوجي','VIP']:['فردي','زوجي','جماعي','VIP']).map(x=>'<option>'+x+'</option>').join('');document.getElementById('ward').innerHTML=(w?['جناح الحريم']:['جناح نفسي','جناح تأهيل']).map(x=>'<option>'+x+'</option>').join('')}
 function dateOnly(s){const [y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)}
