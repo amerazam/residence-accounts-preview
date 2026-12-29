@@ -37,7 +37,14 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <header><h2>دار الحياة | حسابات الإقامة</h2><div>نموذج تفاعلي تجريبي — بيانات وأسعار توضيحية فقط</div></header>
 <main>
 <nav><button onclick="page('home')">الرئيسية</button><button onclick="page('new')">تسجيل مريض</button><button onclick="page('finance')">ملف المريض</button><button onclick="page('exit')">التصفية والخروج</button><button onclick="page('canteen')">الكانتين</button></nav>
-<section id="home" class="active"><div class="card"><h3>الحالات المقيمة</h3><p>4 حالات تجريبية</p><input id="q" placeholder="ابحث بالاسم أو الهاتف أو ID" oninput="search()"><table><thead><tr><th>الكود</th><th>اسم المريض</th><th>الجناح</th><th>الدرجة</th><th>الإجراء</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<section id="home" class="active">
+<div class="card" style="margin-bottom:14px"><h3>الاستقبال - إدارة حسابات الإقامة الداخلية</h3>
+<div class="grid"><div class="card"><h4>تسجيل ملف إقامة جديد</h4><p class="muted">إنشاء ملف المريض وحساباته في إجراء واحد.</p><button onclick="page('new')">تسجيل مريض جديد</button></div>
+<div class="card"><h4>البحث عن مريض موجود</h4><p class="muted">بحث بالاسم أو جزء منه، أو رقم الهاتف، أو ID / كود المريض.</p><input id="q" placeholder="اكتب الاسم أو الهاتف أو الكود" oninput="search()"><div class="actions"><button onclick="search()">بحث</button><button class="secondary" onclick="document.getElementById('q').value='';search()">مسح البحث</button></div></div></div>
+<div class="actions"><button class="secondary" onclick="page('canteen')">إضافة كانتين يومي</button><button class="secondary" onclick="page('weekly')">الوجبات والحلاقة الأسبوعية</button></div></div>
+<div class="card"><div class="fin-title"><h3>الحالات المقيمة حاليًا</h3><strong id="patientCount">4 حالات</strong></div>
+<div style="overflow-x:auto"><table><thead><tr><th>اسم المريض</th><th>كود المريض</th><th>تاريخ الدخول</th><th>الإجراء</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+</section>
 <section id="new"><div class="card"><h3>تسجيل ملف إقامة جديد (بيانات مالية وإدارية)</h3>
 <h4>1. البيانات الشخصية للمريض</h4><div class="grid">
 <label class="field">الرقم القومي (14 رقمًا)<input id="nid" maxlength="14" inputmode="numeric" oninput="parseNationalId()"></label>
