@@ -137,6 +137,7 @@ function saveAllCanteen(){
  alert('تم التحقق من بيانات الكانتين تجريبيًا فقط. لا يتم ترحيل أي مبالغ فعلية قبل ربط قاعدة البيانات.');
 }
 function exportCanteenPdf(){
+ const rowHeight=Math.max(5,Math.min(27,160/Math.max(data.length,1)));
  const rows=data.map((p,i)=>{
   const agreement=(i===0?'50 ج.م — L&M':'');
   return '<tr><td class="patient">'+p[1]+'</td><td></td><td></td><td>'+agreement+'</td></tr>';
@@ -144,7 +145,7 @@ function exportCanteenPdf(){
  const w=window.open('','_blank');
  if(!w){alert('اسمح بفتح نافذة الطباعة لتصدير الكشف PDF.');return}
  w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>كشف الكانتين اليومي</title><style>'+
- '@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;margin:0;color:#222}h2{font-size:17pt;text-align:center;margin:0 0 5mm}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #555;padding:4mm 2mm;text-align:center;vertical-align:middle;font-size:12pt}th{background:#eaf3ee;font-weight:bold;height:13mm}.patient{font-weight:bold}td:nth-child(1){width:20%}td:nth-child(2){width:31%}td:nth-child(3){width:31%}td:nth-child(4){width:18%}tbody tr{height:27mm}'+
+ '@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;margin:0;color:#222}h2{font-size:17pt;text-align:center;margin:0 0 5mm}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #555;padding:4mm 2mm;text-align:center;vertical-align:middle;font-size:12pt}th{background:#eaf3ee;font-weight:bold;height:13mm}.patient{font-weight:bold}td:nth-child(1){width:20%}td:nth-child(2){width:31%}td:nth-child(3){width:31%}td:nth-child(4){width:18%}tbody tr{height:'+rowHeight+'mm}'+
  '@media print{html,body{width:100%;height:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}table{page-break-inside:avoid}tr{page-break-inside:avoid;page-break-after:auto}}'+
  '</style></head><body><h2>كشف الكانتين اليومي</h2><table><colgroup><col style="width:20%"><col style="width:31%"><col style="width:31%"><col style="width:18%"></colgroup><thead><tr><th>اسم المريض</th><th>المشروبات</th><th>المسحوبات</th><th>الاتفاق اليومي</th></tr></thead><tbody>'+rows+'</tbody></table><script>window.onload=function(){window.print()}<\/script></body></html>');
  w.document.close();
