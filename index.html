@@ -137,10 +137,31 @@ function saveAllCanteen(){
  alert('تم التحقق من بيانات الكانتين تجريبيًا فقط. لا يتم ترحيل أي مبالغ فعلية قبل ربط قاعدة البيانات.');
 }
 function exportCanteen(){
- const headers=['كود المريض','اسم المريض','شاي / أعشاب','قهوة / نسكافيه','L&M','K','M','شبسي','عصير','ساقع صغير','ساقع عائلي كبير','مياه صغيرة','مياه كبيرة','القيمة بالجنيه','البيان / الملاحظات'];
- const rows=data.map((p,i)=>[p[0],p[1],document.getElementById('ctea'+i).value,document.getElementById('ccoffee'+i).value,...['clm','ck','cm'].map(x=>document.getElementById(x+i).checked?'نعم':'لا'),...['cchips','cjuice','csmall','cfamily','cwaterS','cwaterL'].map(x=>document.getElementById(x+i).value),document.getElementById('cotherAmount'+i).value,document.getElementById('cotherNote'+i).value]);
- const csv='\\uFEFF'+[headers,...rows].map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');
- const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='daily-canteen.csv';a.click();URL.revokeObjectURL(url);
+ const escapeXml=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+ const rows=data.map((p,i)=>{
+  const limit=(i===0?'50 ج.م':'');
+  const cigarette=(i===0?'L&M':'');
+  const agreement=[limit,cigarette].filter(Boolean).join(' — ');
+  return '<Row ss:AutoFitHeight="0" ss:Height="54">'+
+   '<Cell ss:StyleID="patient"><Data ss:Type="String">'+escapeXml(p[1])+'</Data></Cell>'+
+   '<Cell ss:StyleID="writing"><Data ss:Type="String"></Data></Cell>'+
+   '<Cell ss:StyleID="writing"><Data ss:Type="String"></Data></Cell>'+
+   '<Cell ss:StyleID="agreement"><Data ss:Type="String">'+escapeXml(agreement)+'</Data></Cell>'+
+  '</Row>';
+ }).join('');
+ const xml='<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?>'+
+ '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'+
+ '<Styles><Style ss:ID="Default" ss:Name="Normal"><Alignment ss:Vertical="Center" ss:Horizontal="Right"/><Font ss:FontName="Arial" ss:Size="12"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#D9E0DC"/></Borders></Style>'+
+ '<Style ss:ID="header"><Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/><Font ss:Bold="1" ss:Size="12"/><Interior ss:Color="#EAF3EE" ss:Pattern="Solid"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="2"/></Borders></Style>'+
+ '<Style ss:ID="patient"><Alignment ss:Vertical="Center" ss:Horizontal="Right" ss:WrapText="1"/><Font ss:Size="12"/></Style>'+
+ '<Style ss:ID="writing"><Alignment ss:Vertical="Center" ss:Horizontal="Right" ss:WrapText="1"/><Font ss:Size="12"/></Style>'+
+ '<Style ss:ID="agreement"><Alignment ss:Vertical="Center" ss:Horizontal="Right" ss:WrapText="1"/><Font ss:Size="12"/></Style></Styles>'+
+ '<Worksheet ss:Name="كشف الكانتين اليومي"><Table>'+
+ '<Column ss:Width="190"/><Column ss:Width="310"/><Column ss:Width="360"/><Column ss:Width="190"/>'+
+ '<Row ss:Height="34"><Cell ss:StyleID="header"><Data ss:Type="String">اسم المريض</Data></Cell><Cell ss:StyleID="header"><Data ss:Type="String">المشروبات</Data></Cell><Cell ss:StyleID="header"><Data ss:Type="String">المسحوبات</Data></Cell><Cell ss:StyleID="header"><Data ss:Type="String">الاتفاق اليومي</Data></Cell></Row>'+
+ rows+'</Table><WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><PageSetup><Layout x:Orientation="Landscape"/></PageSetup><Print><FitWidth>1</FitWidth><FitHeight>0</FitHeight></Print><Selected/><Panes><Pane><Number>3</Number><ActiveRow>1</ActiveRow><ActiveCol>0</ActiveCol></Pane></Panes></WorksheetOptions></Worksheet></Workbook>';
+ const blob=new Blob([xml],{type:'application/vnd.ms-excel;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='كشف-الكانتين-اليومي.xls';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
 }
 function renderWeekly(){
  const body=document.getElementById('weeklyRows');if(!body)return;
