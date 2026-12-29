@@ -241,5 +241,7 @@ function register(){
  if((document.getElementById('initialStayMethod').value==='رقمي'&&stay>0&&!document.getElementById('initialStayReceipt').value.trim())||(document.getElementById('initialCanteenMethod').value==='رقمي'&&canteen>0&&!document.getElementById('initialCanteenReceipt').value.trim())){alert('رقم المعاملة مطلوب للدفع الرقمي');return}
  alert('تم التحقق من بيانات التسجيل تجريبيًا فقط. لا يتم حفظ بيانات فعلية قبل ربط قاعدة البيانات.');
 }
+const admissionDateField=document.getElementById('newAdmission');
+if(admissionDateField)admissionDateField.value=new Date().toISOString().slice(0,10);
 draw();renderWeekly();renderCanteen();calculate();
 </script></body></html>
