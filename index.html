@@ -41,7 +41,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <section id="new"><div class="card"><h3>تسجيل ملف إقامة جديد (بيانات مالية وإدارية)</h3>
 <h4>1. البيانات الشخصية للمريض</h4><div class="grid">
 <label class="field">الرقم القومي (14 رقمًا)<input id="nid" maxlength="14" inputmode="numeric" oninput="parseNationalId()"></label>
-<label class="field">اسم الأب<input id="father"></label><label class="field">اسم الجد<input id="grandfather"></label><label class="field">اسم العائلة / اللقب<input id="family"></label>
+<label class="field">اسم الضامن<input id="guarantor"></label><label class="field">اسم الأب<input id="father"></label><label class="field">اسم الجد<input id="grandfather"></label><label class="field">اسم العائلة / اللقب<input id="family"></label>
 <label class="field">تاريخ الميلاد<input id="birthDate" readonly></label><label class="field">السن<input id="age" readonly></label><label class="field">النوع<input id="gender" readonly></label>
 <label class="field">اسم الضامن رباعي<input id="guarantorFull"></label><label class="field">صلة القرابة / الصفة<input id="relation"></label><label class="field">رقم التليفون (11 رقمًا)<input id="phone" maxlength="11" inputmode="numeric"></label></div><div id="nidNotice" class="muted"></div>
 <h4>2. بيانات درجة الإقامة والتعاقد المالي</h4><div class="grid"><label class="field">القسم<select id="dept" onchange="grades()"><option>رجال</option><option>حريم</option></select></label><label class="field">درجة الإقامة<select id="grade"><option value="A">فردي</option><option value="B">زوجي</option><option value="C">جماعي</option><option value="S">VIP</option></select></label><label class="field">الجناح<select id="ward"><option>جناح نفسي</option><option>جناح تأهيل</option></select></label><label class="field">رقم الغرفة<input id="room"></label><label class="field">تاريخ الدخول<input id="newAdmission" type="date"></label></div>
@@ -88,15 +88,17 @@ const tariffs=[5000,4000,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,
 const dailyRate=600;
 const money=n=>new Intl.NumberFormat('ar-EG').format(n)+' ج.م';
 function draw(a=data){document.getElementById('rows').innerHTML=a.map(x=>'<tr><td>'+x[0]+'</td><td>'+x[1]+'</td><td>'+x[2]+'</td><td>'+x[3]+'</td><td><button onclick="openPatient(\''+x[1]+' — '+x[0]+'\')">فتح ملف المريض</button></td></tr>').join('')}
-function openPatient(label){document.getElementById('patient').textContent=label;page('finance');calculate()}
+function openPatient(label){document.getElementById('patientName').textContent=label;page('finance');calculate()}
 function search(){let q=document.getElementById('q').value;draw(data.filter(x=>x.join(' ').includes(q)))}
 function page(id){document.querySelectorAll('section').forEach(x=>x.classList.remove('active'));document.getElementById(id).classList.add('active');if(id==='finance'||id==='exit')calculate();window.scrollTo(0,0)}
 function grades(){let w=document.getElementById('dept').value==='حريم';document.getElementById('grade').innerHTML=(w?['فردي','زوجي','VIP']:['فردي','زوجي','جماعي','VIP']).map(x=>'<option>'+x+'</option>').join('');document.getElementById('ward').innerHTML=(w?['جناح الحريم']:['جناح نفسي','جناح تأهيل']).map(x=>'<option>'+x+'</option>').join('')}
 function dateOnly(s){const [y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)}
 function calculate(){
- const start=document.getElementById('admissionDate').value;
- const end=document.getElementById('asOfDate').value || new Date().toISOString().slice(0,10);
- document.getElementById('asOfDate').value=end;
+ const startEl=document.getElementById('admissionDate'),asOfEl=document.getElementById('asOfDate');
+ if(!startEl||!asOfEl)return;
+ const start=startEl.value;
+ const end=asOfEl.value || new Date().toISOString().slice(0,10);
+ asOfEl.value=end;
  if(!start||dateOnly(end)<dateOnly(start)){['runningCost','settlementCost','exitCost'].forEach(id=>document.getElementById(id).textContent='—');return}
  const days=Math.floor((dateOnly(end)-dateOnly(start))/86400000)+1;
  const weekCount=Math.ceil(days/7);
