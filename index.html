@@ -145,17 +145,23 @@ function dateOnly(s){const [y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-
 function calculate(){
  const startEl=document.getElementById('admissionDate'),asOfEl=document.getElementById('asOfDate');
  if(!startEl||!asOfEl)return;
- const start=startEl.value;
- const end=asOfEl.value || new Date().toISOString().slice(0,10);
- asOfEl.value=end;
- if(!start||dateOnly(end)<dateOnly(start)){['runningCost','settlementCost','exitCost'].forEach(id=>document.getElementById(id).textContent='—');return}
+ const start=startEl.value,end=asOfEl.value;
+ const outputIds=['runningCost','settlementCost','exitCost'];
+ if(!start||!end||dateOnly(end)<dateOnly(start)){
+  outputIds.forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='—'});
+  const d1=document.getElementById('runningDetail'),d2=document.getElementById('settlementDetail'),d3=document.getElementById('exitDetail');
+  if(d1)d1.textContent='أدخل تاريخ الدخول وتاريخ احتساب صحيحين.';if(d2)d2.textContent='';if(d3)d3.textContent='';return;
+ }
  const days=Math.floor((dateOnly(end)-dateOnly(start))/86400000)+1;
- const weekCount=Math.ceil(days/7);
- const running=tariffs.slice(0,weekCount).reduce((a,b)=>a+b,0);
- const completed=Math.floor(days/7), partial=days%7;
- const settled=tariffs.slice(0,completed).reduce((a,b)=>a+b,0)+partial*dailyRate;
- const settlement=partial===0?settled:settled;
- const detailRun='مدة الإقامة: '+days+' يومًا — الأسبوع الجاري رقم '+weekCount+' محسوب كاملًا.';
+ const weekCount=Math.ceil(days/7),completed=Math.floor(days/7),partial=days%7;
+ if(weekCount>tariffs.length){
+  outputIds.forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='غير متاح'});
+  const msg='تجاوزت مدة الإقامة مستويات الأسعار التجريبية المتاحة؛ يلزم استكمال جدول المالك حتى الأسبوع '+weekCount+'.';
+  ['runningDetail','settlementDetail','exitDetail'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=msg});return;
+ }
+ const running=tariffs.slice(0,weekCount).reduce((sum,n)=>sum+n,0);
+ const settlement=tariffs.slice(0,completed).reduce((sum,n)=>sum+n,0)+partial*dailyRate;
+ const detailRun='مدة الإقامة: '+days+' يومًا — الأسبوع الجاري رقم '+weekCount+' محسوب كاملًا أثناء استمرار الإقامة.';
  const detailSet=completed+' أسبوع مكتمل'+(partial?' + '+partial+' أيام فعلية من الأسبوع الأخير × '+money(dailyRate):' — لا توجد أيام زائدة.');
  document.getElementById('runningCost').textContent=money(running);
  document.getElementById('runningDetail').textContent=detailRun;
