@@ -65,7 +65,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <div><h4>الإقامة والأطباء</h4><p>تاريخ الدخول: 26/11/2026</p><p>درجة الإقامة: فردي (A)</p><p>طبيب التحويل: د. سامح عبد العزيز</p><p>طبيب الاستقبال: د. أحمد عبد الجوهري</p></div>
 <div><h4>بيانات الضامن</h4><p>الاسم: محمود السيد عبد الرحمن</p><p>صلة القرابة: الأب / الأم</p><p>رقم التليفون: 01012345678</p></div>
 <div><h4>اتفاق الكانتين</h4><p>السجائر: L&M</p><p>حد الإنفاق اليومي: 50 ج.م</p><p>خدمة الغسيل: غسيل</p><p>الوجبات: وجبتان</p></div></div></div>
-<h3>الحسابات المالية حتى اليوم</h3>
+<div class="card" style="margin:12px 0"><h3>تاريخ احتساب الإقامة (للمعاينة)</h3><div class="grid"><label class="field">تاريخ الدخول<input id="admissionDate" type="date" value="2026-11-26"></label><label class="field">احتساب حتى تاريخ<input id="asOfDate" type="date"></label></div><p class="muted">الأسعار الحالية في هذا النموذج تجريبية وليست أسعارًا معتمدة.</p><div class="grid"><div><span class="muted">تكلفة الإقامة أثناء استمرارها</span><div id="runningCost" class="value">—</div><p id="runningDetail" class="muted"></p></div><div><span class="muted">تكلفة الإقامة عند التصفية</span><div id="settlementCost" class="value">—</div><p id="settlementDetail" class="muted"></p></div></div></div><h3>الحسابات المالية حتى اليوم</h3>
 <div class="account-grid">
 <div class="card account-card"><h3>▣ حساب الإقامة (محاسبة أسبوعية)</h3><p class="meta">مدة الإقامة: 4 أسابيع <span style="color:#b47a38">(باقي 4 أيام)</span></p><div class="stats"><div class="stat"><span>تكلفة الإقامة حتى الآن (4 أسابيع)</span><strong>20,000 ج.م</strong></div><div class="stat green"><span>إجمالي المدفوع</span><strong style="color:#28734b">15,000 ج.م</strong></div><div class="stat red"><span>المستحق / المتبقي</span><strong style="color:#a34c4c">5,000 ج.م</strong></div></div></div>
 <div class="card account-card"><h3>▣ حساب الكانتين والمصاريف الشخصية <span class="meta" style="float:left">الحد اليومي: 50 ج.م</span></h3><div class="stats"><div class="stat"><span>تكلفة الكانتين</span><strong>1,450 ج.م</strong></div><div class="stat green"><span>إجمالي المدفوع للكانتين</span><strong style="color:#28734b">2,000 ج.م</strong></div><div class="stat blue"><span>الرصيد المتبقي (دائن)</span><strong style="color:#23618a">+550 ج.م</strong></div></div></div></div>
@@ -164,9 +164,11 @@ function calculate(){
  document.getElementById('exitCost').textContent=money(settlement);
  document.getElementById('exitDetail').textContent=detailSet;
 }
-document.getElementById('asOfDate').value=new Date().toISOString().slice(0,10);
-document.getElementById('tariffRows').innerHTML=tariffs.slice(0,5).map((v,i)=>'<tr><td>الأسبوع '+(i+1)+'</td><td>'+money(v)+'</td></tr>').join('')+'<tr><td colspan="2" class="muted">المستويات التالية حتى الأسبوع 20 تُستكمل من جدول أسعار المالك.</td></tr>';
-document.getElementById('dailyRateLabel').textContent=money(dailyRate);
+const asOfInput=document.getElementById('asOfDate');
+if(asOfInput)asOfInput.value=new Date().toISOString().slice(0,10);
+const admissionInput=document.getElementById('admissionDate');
+if(admissionInput)admissionInput.addEventListener('change',calculate);
+if(asOfInput)asOfInput.addEventListener('change',calculate);
 
 function savePayments(){
  const a=Number(document.getElementById('stayPay').value||0), b=Number(document.getElementById('canteenPay').value||0);
