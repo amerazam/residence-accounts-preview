@@ -36,7 +36,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <body>
 <header><h2>دار الحياة | حسابات الإقامة</h2><div>نموذج تفاعلي تجريبي — بيانات وأسعار توضيحية فقط</div></header>
 <main>
-<nav><button onclick="page('home')">الرئيسية</button><button onclick="page('new')">تسجيل مريض</button><button onclick="page('finance')">ملف المريض</button><button onclick="page('exit')">التصفية والخروج</button><button onclick="page('canteen')">الكانتين</button></nav>
+
 <section id="home" class="active">
 <div class="card" style="margin-bottom:14px"><h3>الاستقبال - إدارة حسابات الإقامة الداخلية</h3>
 <div class="grid"><div class="card"><h4>تسجيل ملف إقامة جديد</h4><p class="muted">إنشاء ملف المريض وحساباته في إجراء واحد.</p><button onclick="page('new')">تسجيل مريض جديد</button></div>
@@ -48,7 +48,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <section id="new"><div class="card"><h3>تسجيل ملف إقامة جديد (بيانات مالية وإدارية)</h3>
 <h4>1. البيانات الشخصية للمريض</h4><div class="grid">
 <label class="field">الرقم القومي (14 رقمًا)<input id="nid" maxlength="14" inputmode="numeric" oninput="parseNationalId()"></label>
-<label class="field">اسم الضامن<input id="guarantor"></label><label class="field">اسم الأب<input id="father"></label><label class="field">اسم الجد<input id="grandfather"></label><label class="field">اسم العائلة / اللقب<input id="family"></label>
+<label class="field">الاسم الأول<input id="firstName"></label><label class="field">اسم الأب<input id="father"></label><label class="field">اسم الجد<input id="grandfather"></label><label class="field">اسم العائلة / اللقب<input id="family"></label>
 <label class="field">تاريخ الميلاد<input id="birthDate" readonly></label><label class="field">السن<input id="age" readonly></label><label class="field">النوع<input id="gender" readonly></label>
 <label class="field">اسم الضامن رباعي<input id="guarantorFull"></label><label class="field">صلة القرابة / الصفة<input id="relation"></label><label class="field">رقم التليفون (11 رقمًا)<input id="phone" maxlength="11" inputmode="numeric"></label></div><div id="nidNotice" class="muted"></div>
 <h4>2. بيانات درجة الإقامة والتعاقد المالي</h4><div class="grid"><label class="field">القسم<select id="dept" onchange="grades()"><option>رجال</option><option>حريم</option></select></label><label class="field">درجة الإقامة<select id="grade"><option value="A">فردي</option><option value="B">زوجي</option><option value="C">جماعي</option><option value="S">VIP</option></select></label><label class="field">الجناح<select id="ward"><option>جناح نفسي</option><option>جناح تأهيل</option></select></label><label class="field">رقم الغرفة<input id="room"></label><label class="field">تاريخ الدخول<input id="newAdmission" type="date"></label></div>
@@ -209,7 +209,7 @@ function parseNationalId(){
  notice.textContent=age<16?'تنبيه: عمر المريض أقل من 16 سنة، ويمكن استكمال التسجيل.':'';
 }
 function register(){
- const nid=document.getElementById('nid').value,parts=['father','grandfather','family'].map(id=>document.getElementById(id).value.trim());
+ const nid=document.getElementById('nid').value,parts=['firstName','father','grandfather','family'].map(id=>document.getElementById(id).value.trim());
  if(!/^\d{14}$/.test(nid)||!document.getElementById('birthDate').value){alert('أدخل رقمًا قوميًّا صحيحًا مكونًا من 14 رقمًا');return}
  if(parts.some(x=>!x)||!document.getElementById('guarantorFull').value.trim()||!/^\d{11}$/.test(document.getElementById('phone').value)){alert('استكمل الاسم وبيانات الضامن ورقم الهاتف المكون من 11 رقمًا');return}
  const stay=Number(document.getElementById('initialStay').value||0),canteen=Number(document.getElementById('initialCanteen').value||0);
