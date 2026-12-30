@@ -323,14 +323,35 @@ function parseNationalId(){
  document.getElementById('birthDate').value=date.getFullYear()+'-'+String(mm).padStart(2,'0')+'-'+String(dd).padStart(2,'0');document.getElementById('age').value=age+' سنة';document.getElementById('gender').value=Number(v[12])%2?'ذكر':'أنثى';
  notice.textContent=age<16?'تنبيه: عمر المريض أقل من 16 سنة، ويمكن استكمال التسجيل.':'';
 }
-function register(){
- const nid=document.getElementById('nid').value,parts=['firstName','father','grandfather','family'].map(id=>document.getElementById(id).value.trim());
+async function register(){
+ const nid=document.getElementById('nid').value.trim(),parts=['firstName','father','grandfather','family'].map(id=>document.getElementById(id).value.trim());
  if(!/^\d{14}$/.test(nid)||!document.getElementById('birthDate').value){alert('أدخل رقمًا قوميًّا صحيحًا مكونًا من 14 رقمًا');return}
  if(parts.some(x=>!x)||!document.getElementById('guarantorFull').value.trim()||!/^\d{11}$/.test(document.getElementById('phone').value)){alert('استكمل الاسم وبيانات الضامن ورقم الهاتف المكون من 11 رقمًا');return}
  const stay=Number(document.getElementById('initialStay').value||0),canteen=Number(document.getElementById('initialCanteen').value||0);
- if((stay>0&&!document.getElementById('initialStayMethod').value)||(canteen>0&&!document.getElementById('initialCanteenMethod').value)){alert('حدد وسيلة دفع كل مبلغ تم إدخاله');return}
- if((document.getElementById('initialStayMethod').value==='رقمي'&&stay>0&&!document.getElementById('initialStayReceipt').value.trim())||(document.getElementById('initialCanteenMethod').value==='رقمي'&&canteen>0&&!document.getElementById('initialCanteenReceipt').value.trim())){alert('رقم المعاملة مطلوب للدفع الرقمي');return}
- alert('تم التحقق من بيانات التسجيل تجريبيًا فقط. لا يتم حفظ بيانات فعلية قبل ربط قاعدة البيانات.');
+ if(stay<0||canteen<0){alert('المبالغ لا يمكن أن تكون سالبة.');return}
+ if(stay>0||canteen>0||document.getElementById('depositPaid').checked){alert('حفظ بيانات الدفعات والتأمين لم يُربط بعد. اترك مبالغ الدفعة المبدئية صفرًا والتأمين غير مدفوع في هذه الخطوة؛ لن يتم تجاهل أي مبلغ أو تسجيله بطريقة غير محاسبية.');return}
+ const gradeSelect=document.getElementById('grade'),gradeText=gradeSelect.options[gradeSelect.selectedIndex].text;
+ const gradeCode=gradeText==='فردي'?'A':gradeText==='زوجي'?'B':gradeText==='جماعي'?'C':'S';
+ const fullName=parts.join(' ');
+ const payload={
+  nationalId:nid,firstName:parts[0],fatherName:parts[1],grandfatherName:parts[2],familyName:parts[3],fullName,
+  birthDate:document.getElementById('birthDate').value,age:document.getElementById('age').value,gender:document.getElementById('gender').value,
+  guarantorName:document.getElementById('guarantorFull').value.trim(),relationship:document.getElementById('relation').value.trim(),phone:document.getElementById('phone').value.trim(),
+  department:document.getElementById('dept').value,grade:gradeText,gradeCode,ward:document.getElementById('ward').value,room:document.getElementById('room').value.trim(),
+  admissionDate:document.getElementById('newAdmission').value,referringDoctor:document.getElementById('referringDoctor').value,receivingDoctor:document.getElementById('receivingDoctor').value,externalDoctor:document.getElementById('externalDoctor').value.trim(),
+  canteenAgreement:{cigarettes:document.getElementById('cigarettes').value,extraMeals:document.getElementById('extraMeals').value,dailyLimit:Number(document.getElementById('dailyLimit').value||0),laundry:document.getElementById('laundry').value}
+ };
+ const button=document.querySelector('#new .actions button');
+ button.disabled=true;button.textContent='جارٍ حفظ الملف...';
+ try{
+  const saved=await window.saveResidencePatient(payload);
+  data.push([saved.code,saved.fullName,saved.department+' / '+saved.ward,saved.grade,saved.phone,saved.admissionDate.split('-').reverse().join('/')]);
+  draw();document.getElementById('patientCount').textContent=data.length+' حالات';
+  alert('تم حفظ ملف المريض بنجاح. كود الإقامة: '+saved.code+'\\nتم حفظ بيانات المريض فقط؛ لم تُنشأ بعد حسابات الإقامة والكانتين والتأمين أو أي معاملات مالية.');
+  page('home');
+ }catch(error){
+  alert(error.message||'تعذر حفظ الملف. لم يتم تأكيد التسجيل.');
+ }finally{button.disabled=false;button.textContent='حفظ وتسجيل الملف المالي'}
 }
 const exitDateField=document.getElementById('exitDate');
 if(exitDateField)exitDateField.textContent=new Date().toLocaleDateString('en-GB');
@@ -343,7 +364,7 @@ draw();renderWeekly();renderCanteen();calculate();
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, collection, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 const firebaseConfig = {
   apiKey: "AIzaSyAPiJbeA5P1qFJ4rcFFfK8QNWcymfUY-FA",
   authDomain: "dar-alhayat-residence.firebaseapp.com",
@@ -355,6 +376,31 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
+let authenticatedOwner = null;
+async function nationalIdKey(value){
+  const bytes = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+window.saveResidencePatient = async function(payload){
+  if(!authenticatedOwner) throw new Error("انتهت جلسة الدخول. سجّل الدخول مرة أخرى.");
+  const key = await nationalIdKey(payload.nationalId);
+  const patientRef = doc(collection(db,"patients"));
+  const indexRef = doc(db,"patient_national_index",key);
+  const counterRef = doc(db,"system_counters","patient_sequence");
+  return await runTransaction(db, async tx=>{
+    const indexSnap = await tx.get(indexRef);
+    if(indexSnap.exists()) throw new Error("يوجد ملف مسجل بالفعل بهذا الرقم القومي.");
+    const counterSnap = await tx.get(counterRef);
+    const nextId = counterSnap.exists() ? Number(counterSnap.data().nextId) : 1500;
+    if(!Number.isInteger(nextId)||nextId<1500) throw new Error("عداد أرقام المرضى غير صالح. أوقفنا الحفظ لحماية التسلسل.");
+    const code = String(nextId)+"-"+payload.gradeCode;
+    tx.set(patientRef,{...payload,patientId:nextId,code,status:"admitted",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
+    tx.set(indexRef,{patientId:nextId,patientRef:patientRef.id,createdAt:serverTimestamp()});
+    tx.set(counterRef,{nextId:nextId+1,updatedAt:serverTimestamp()});
+    return {id:patientRef.id,patientId:nextId,code,fullName:payload.fullName,department:payload.department,ward:payload.ward,grade:payload.grade,phone:payload.phone,admissionDate:payload.admissionDate};
+  });
+};
 const gate = document.getElementById("authGate");
 const loginButton = document.getElementById("authLogin");
 const logoutButton = document.getElementById("authLogout");
@@ -366,11 +412,12 @@ function showApp(isSignedIn){
   logoutButton.style.display = isSignedIn ? "inline-block" : "none";
 }
 onAuthStateChanged(auth, async user => {
-  if(!user){ showApp(false); return; }
+  if(!user){ authenticatedOwner = null; showApp(false); return; }
   try {
     const profileSnap = await getDoc(doc(db,"users",user.uid));
     const profile = profileSnap.exists() ? profileSnap.data() : null;
     if(profile && profile.active === true && profile.role === "owner"){
+      authenticatedOwner = user;
       message.textContent = "";
       showApp(true);
     } else {
