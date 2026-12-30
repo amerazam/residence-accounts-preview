@@ -632,10 +632,21 @@ async function nationalIdKey(value){
   return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("");
 }
 async function loadResidencePatients(){
-  const snapshot = await getDocs(collection(db,"patients"));
-  const records = snapshot.docs.map(snap=>({id:snap.id,...snap.data()}));
+  const [liveSnapshot,demoSnapshot] = await Promise.all([
+    getDocs(collection(db,"patients")),
+    getDocs(collection(db,"demo_patients"))
+  ]);
+  const liveRecords=liveSnapshot.docs.map(snap=>({id:snap.id,...snap.data()}));
+  const demoRecords=demoSnapshot.docs.map(snap=>({id:snap.id,...snap.data(),demoOnly:true}));
+  const records=[...liveRecords,...demoRecords].map(p=>p.status==="graduated"?{...p,status:"discharged"}:p);
   if(typeof window.setResidencePatients !== "function") throw new Error("واجهة المرضى غير جاهزة.");
   window.setResidencePatients(records);
+  if(typeof window.syncDemoDoctorPatients === "function") window.syncDemoDoctorPatients(demoRecords);
+  const [gradeSnap,canteenPriceSnap]=await Promise.all([
+    getDocs(collection(db,"demo_grade_prices")),
+    getDocs(collection(db,"demo_canteen_prices"))
+  ]);
+  if(typeof window.applyResidenceDemoPrices==="function") window.applyResidenceDemoPrices(gradeSnap.docs.map(x=>x.data()),canteenPriceSnap.docs.map(x=>x.data()));
 }
 window.saveResidencePatient = async function(payload){
   if(!authenticatedOwner) throw new Error("انتهت جلسة الدخول. سجّل الدخول مرة أخرى.");
@@ -657,7 +668,7 @@ window.saveResidencePatient = async function(payload){
   });
 };
 
-const demoCollectionNames=["demo_referral_doctors","demo_reception_doctors","demo_patients","demo_stays","demo_payments","demo_discounts","demo_referral_commissions","demo_reception_commissions"];
+const demoCollectionNames=["demo_referral_doctors","demo_reception_doctors","demo_patients","demo_stays","demo_payments","demo_canteen_transactions","demo_grade_prices","demo_canteen_prices","demo_discounts","demo_referral_commissions","demo_reception_commissions"];
 const seedDemoButton=document.getElementById("seedDemoFirestore");
 const purgeDemoButton=document.getElementById("purgeDemoFirestore");
 seedDemoButton?.addEventListener("click",async()=>{
@@ -680,8 +691,11 @@ seedDemoButton?.addEventListener("click",async()=>{
   add("demo_discounts",seed.discounts);
   add("demo_referral_commissions",seed.referralCommissions);
   add("demo_reception_commissions",seed.receptionCommissions);
+  add("demo_canteen_transactions",seed.canteenTransactions);
+  add("demo_grade_prices",seed.gradePrices);
+  add("demo_canteen_prices",seed.canteenPrices);
   await Promise.all(writes);
-  alert("تم تحميل بيانات الاختبار إلى Firestore في مجموعات demo_ منفصلة. لا تزال واجهة الأطباء تعرض نسخة المعاينة المحلية حاليًا.");
+  alert("تم تحميل بيانات الاختبار: مرضى مقيمون وخريجون، دفعات إقامة، مسحوبات كانتين، وأسعار تجريبية. حدّث الصفحة لعرض البيانات.");
  }catch(err){alert("تعذر تحميل بيانات الاختبار: "+(err.message||"خطأ غير معروف"));}
  finally{seedDemoButton.disabled=false;}
 });
