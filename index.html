@@ -40,6 +40,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 #authGate .field{margin:12px 0}
 #authMessage{min-height:24px;color:#a34c4c;font-size:12px}
 #authLogout{display:none}
+.manager-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}.manager-tabs .manager-tab{flex:1;min-width:145px;background:#edf3ef;color:#315c48;border:1px solid #cbdacf}.manager-tabs .manager-tab.active{background:#315c48;color:#fff;border-color:#315c48}
 </style></head>
 <body>
 <div id="authGate">
@@ -55,7 +56,15 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <header><h2>دار الحياة | حسابات الإقامة</h2><div>نموذج تجريبي مرتبط بتسجيل الدخول <button id="authLogout" class="secondary" type="button">تسجيل الخروج</button></div></header>
 <main>
 
-<section id="home" class="active">
+<section id="managerStayPrices">
+<div class="fin-title"><div><h2>لوحة المدير</h2><div class="meta">إدارة حسابات الإقامة الداخلية</div></div><button class="secondary" onclick="page('home')">شاشة الاستقبال والكانتين</button></div>
+<div class="manager-tabs"><button class="manager-tab active" onclick="page('managerStayPrices')">أسعار الإقامة الداخلية</button><button class="manager-tab" onclick="page('managerServices')">أسعار الخدمات والكانتين</button><button class="manager-tab" onclick="page('managerPatients')">بيانات المرضى المقيمين</button></div>
+<div class="card"><h3>أسعار الإقامة الداخلية</h3><p class="muted">محتوى جدول الأسعار المعتمد يحتاج استعادة تصميمه وبياناته قبل تفعيله؛ لم أضع أسعارًا افتراضية أو أغيّر أي سعر.</p></div></section>
+<section id="managerServices">
+<div class="fin-title"><div><h2>لوحة المدير</h2><div class="meta">إدارة حسابات الإقامة الداخلية</div></div><button class="secondary" onclick="page('home')">شاشة الاستقبال والكانتين</button></div>
+<div class="manager-tabs"><button class="manager-tab" onclick="page('managerStayPrices')">أسعار الإقامة الداخلية</button><button class="manager-tab active" onclick="page('managerServices')">أسعار الخدمات والكانتين</button><button class="manager-tab" onclick="page('managerPatients')">بيانات المرضى المقيمين</button></div>
+<div class="card"><h3>أسعار الخدمات والكانتين</h3><p class="muted">محتوى قائمة الأصناف والأسعار المعتمدة يحتاج استعادة تصميمه قبل تفعيله؛ لم أضف أصنافًا أو أسعارًا من عندي.</p></div></section>
+<section id="home">
 <div class="card" style="margin-bottom:14px"><h3>الاستقبال - إدارة حسابات الإقامة الداخلية</h3>
 <div class="grid"><div class="card"><h4>تسجيل ملف إقامة جديد</h4><p class="muted">إنشاء ملف المريض وحساباته في إجراء واحد.</p><button onclick="page('new')">تسجيل مريض جديد</button></div>
 <div class="card"><h4>البحث عن مريض موجود</h4><p class="muted">بحث بالاسم أو جزء منه، أو رقم الهاتف، أو ID / كود المريض.</p><input id="q" placeholder="اكتب الاسم أو الهاتف أو الكود" oninput="search()"><div class="actions"><button onclick="search()">بحث</button><button class="secondary" onclick="document.getElementById('q').value='';search()">مسح البحث</button></div></div></div>
@@ -65,7 +74,9 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <div class="card" style="margin-top:14px"><h3>لوحة المدير</h3><p class="muted">إدارة بيانات المرضى المقيمين والصلاحيات الإدارية.</p><button onclick="page('managerPatients')">بيانات المرضى المقيمين</button></div>
 </section>
 <section id="managerPatients">
-<div class="fin-title"><div><h2>لوحة المدير — بيانات المرضى المقيمين</h2><div class="meta">الشاشة 22 / إدارة ومراجعة ملفات المرضى</div></div><button class="secondary" onclick="page('home')">العودة للرئيسية</button></div>
+<div class="fin-title"><div><h2>لوحة المدير</h2><div class="meta">إدارة حسابات الإقامة الداخلية</div></div><button class="secondary" onclick="page('home')">شاشة الاستقبال والكانتين</button></div>
+<div class="manager-tabs"><button class="manager-tab" onclick="page('managerStayPrices')">أسعار الإقامة الداخلية</button><button class="manager-tab" onclick="page('managerServices')">أسعار الخدمات والكانتين</button><button class="manager-tab active" onclick="page('managerPatients')">بيانات المرضى المقيمين</button></div>
+<div class="fin-title"><div><h2>بيانات المرضى المقيمين</h2><div class="meta">الشاشة 22 / إدارة ومراجعة ملفات المرضى</div></div></div>
 <div class="grid" style="margin-bottom:14px">
 <div class="card"><div class="muted">إجمالي المرضى المقيمين</div><div class="value" id="managerTotal">0</div></div>
 <div class="card"><div class="muted">رجال / جناح نفسي</div><div class="value" id="managerPsych">0</div></div>
@@ -536,6 +547,7 @@ onAuthStateChanged(auth, async user => {
       authenticatedOwner = user;
       message.textContent = "";
       showApp(true);
+      page("managerStayPrices");
       try { await loadResidencePatients(); }
       catch(loadError) {
         data=[];
