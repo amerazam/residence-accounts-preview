@@ -248,10 +248,22 @@ function saveWeekly(i){
 }
 function saveAllWeekly(){let n=0;data.forEach((p,i)=>{const m=document.getElementById('wm'+i),a=document.getElementById('wa'+i),h=document.getElementById('wh'+i);if(m&&(m.value.trim()||Number(a.value||0)||(h&&Number(h.value||0))))n++});if(!n){alert('لا توجد بيانات للحفظ');return}alert('تم التحقق من '+n+' حالات تجريبيًا. لا يتم تفريغ البيانات قبل الحفظ الفعلي.');}
 function draw(a=data){
- document.getElementById('rows').innerHTML=a.map(x=>'<tr><td>'+x[1]+'</td><td>'+x[0]+'</td><td>'+x[5]+'</td><td><button onclick="page(\'finance\')">فتح الملف</button></td></tr>').join('');
+ document.getElementById('rows').innerHTML=a.map(x=>'<tr><td>'+x[1]+'</td><td>'+x[0]+'</td><td>'+x[5]+'</td><td><button onclick="openPatientByCode(\\''+x[0]+'\\')">فتح الملف</button></td></tr>').join('');
  const count=document.getElementById('patientCount');if(count)count.textContent=a.length+' حالات';
 }
-function openPatient(label){document.getElementById('patientName').textContent=label;page('finance');calculate()}
+function openPatientByCode(code){
+ const patient=patientRecords.find(p=>p.code===code);
+ if(!patient){alert('تعذر العثور على بيانات هذا المريض في قاعدة البيانات. حدّث الصفحة وحاول مرة أخرى.');return;}
+ selectedPatient=patient;
+ document.getElementById('patientName').textContent=patient.fullName||'—';
+ document.getElementById('financePatientCode').textContent=patient.code||'—';
+ document.getElementById('financeNationalId').textContent=patient.nationalId||'—';
+ document.getElementById('financeAge').textContent=patient.age||'—';
+ document.getElementById('financeGender').textContent=patient.gender||'—';
+ document.getElementById('patientCode').textContent=patient.code||'—';
+ document.getElementById('patientGrade').textContent=(patient.grade||'—')+' ('+(patient.gradeCode||'—')+')';
+ page('finance');calculate();
+}
 function search(){const el=document.getElementById('q');if(!el)return;const q=el.value.trim().toLowerCase();draw(data.filter(x=>x.join(' ').toLowerCase().includes(q)))}
 function page(id){document.querySelectorAll('section').forEach(x=>x.classList.remove('active'));document.getElementById(id).classList.add('active');if(id==='finance'||id==='exit')calculate();window.scrollTo(0,0)}
 function grades(){let w=document.getElementById('dept').value==='حريم';document.getElementById('grade').innerHTML=(w?['فردي','زوجي','VIP']:['فردي','زوجي','جماعي','VIP']).map(x=>'<option>'+x+'</option>').join('');document.getElementById('ward').innerHTML=(w?['جناح الحريم']:['جناح نفسي','جناح تأهيل']).map(x=>'<option>'+x+'</option>').join('')}
@@ -386,8 +398,8 @@ async function nationalIdKey(value){
 }
 async function loadResidencePatients(){
   const snapshot = await getDocs(collection(db,"patients"));
-  data = snapshot.docs.map(snap=>{
-    const p=snap.data();
+  patientRecords = snapshot.docs.map(snap=>({id:snap.id,...snap.data()}));
+  data = patientRecords.map(p=>{
     const date=String(p.admissionDate||"");
     return [p.code||"",p.fullName||"",String(p.department||"")+" / "+String(p.ward||""),p.grade||"",p.phone||"",date?date.split("-").reverse().join("/"):""];
   });
