@@ -174,7 +174,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 </section>
 </main>
 <script>
-const data=[['1042-A','أحمد محمود السيد عبد الرحمن','رجال / نفسي','فردي','01012345678','26/11/2026'],['1038-B','محمد إبراهيم علي السعيد','رجال / نفسي','زوجي','01022334455','02/12/2026'],['1025-A','مصطفى كمال السيد النجار','رجال / تأهيل','فردي','01033445566','10/12/2026'],['1048-S','نورهان عادل أحمد الشامي','حريم','VIP','01044556677','18/12/2026']];
+let data=[];
 const tariffs=[5000,4000,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500];
 const dailyRate=600;
 const money=n=>new Intl.NumberFormat('ar-EG').format(n)+' ج.م';
@@ -346,7 +346,7 @@ async function register(){
  try{
   const saved=await window.saveResidencePatient(payload);
   data.push([saved.code,saved.fullName,saved.department+' / '+saved.ward,saved.grade,saved.phone,saved.admissionDate.split('-').reverse().join('/')]);
-  draw();document.getElementById('patientCount').textContent=data.length+' حالات';
+  draw();renderWeekly();renderCanteen();document.getElementById('patientCount').textContent=data.length+' حالات';
   alert('تم حفظ ملف المريض بنجاح. كود الإقامة: '+saved.code+'\\nتم حفظ بيانات المريض فقط؛ لم تُنشأ بعد حسابات الإقامة والكانتين والتأمين أو أي معاملات مالية.');
   page('home');
  }catch(error){
@@ -364,7 +364,7 @@ draw();renderWeekly();renderCanteen();calculate();
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, collection, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, getDocs, collection, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 const firebaseConfig = {
   apiKey: "AIzaSyAPiJbeA5P1qFJ4rcFFfK8QNWcymfUY-FA",
   authDomain: "dar-alhayat-residence.firebaseapp.com",
@@ -381,6 +381,17 @@ async function nationalIdKey(value){
   const bytes = new TextEncoder().encode(value);
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+async function loadResidencePatients(){
+  const snapshot = await getDocs(collection(db,"patients"));
+  data = snapshot.docs.map(snap=>{
+    const p=snap.data();
+    const date=String(p.admissionDate||"");
+    return [p.code||"",p.fullName||"",String(p.department||"")+" / "+String(p.ward||""),p.grade||"",p.phone||"",date?date.split("-").reverse().join("/"):""];
+  });
+  draw();
+  renderWeekly();
+  renderCanteen();
 }
 window.saveResidencePatient = async function(payload){
   if(!authenticatedOwner) throw new Error("انتهت جلسة الدخول. سجّل الدخول مرة أخرى.");
@@ -420,6 +431,12 @@ onAuthStateChanged(auth, async user => {
       authenticatedOwner = user;
       message.textContent = "";
       showApp(true);
+      try { await loadResidencePatients(); }
+      catch(loadError) {
+        data=[];
+        draw();renderWeekly();renderCanteen();
+        message.textContent = "تم تسجيل الدخول، لكن تعذر تحميل ملفات المرضى من قاعدة البيانات.";
+      }
     } else {
       showApp(false);
       message.textContent = "الحساب مسجل، لكن لا توجد له صلاحية دخول معتمدة.";
