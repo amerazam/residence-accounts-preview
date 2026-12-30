@@ -371,6 +371,24 @@ function page(id){
  window.scrollTo(0,0);
 }
 window.page = page;
+window.setResidencePatients = function(records){
+ patientRecords = Array.isArray(records) ? records : [];
+ data = patientRecords.map(p=>{
+  const date=String(p.admissionDate||"");
+  return [p.code||"",p.fullName||"",String(p.department||"")+" / "+String(p.ward||""),p.grade||"",p.phone||"",date?date.split("-").reverse().join("/"):""];
+ });
+ draw();
+ renderManagerPatients();
+ renderWeekly();
+ renderCanteen();
+};
+window.clearResidencePatients = function(){
+ patientRecords = [];
+ data = [];
+ draw();
+ renderWeekly();
+ renderCanteen();
+};
 function openDischargedPatientReadOnly(){
  dischargedReadOnly=true;
  page('finance');
@@ -584,15 +602,9 @@ async function nationalIdKey(value){
 }
 async function loadResidencePatients(){
   const snapshot = await getDocs(collection(db,"patients"));
-  patientRecords = snapshot.docs.map(snap=>({id:snap.id,...snap.data()}));
-  data = patientRecords.map(p=>{
-    const date=String(p.admissionDate||"");
-    return [p.code||"",p.fullName||"",String(p.department||"")+" / "+String(p.ward||""),p.grade||"",p.phone||"",date?date.split("-").reverse().join("/"):""];
-  });
-  draw();
-  renderManagerPatients();
-  renderWeekly();
-  renderCanteen();
+  const records = snapshot.docs.map(snap=>({id:snap.id,...snap.data()}));
+  if(typeof window.setResidencePatients !== "function") throw new Error("واجهة المرضى غير جاهزة.");
+  window.setResidencePatients(records);
 }
 window.saveResidencePatient = async function(payload){
   if(!authenticatedOwner) throw new Error("انتهت جلسة الدخول. سجّل الدخول مرة أخرى.");
@@ -705,9 +717,8 @@ onAuthStateChanged(auth, async user => {
       window.scrollTo(0,0);
       try { await loadResidencePatients(); }
       catch(loadError) {
-        data=[];
-        draw();renderWeekly();renderCanteen();
-        message.textContent = "تم تسجيل الدخول، لكن تعذر تحميل ملفات المرضى من قاعدة البيانات.";
+        if(typeof window.clearResidencePatients === "function") window.clearResidencePatients();
+        message.textContent = "تم تسجيل الدخول، لكن تعذر تحميل ملفات المرضى من قاعدة البيانات: " + (loadError?.message || "خطأ غير معروف");
       }
     } else {
       showApp(false);
