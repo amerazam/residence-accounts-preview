@@ -370,6 +370,7 @@ function page(id){
  if(id==='managerPatients')renderManagerPatients(); if(id==='managerDischarged')renderManagerDischarged();
  window.scrollTo(0,0);
 }
+window.page = page;
 function openDischargedPatientReadOnly(){
  dischargedReadOnly=true;
  page('finance');
