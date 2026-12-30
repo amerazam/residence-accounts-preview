@@ -78,7 +78,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <div class="fin-title"><div><h2>الملف المالي للمريض — إدارة حسابات الإقامة والكانتين</h2><div class="meta">الرئيسية / الاستقبال / الملف المالي للمريض (الشاشة 4)</div></div><div class="meta">الكود: <b id="patientCode">1042-A</b>　|　درجة الإقامة: <b id="patientGrade">فردي (A)</b>　|　حالة الحساب: نشط　<span style="color:#39815e">● مقيم حاليًا</span></div></div>
 <div class="card patient-card"><div class="card-head"><h3>▤ بطاقة بيانات المريض والضامن والاتفاق</h3><button class="secondary" onclick="alert('التعديل التجريبي غير متصل بقاعدة بيانات')">✎ تعديل البيانات الأساسية والكانتين</button></div>
 <div class="patient-data">
-<div><h4>بيانات المريض</h4><p>الاسم: <b id="patientName">أحمد محمود السيد عبد الرحمن</b></p><p>كود المريض: 1042-A</p><p>الرقم القومي: 29102031500432</p><p>السن: 35 سنة　 النوع: ذكر</p></div>
+<div><h4>بيانات المريض</h4><p>الاسم: <b id="patientName">—</b></p><p>كود المريض: <b id="financePatientCode">—</b></p><p>الرقم القومي: <b id="financeNationalId">—</b></p><p>السن: <b id="financeAge">—</b>　 النوع: <b id="financeGender">—</b></p></div>
 <div><h4>الإقامة والأطباء</h4><p>تاريخ الدخول: 26/11/2026</p><p>درجة الإقامة: فردي (A)</p><p>طبيب التحويل: د. سامح عبد العزيز</p><p>طبيب الاستقبال: د. أحمد عبد الجوهري</p></div>
 <div><h4>بيانات الضامن</h4><p>الاسم: محمود السيد عبد الرحمن</p><p>صلة القرابة: الأب / الأم</p><p>رقم التليفون: 01012345678</p></div>
 <div><h4>اتفاق الكانتين</h4><p>السجائر: L&M</p><p>حد الإنفاق اليومي: 50 ج.م</p><p>خدمة الغسيل: غسيل</p><p>الوجبات: وجبتان</p></div></div></div>
@@ -175,6 +175,8 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 </main>
 <script>
 let data=[];
+let patientRecords=[];
+let selectedPatient=null;
 const tariffs=[5000,4000,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500];
 const dailyRate=600;
 const money=n=>new Intl.NumberFormat('ar-EG').format(n)+' ج.م';
