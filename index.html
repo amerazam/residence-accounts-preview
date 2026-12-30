@@ -718,7 +718,8 @@ seedDemoButton?.addEventListener("click",async()=>{
   add("demo_grade_prices",seed.gradePrices);
   add("demo_canteen_prices",seed.canteenPrices);
   for(let offset=0;offset<writes.length;offset+=400){
-   const batch=writeBatch(db);\n   writes.slice(offset,offset+400).forEach(item=>batch.set(doc(collection(db,item.name)),{...item.row,demoOnly:true,batchId,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid}));
+   const batch=writeBatch(db);
+   writes.slice(offset,offset+400).forEach(item=>batch.set(doc(collection(db,item.name)),{...item.row,demoOnly:true,batchId,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid}));
    await batch.commit();
   }
   alert("تم تحميل بيانات الاختبار: مرضى مقيمون وخريجون، دفعات إقامة، مسحوبات كانتين، وأسعار تجريبية. حدّث الصفحة لعرض البيانات.");
@@ -727,7 +728,7 @@ seedDemoButton?.addEventListener("click",async()=>{
 });
 purgeDemoButton?.addEventListener("click",async()=>{
  if(!authenticatedOwner){alert("سجّل الدخول بحساب المالك أولًا.");return;}
- if(!confirm("تأكيد مسح كل المستندات الموجودة داخل مجموعات demo_ الثمانية المحددة فقط؟ لن يتم حذف أي مستند من المجموعات الفعلية."))return;
+ if(!confirm("تأكيد مسح كل المستندات الموجودة داخل مجموعات demo_ الاثنتي عشرة المحددة فقط؟ لن يتم حذف أي مستند من المجموعات الفعلية."))return;
  purgeDemoButton.disabled=true;
  try{
   let removed=0;
