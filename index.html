@@ -101,7 +101,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <section id="managerDoctors">
 <div class="fin-title"><div><h2>لوحة المدير</h2><div class="meta">إدارة حسابات الإقامة الداخلية</div></div><button class="secondary" onclick="page('home')">شاشة الاستقبال والكانتين</button></div>
 <div class="manager-tabs"><button class="manager-tab" onclick="page('managerStayPrices')">أسعار الإقامة الداخلية</button><button class="manager-tab" onclick="page('managerServices')">أسعار الخدمات والكانتين</button><button class="manager-tab" onclick="page('managerPatients')">بيانات المرضى المقيمين</button><button class="manager-tab" onclick="page('managerDischarged')">بيانات الخريجين</button><button class="manager-tab" onclick="page('managerDoctors')">أطباء التحويل والاستقبال</button><button class="manager-tab active" onclick="page('managerDoctors')">أطباء التحويل والاستقبال</button></div>
-<div class="fin-title"><div><h2>إدارة أطباء التحويل والاستقبال</h2><div class="meta">متابعة أطباء التحويل (النسب المتغيرة والحالات) وأطباء الاستقبال (عمولة موحدة)</div></div><button id="addDemoDoctor">＋ إضافة طبيب جديد</button></div>
+<div class="fin-title"><div><h2>إدارة أطباء التحويل والاستقبال</h2><div class="meta">متابعة أطباء التحويل (النسب المتغيرة والحالات) وأطباء الاستقبال (عمولة موحدة)</div></div><div><button id="seedDemoFirestore">تحميل بيانات الاختبار إلى Firestore</button> <button class="secondary" id="purgeDemoFirestore">مسح بيانات الاختبار</button> <button id="addDemoDoctor">＋ إضافة طبيب جديد</button></div></div><p class="muted">بيانات Firestore التجريبية تحفظ داخل مجموعات demo_ منفصلة ولا تلمس ملفات المرضى الفعلية.</p>
 <div class="doctor-summary"><div class="notice">إجمالي أطباء التحويل: <b id="refDoctorCount">0</b></div><div class="notice">إجمالي أطباء الاستقبال: <b id="recDoctorCount">0</b></div><div class="notice">إجمالي العمولات المستحقة: <b id="doctorCommissionTotal">0 ج.م</b></div></div>
 <div class="doctor-tables">
 <div class="card"><div class="card-head"><h3>أطباء التحويل (النسب المتغيرة)</h3></div><p class="muted">جدول أطباء التحويل (نسب متغيرة لكل طبيب)</p><div class="table-scroll"><table class="doctor-table"><thead><tr><th>اسم الطبيب</th><th>نسبة الطبيب (%)</th><th>عدد الحالات المقيمة</th><th>عدد الحالات الخريجة</th><th>مستحقات الطبيب (من القيمة فقط)</th><th>الإجراءات</th></tr></thead><tbody id="refDoctorRows"></tbody></table></div></div>
@@ -547,12 +547,23 @@ document.getElementById("closeDoctorModal")?.addEventListener("click",()=>docume
 document.getElementById("doctorModal")?.addEventListener("click",e=>{if(e.target.id==="doctorModal")document.getElementById("doctorModal").classList.remove("open")});
 document.getElementById("doctorModalPrint")?.addEventListener("click",()=>{const panel=document.querySelector(".doctor-modal-panel");const w=window.open("","_blank");if(!w)return;w.document.write("<html dir=\"rtl\"><head><title>كشف الطبيب</title></head><body>"+panel.innerHTML+"</body></html>");w.document.close();w.print()});
 document.getElementById("doctorModalExport")?.addEventListener("click",()=>{const table=document.querySelector(".doctor-detail-table");const rows=[...table.querySelectorAll("tr")].map(tr=>[...tr.children].map(td=>td.innerText.replace(/,/g," ")));const csv="\uFEFF"+rows.map(r=>r.map(v=>"\""+v.replace(/\"/g,"\"\"")+"\"").join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="doctor-cases.csv";a.click();URL.revokeObjectURL(a.href)});
+
+window.getResidenceDemoSeed=()=>({
+ referralDoctors:referralDoctors.map(d=>({doctorId:d.id,name:d.name,commissionRate:d.rate})),
+ receptionDoctors:receptionDoctors.map(d=>({doctorId:d.id,name:d.name,caseFee:unifiedReceptionFee})),
+ patients:doctorDemoPatients.map(p=>({...p,patientId:p.id,referralDoctorId:p.ref,receptionDoctorId:p.rec,status:p.discharge?"graduated":"admitted"})),
+ stays:doctorDemoPatients.map(p=>({patientId:p.id,patientCode:p.code,admissionDate:p.admission,dischargeDate:p.discharge||null,grade:p.grade,stayTotal:p.stay})),
+ payments:doctorDemoPatients.map(p=>({patientId:p.id,amount:p.paid,accountType:"residence",paymentStatus:"test_paid"})),
+ discounts:doctorDemoPatients.filter(p=>p.discountPct>0).map(p=>({patientId:p.id,referralDoctorId:p.ref,discountPercent:p.discountPct,discountAmount:p.stay*p.discountPct/100,status:"test_approved"})),
+ referralCommissions:doctorDemoPatients.map(p=>{const d=referralDoctors.find(x=>x.id===p.ref);const gross=p.paid*(d?.rate||0)/100;const discount=p.stay*p.discountPct/100;return{patientId:p.id,doctorId:p.ref,paidResidence:p.paid,rate:d?.rate||0,grossCommission:gross,patientDiscount:discount,netCommission:gross-discount}}),
+ receptionCommissions:doctorDemoPatients.map(p=>({patientId:p.id,doctorId:p.rec,caseFee:unifiedReceptionFee}))
+});
 renderDoctors();
 </script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, getDocs, collection, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, getDocs, collection, addDoc, writeBatch, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 const firebaseConfig = {
   apiKey: "AIzaSyAPiJbeA5P1qFJ4rcFFfK8QNWcymfUY-FA",
   authDomain: "dar-alhayat-residence.firebaseapp.com",
@@ -601,6 +612,53 @@ window.saveResidencePatient = async function(payload){
     return {id:patientRef.id,patientId:nextId,code,fullName:payload.fullName,department:payload.department,ward:payload.ward,grade:payload.grade,phone:payload.phone,admissionDate:payload.admissionDate};
   });
 };
+
+const demoCollectionNames=["demo_referral_doctors","demo_reception_doctors","demo_patients","demo_stays","demo_payments","demo_discounts","demo_referral_commissions","demo_reception_commissions"];
+const seedDemoButton=document.getElementById("seedDemoFirestore");
+const purgeDemoButton=document.getElementById("purgeDemoFirestore");
+seedDemoButton?.addEventListener("click",async()=>{
+ if(!authenticatedOwner){alert("سجّل الدخول بحساب المالك أولًا.");return;}
+ if(!confirm("سيتم إضافة بيانات اختبار منفصلة داخل مجموعات demo_ فقط. لن يتم تعديل المرضى أو العدادات الفعلية. متابعة؟"))return;
+ seedDemoButton.disabled=true;
+ try{
+  const seed=window.getResidenceDemoSeed?.();
+  if(!seed)throw new Error("بيانات الاختبار غير متاحة.");
+  const existing=await Promise.all(demoCollectionNames.map(n=>getDocs(collection(db,n))));
+  if(existing.some(x=>!x.empty))throw new Error("توجد بيانات demo_ بالفعل. استخدم مسح بيانات الاختبار قبل إعادة التحميل.");
+  const batchId="demo-"+Date.now();
+  const writes=[];
+  const add=(name,rows)=>rows.forEach(row=>writes.push(addDoc(collection(db,name),{...row,demoOnly:true,batchId,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid})));
+  add("demo_referral_doctors",seed.referralDoctors);
+  add("demo_reception_doctors",seed.receptionDoctors);
+  add("demo_patients",seed.patients);
+  add("demo_stays",seed.stays);
+  add("demo_payments",seed.payments);
+  add("demo_discounts",seed.discounts);
+  add("demo_referral_commissions",seed.referralCommissions);
+  add("demo_reception_commissions",seed.receptionCommissions);
+  await Promise.all(writes);
+  alert("تم تحميل بيانات الاختبار إلى Firestore في مجموعات demo_ منفصلة. لا تزال واجهة الأطباء تعرض نسخة المعاينة المحلية حاليًا.");
+ }catch(err){alert("تعذر تحميل بيانات الاختبار: "+(err.message||"خطأ غير معروف"));}
+ finally{seedDemoButton.disabled=false;}
+});
+purgeDemoButton?.addEventListener("click",async()=>{
+ if(!authenticatedOwner){alert("سجّل الدخول بحساب المالك أولًا.");return;}
+ if(!confirm("تأكيد مسح كل المستندات الموجودة داخل مجموعات demo_ الثمانية المحددة فقط؟ لن يتم حذف أي مستند من المجموعات الفعلية."))return;
+ purgeDemoButton.disabled=true;
+ try{
+  let removed=0;
+  for(const name of demoCollectionNames){
+   const snap=await getDocs(collection(db,name));
+   for(let i=0;i<snap.docs.length;i+=400){
+    const batch=writeBatch(db);
+    snap.docs.slice(i,i+400).forEach(d=>batch.delete(d.ref));
+    await batch.commit();removed+=Math.min(400,snap.docs.length-i);
+   }
+  }
+  alert("تم مسح "+removed+" مستندًا من مجموعات demo_ المحددة فقط.");
+ }catch(err){alert("تعذر إكمال المسح: "+(err.message||"خطأ غير معروف"));}
+ finally{purgeDemoButton.disabled=false;}
+});
 const gate = document.getElementById("authGate");
 const loginButton = document.getElementById("authLogin");
 const logoutButton = document.getElementById("authLogout");
