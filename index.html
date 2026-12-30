@@ -248,7 +248,7 @@ function saveWeekly(i){
 }
 function saveAllWeekly(){let n=0;data.forEach((p,i)=>{const m=document.getElementById('wm'+i),a=document.getElementById('wa'+i),h=document.getElementById('wh'+i);if(m&&(m.value.trim()||Number(a.value||0)||(h&&Number(h.value||0))))n++});if(!n){alert('لا توجد بيانات للحفظ');return}alert('تم التحقق من '+n+' حالات تجريبيًا. لا يتم تفريغ البيانات قبل الحفظ الفعلي.');}
 function draw(a=data){
- document.getElementById('rows').innerHTML=a.map(x=>'<tr><td>'+x[1]+'</td><td>'+x[0]+'</td><td>'+x[5]+'</td><td><button onclick="openPatientByCode(\\''+x[0]+'\\')">فتح الملف</button></td></tr>').join('');
+ document.getElementById('rows').innerHTML=a.map(x=>'<tr><td>'+x[1]+'</td><td>'+x[0]+'</td><td>'+x[5]+'</td><td><button data-code="'+x[0]+'" onclick="openPatientByCode(this.dataset.code)">فتح الملف</button></td></tr>').join('');
  const count=document.getElementById('patientCount');if(count)count.textContent=a.length+' حالات';
 }
 function openPatientByCode(code){
