@@ -699,7 +699,10 @@ onAuthStateChanged(auth, async user => {
       authenticatedOwner = user;
       message.textContent = "";
       showApp(true);
-      window.page("managerStayPrices");
+      document.querySelectorAll("section").forEach(section => section.classList.remove("active"));
+      const managerHome = document.getElementById("managerStayPrices");
+      if (managerHome) managerHome.classList.add("active");
+      window.scrollTo(0,0);
       try { await loadResidencePatients(); }
       catch(loadError) {
         data=[];
