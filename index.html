@@ -663,6 +663,26 @@ const gate = document.getElementById("authGate");
 const loginButton = document.getElementById("authLogin");
 const logoutButton = document.getElementById("authLogout");
 const message = document.getElementById("authMessage");
+loginButton.addEventListener("click", async () => {
+  const email = document.getElementById("authEmail").value.trim();
+  const password = document.getElementById("authPassword").value;
+  message.textContent = "";
+  if(!email || !password){message.textContent = "أدخل البريد الإلكتروني وكلمة المرور.";return;}
+  loginButton.disabled = true;
+  try { await signInWithEmailAndPassword(auth,email,password); }
+  catch(error){
+    const messages = {
+      "auth/invalid-credential":"بيانات الدخول غير صحيحة.",
+      "auth/user-disabled":"هذا الحساب غير مفعّل.",
+      "auth/too-many-requests":"محاولات كثيرة. حاول لاحقًا.",
+      "auth/network-request-failed":"تعذر الاتصال. تحقق من الإنترنت."
+    };
+    message.textContent = messages[error.code] || "تعذر تسجيل الدخول. راجع بيانات الحساب.";
+  } finally { loginButton.disabled = false; }
+});
+logoutButton.addEventListener("click", async () => { await signOut(auth); });
+document.getElementById("authPassword").addEventListener("keydown",e=>{if(e.key==="Enter")loginButton.click();});
+
 function showApp(isSignedIn){
   gate.style.display = isSignedIn ? "none" : "flex";
   document.querySelector("header").style.display = isSignedIn ? "flex" : "none";
@@ -694,23 +714,4 @@ onAuthStateChanged(auth, async user => {
     message.textContent = "تعذر التحقق من صلاحيات الحساب. حاول مرة أخرى.";
   }
 });
-loginButton.addEventListener("click", async () => {
-  const email = document.getElementById("authEmail").value.trim();
-  const password = document.getElementById("authPassword").value;
-  message.textContent = "";
-  if(!email || !password){message.textContent = "أدخل البريد الإلكتروني وكلمة المرور.";return;}
-  loginButton.disabled = true;
-  try { await signInWithEmailAndPassword(auth,email,password); }
-  catch(error){
-    const messages = {
-      "auth/invalid-credential":"بيانات الدخول غير صحيحة.",
-      "auth/user-disabled":"هذا الحساب غير مفعّل.",
-      "auth/too-many-requests":"محاولات كثيرة. حاول لاحقًا.",
-      "auth/network-request-failed":"تعذر الاتصال. تحقق من الإنترنت."
-    };
-    message.textContent = messages[error.code] || "تعذر تسجيل الدخول. راجع بيانات الحساب.";
-  } finally { loginButton.disabled = false; }
-});
-logoutButton.addEventListener("click", async () => { await signOut(auth); });
-document.getElementById("authPassword").addEventListener("keydown",e=>{if(e.key==="Enter")loginButton.click();});
 </script></body></html>
