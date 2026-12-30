@@ -373,7 +373,7 @@ function page(id){
 window.page = page;
 window.setResidencePatients = function(records){
  patientRecords = Array.isArray(records) ? records : [];
- data = patientRecords.map(p=>{
+ data = patientRecords.filter(p=>(p.status||"admitted")==="admitted").map(p=>{
   const date=String(p.admissionDate||"");
   return [p.code||"",p.fullName||"",String(p.department||"")+" / "+String(p.ward||""),p.grade||"",p.phone||"",date?date.split("-").reverse().join("/"):""];
  });
@@ -388,6 +388,23 @@ window.clearResidencePatients = function(){
  draw();
  renderWeekly();
  renderCanteen();
+};
+window.syncDemoDoctorPatients = function(records){
+ if(!Array.isArray(window.doctorDemoPatients)) return;
+ const mapped=records.map(p=>({id:p.id,name:p.fullName||p.name||"",code:p.code||"",admission:p.admissionDate||"",discharge:p.dischargeDate||"",paid:Number(p.paidResidence||p.paid||0),stay:Number(p.stayTotal||p.stay||0),discountPct:Number(p.discountPct||0),grade:p.grade||"",ref:p.referralDoctorId||p.ref||"",rec:p.receptionDoctorId||p.rec||""}));
+ window.doctorDemoPatients.splice(0,window.doctorDemoPatients.length,...mapped);
+ if(typeof window.renderDoctors==="function") window.renderDoctors();
+};
+window.applyResidenceDemoPrices = function(gradeRows,canteenRows){
+ if(typeof stayPrices!=="undefined"){
+  const map={فردي:"single",زوجي:"double",جماعي:"shared",VIP:"private"};
+  (gradeRows||[]).forEach(row=>{const key=map[row.grade];if(key&&stayPrices[key]){stayPrices[key].weekly=Array(20).fill(Number(row.weeklyPrice)||0);stayPrices[key].daily=Array(20).fill(Number(row.dailyPrice)||0);}});
+  if(typeof renderStayPrices==="function") renderStayPrices();
+ }
+ if(typeof serviceItems!=="undefined"&&(canteenRows||[]).length){
+  serviceItems=canteenRows.map((row,i)=>({id:"demo-service-"+i,name:row.item,price:Number(row.price)||0,active:row.active!==false}));
+  if(typeof renderServicePrices==="function") renderServicePrices();
+ }
 };
 function openDischargedPatientReadOnly(){
  dischargedReadOnly=true;
