@@ -130,7 +130,6 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <div class="card">
 <h3>مراجعة واعتماد التصفية العادية</h3>
 <div class="notice">لا يمكن اعتماد الخروج العادي مع وجود أي مديونية متبقية في حساب الإقامة أو حساب الكانتين. بعد سداد الحسابين بالكامل يُسجل رد التأمين ثم تقرير الخروج.</div>
-<div class="actions"><button onclick="confirmExit()">تأكيد التصفية وإثبات خروج الحالة</button><button class="secondary" onclick="page('finance')">إلغاء والعودة لملف المريض</button></div>
 <p id="exitValidation" class="muted"></p>
 </div>
 <div class="card" style="margin-top:14px">
@@ -138,6 +137,10 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <p>يُتاح فقط إذا دخل المريض وخرج في نفس اليوم أو اليوم التالي بأمر من المستشفى بسبب طبي عضوي يمنع الإقامة. في هذه الحالة تُرد كامل المبالغ المدفوعة في حساب الإقامة مع تجاوز الحد الأدنى لأسبوع الإقامة، بينما يُسوى حساب الكانتين مستقلًا ويظل التأمين خاضعًا لقواعده المستقلة.</p>
 <label class="field">سبب الخروج الطبي (اختياري)<input id="medicalExitReason"></label>
 <p class="muted">تسجيل اسم المالك والتاريخ والوقت والمبالغ في سجل التدقيق إلزامي. هذا النموذج تجريبي ولا يطبق صلاحية المالك أو سجل التدقيق قبل ربط تسجيل الدخول وقاعدة البيانات.</p>
+</div>
+<div class="card" style="margin-top:14px">
+<div class="notice">تأكيد التصفية والخروج: لا يتم إثبات خروج الحالة إلا بعد تسوية حساب الإقامة والكانتين بالكامل وتسجيل رد التأمين وفق القواعد المعتمدة.</div>
+<div class="footer-actions"><button onclick="confirmExit()">تأكيد التصفية وإثبات خروج الحالة　⇥</button><button class="secondary" onclick="page('finance')">إلغاء والعودة لملف المريض</button></div>
 </div>
 </section>
 <section id="exitSuccess"><div class="card"><h3>تم خروج الحالة بنجاح</h3><p>اسم المريض: <strong id="successPatientName">—</strong></p><p>مدة الإقامة: <strong id="successStayDuration">—</strong></p><p>كود المريض: <strong id="successPatientCode">—</strong></p><div class="actions"><button onclick="window.print()">طباعة كشف حساب الحالة</button><button class="secondary" onclick="page('finance')">عرض ملف الحالة</button><button class="secondary" onclick="page('home')">العودة للقائمة الرئيسية</button></div><p class="muted">المعاينة شكلية فقط؛ لا يتم اعتماد خروج أو حفظ معاملات فعلية.</p></div></section>
