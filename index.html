@@ -710,8 +710,12 @@ onAuthStateChanged(auth, async user => {
       message.textContent = "الحساب مسجل، لكن لا توجد له صلاحية دخول معتمدة.";
     }
   } catch(error) {
+    authenticatedOwner = null;
     showApp(false);
-    message.textContent = "تعذر التحقق من صلاحيات الحساب. حاول مرة أخرى.";
+    const code = error?.code || "unknown";
+    const detail = error?.message || "No additional details";
+    message.textContent = "تعذر التحقق من صلاحيات الحساب (" + code + "): " + detail;
+    console.error("Owner profile verification failed:", error);
   }
 });
 </script></body></html>
