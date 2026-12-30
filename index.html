@@ -32,9 +32,26 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 @media(max-width:900px){.patient-data{grid-template-columns:repeat(2,1fr);row-gap:14px}.patient-data>div:nth-child(2){border-left:0}.account-grid,.lower-grid{grid-template-columns:1fr}}
 @media(max-width:600px){main{padding:0 10px;margin:12px auto}header{padding:10px 12px;height:auto}header h2{font-size:14px}.fin-title{display:block}.fin-title h2{font-size:18px}.patient-data{grid-template-columns:1fr 1fr;padding:12px 4px}.patient-data>div{padding:0 9px}.patient-data>div:nth-child(2){border-left:0}.stats{grid-template-columns:1fr}.payment-grid{grid-template-columns:1fr}.payment-row{grid-template-columns:1fr 1fr}.payment-row .field:last-child{grid-column:1/-1}.quick-row{grid-template-columns:1fr 1fr}.quick-row label{grid-column:1/-1}.quick-row button{grid-column:2}.footer-actions{display:block}.footer-actions .right{margin-bottom:10px}nav button{flex:1}}
 #dailyCanteenTable th{background:#f0f3f6;text-align:center;white-space:normal;font-size:12px;border:1px solid #e1e6eb}#dailyCanteenTable td{border:1px solid #e7ece9;text-align:center;padding:7px 5px}#dailyCanteenTable input[type=number]{width:46px;text-align:center;padding:5px;height:32px}#dailyCanteenTable input[type=text]{width:105px;height:32px}#dailyCanteenTable input[type=checkbox]{width:16px;height:16px;accent-color:#28734b}#dailyCanteenTable .patient-cell{text-align:right;white-space:nowrap;min-width:145px}#dailyCanteenTable .code-cell{white-space:nowrap;min-width:82px}@media print{nav,.footer-actions button,.card-head button{display:none!important}body{background:#fff}main{max-width:none;margin:0;padding:0}.card{box-shadow:none;break-inside:avoid}}
+
+#authGate{position:fixed;inset:0;z-index:9999;background:#f4f7f5;display:none;align-items:center;justify-content:center;padding:18px}
+#authGate .auth-card{width:min(420px,100%);background:#fff;border:1px solid #d9e0dc;border-radius:14px;padding:24px;box-shadow:0 12px 36px #163c2618}
+#authGate h2{margin:0 0 6px;color:#245b48;font-size:21px}
+#authGate .field{margin:12px 0}
+#authMessage{min-height:24px;color:#a34c4c;font-size:12px}
+#authLogout{display:none}
 </style></head>
 <body>
-<header><h2>دار الحياة | حسابات الإقامة</h2><div>نموذج تفاعلي تجريبي — بيانات وأسعار توضيحية فقط</div></header>
+<div id="authGate">
+  <div class="auth-card">
+    <h2>دار الحياة | حسابات الإقامة</h2>
+    <p class="muted">تسجيل دخول الموظفين المصرح لهم</p>
+    <label class="field">البريد الإلكتروني<input id="authEmail" type="email" autocomplete="username" dir="ltr" placeholder="name@example.com"></label>
+    <label class="field">كلمة المرور<input id="authPassword" type="password" autocomplete="current-password" dir="ltr" placeholder="كلمة المرور"></label>
+    <div id="authMessage" role="alert"></div>
+    <button id="authLogin" type="button" style="width:100%">تسجيل الدخول</button>
+  </div>
+</div>
+<header><h2>دار الحياة | حسابات الإقامة</h2><div>نموذج تجريبي مرتبط بتسجيل الدخول <button id="authLogout" class="secondary" type="button">تسجيل الخروج</button></div></header>
 <main>
 
 <section id="home" class="active">
@@ -322,4 +339,48 @@ if(exitDurationField)exitDurationField.textContent='يُحسب من تاريخ �
 const admissionDateField=document.getElementById('newAdmission');
 if(admissionDateField)admissionDateField.value=new Date().toISOString().slice(0,10);
 draw();renderWeekly();renderCanteen();calculate();
+</script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+const firebaseConfig = {
+  apiKey: "AIzaSyAPiJbeA5P1qFJ4rcFFfK8QNWcymfUY-FA",
+  authDomain: "dar-alhayat-residence.firebaseapp.com",
+  projectId: "dar-alhayat-residence",
+  storageBucket: "dar-alhayat-residence.firebasestorage.app",
+  messagingSenderId: "572010158598",
+  appId: "1:572010158598:web:b5937581925a42f900c187"
+};
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const gate = document.getElementById("authGate");
+const loginButton = document.getElementById("authLogin");
+const logoutButton = document.getElementById("authLogout");
+const message = document.getElementById("authMessage");
+function showApp(isSignedIn){
+  gate.style.display = isSignedIn ? "none" : "flex";
+  document.querySelector("header").style.display = isSignedIn ? "flex" : "none";
+  document.querySelector("main").style.display = isSignedIn ? "block" : "none";
+  logoutButton.style.display = isSignedIn ? "inline-block" : "none";
+}
+onAuthStateChanged(auth, user => showApp(!!user));
+loginButton.addEventListener("click", async () => {
+  const email = document.getElementById("authEmail").value.trim();
+  const password = document.getElementById("authPassword").value;
+  message.textContent = "";
+  if(!email || !password){message.textContent = "أدخل البريد الإلكتروني وكلمة المرور.";return;}
+  loginButton.disabled = true;
+  try { await signInWithEmailAndPassword(auth,email,password); }
+  catch(error){
+    const messages = {
+      "auth/invalid-credential":"بيانات الدخول غير صحيحة.",
+      "auth/user-disabled":"هذا الحساب غير مفعّل.",
+      "auth/too-many-requests":"محاولات كثيرة. حاول لاحقًا.",
+      "auth/network-request-failed":"تعذر الاتصال. تحقق من الإنترنت."
+    };
+    message.textContent = messages[error.code] || "تعذر تسجيل الدخول. راجع بيانات الحساب.";
+  } finally { loginButton.disabled = false; }
+});
+logoutButton.addEventListener("click", async () => { await signOut(auth); });
+document.getElementById("authPassword").addEventListener("keydown",e=>{if(e.key==="Enter")loginButton.click();});
 </script></body></html>
