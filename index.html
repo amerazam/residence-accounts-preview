@@ -598,16 +598,16 @@ window.buildResidenceDemoBundle=()=>{
   const weekly=Math.ceil(stayDays/7), stay=weekly*g[3], paid=Math.max(0,stay-(i%5===0?500:0));
   patients.push({id:"demo-p-"+String(i+1).padStart(3,"0"),patientId:2000+i,fullName:names[i],name:names[i],code:String(2000+i)+"-"+g[1],age:22+(i*7)%43,gender:i%6===0?"أنثى":"ذكر",department:i%6===0?"حريم":"رجال",ward:i%6===0?"جناح الحريم":(i%3===0?"جناح تأهيل":"جناح نفسي"),grade:g[0],gradeCode:g[1],admissionDate:date(admission),dischargeDate:graduate?date(discharge):"",status:graduate?"discharged":"admitted",referringDoctor:referralDoctors.find(x=>x.id===ref)?.name||"",receivingDoctor:receptionDoctors.find(x=>x.id===rec)?.name||"",referralDoctorId:ref,receptionDoctorId:rec,ref,rec,paidResidence:paid,stayTotal:stay,stayDuration:Math.floor(stayDays/7)+" أسبوع و"+(stayDays%7)+" يوم",paid,stay,discountPct:i%5===0?5:0,phone:"010"+String(10000000+i*791).slice(0,8),demoOnly:true});
  }
- const payments=[],canteenTransactions=[];
+ const payments=[],canteenTransactions=[],canteenDeposits=[];
  patients.forEach((p,i)=>{
   const parts=2+(i%3), total=p.paidResidence;
   for(let j=0;j<parts;j++)payments.push({patientId:p.id,patientCode:p.code,patientName:p.fullName,accountType:"residence",amount:Math.round(total/parts),method:["cash","card","bank_transfer"][((i+j)%3)],paymentDate:new Date(2026,8+(j%3),Math.min(27,3+i+j*6)).toISOString().slice(0,10),note:"دفعة إقامة تجريبية",demoOnly:true});
-  const days=5+(i%8);
+  const depositCount=1+(i%2);\n  for(let d=0;d<depositCount;d++)canteenDeposits.push({patientId:p.id,patientCode:p.code,patientName:p.fullName,depositDate:new Date(2026,8+(d%3),Math.min(26,4+i+d*7)).toISOString().slice(0,10),amount:500+(i%5)*250,method:["cash","card","bank_transfer"][((i+d)%3)],note:"شحن رصيد كانتين تجريبي",demoOnly:true});\n  const days=5+(i%8);
   for(let j=0;j<days;j++)canteenTransactions.push({patientId:p.id,patientCode:p.code,patientName:p.fullName,transactionDate:new Date(2026,10,Math.min(30,1+j*2+(i%4))).toISOString().slice(0,10),item:["شاي","قهوة","مياه","عصير","ساندوتش","وجبة"][((i+j)%6)],quantity:1+(i+j)%3,unitPrice:[15,25,10,30,35,45][((i+j)%6)],amount:(1+(i+j)%3)*[15,25,10,30,35,45][((i+j)%6)],kind:"withdrawal",demoOnly:true});
  });
  const gradePrices=grades.map(g=>({grade:g[0],gradeCode:g[1],weeklyPrice:g[3],dailyPrice:g[4],active:true}));
  const canteenPrices=[["شاي",15],["قهوة",25],["مياه",10],["عصير",30],["ساندوتش",35],["وجبة",45],["غسيل",40]].map(x=>({item:x[0],price:x[1],active:true}));
- return {patients,payments,canteenTransactions,gradePrices,canteenPrices};
+ return {patients,payments,canteenTransactions,canteenDeposits,gradePrices,canteenPrices};
 };
 window.getResidenceDemoSeed=()=>{
  const bundle=window.buildResidenceDemoBundle();
@@ -617,7 +617,7 @@ window.getResidenceDemoSeed=()=>{
   patients:bundle.patients,
   stays:bundle.patients.map(p=>({patientId:p.id,patientCode:p.code,admissionDate:p.admissionDate,dischargeDate:p.dischargeDate||null,grade:p.grade,stayTotal:p.stayTotal,status:p.status})),
   payments:bundle.payments,
-  canteenTransactions:bundle.canteenTransactions,
+  canteenTransactions:bundle.canteenTransactions,\n  canteenDeposits:bundle.canteenDeposits,
   gradePrices:bundle.gradePrices,
   canteenPrices:bundle.canteenPrices,
   discounts:bundle.patients.filter(p=>p.discountPct>0).map(p=>({patientId:p.id,referralDoctorId:p.ref,discountPercent:p.discountPct,discountAmount:p.stayTotal*p.discountPct/100,status:"test_approved"})),
@@ -625,6 +625,7 @@ window.getResidenceDemoSeed=()=>{
   receptionCommissions:bundle.patients.map(p=>({patientId:p.id,doctorId:p.rec,caseFee:unifiedReceptionFee}))
  };
 };
+window.doctorDemoPatients=doctorDemoPatients;window.renderDoctors=renderDoctors;
 renderDoctors();
 </script>
 <script type="module">
@@ -685,7 +686,7 @@ window.saveResidencePatient = async function(payload){
   });
 };
 
-const demoCollectionNames=["demo_referral_doctors","demo_reception_doctors","demo_patients","demo_stays","demo_payments","demo_canteen_transactions","demo_grade_prices","demo_canteen_prices","demo_discounts","demo_referral_commissions","demo_reception_commissions"];
+const demoCollectionNames=["demo_referral_doctors","demo_reception_doctors","demo_patients","demo_stays","demo_payments","demo_canteen_transactions","demo_canteen_deposits","demo_grade_prices","demo_canteen_prices","demo_discounts","demo_referral_commissions","demo_reception_commissions"];
 const seedDemoButton=document.getElementById("seedDemoFirestore");
 const purgeDemoButton=document.getElementById("purgeDemoFirestore");
 seedDemoButton?.addEventListener("click",async()=>{
@@ -708,7 +709,7 @@ seedDemoButton?.addEventListener("click",async()=>{
   add("demo_discounts",seed.discounts);
   add("demo_referral_commissions",seed.referralCommissions);
   add("demo_reception_commissions",seed.receptionCommissions);
-  add("demo_canteen_transactions",seed.canteenTransactions);
+  add("demo_canteen_transactions",seed.canteenTransactions);\n  add("demo_canteen_deposits",seed.canteenDeposits);
   add("demo_grade_prices",seed.gradePrices);
   add("demo_canteen_prices",seed.canteenPrices);
   await Promise.all(writes);
