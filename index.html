@@ -592,16 +592,22 @@ window.buildResidenceDemoBundle=()=>{
  const canteenPrices=[["شاي",15],["قهوة",25],["مياه",10],["عصير",30],["ساندوتش",35],["وجبة",45],["غسيل",40]].map(x=>({item:x[0],price:x[1],active:true}));
  return {patients,payments,canteenTransactions,gradePrices,canteenPrices};
 };
-window.getResidenceDemoSeed=()=>({
- referralDoctors:referralDoctors.map(d=>({doctorId:d.id,name:d.name,commissionRate:d.rate})),
- receptionDoctors:receptionDoctors.map(d=>({doctorId:d.id,name:d.name,caseFee:unifiedReceptionFee})),
- patients:doctorDemoPatients.map(p=>({...p,patientId:p.id,referralDoctorId:p.ref,receptionDoctorId:p.rec,status:p.discharge?"graduated":"admitted"})),
- stays:doctorDemoPatients.map(p=>({patientId:p.id,patientCode:p.code,admissionDate:p.admission,dischargeDate:p.discharge||null,grade:p.grade,stayTotal:p.stay})),
- payments:doctorDemoPatients.map(p=>({patientId:p.id,amount:p.paid,accountType:"residence",paymentStatus:"test_paid"})),
- discounts:doctorDemoPatients.filter(p=>p.discountPct>0).map(p=>({patientId:p.id,referralDoctorId:p.ref,discountPercent:p.discountPct,discountAmount:p.stay*p.discountPct/100,status:"test_approved"})),
- referralCommissions:doctorDemoPatients.map(p=>{const d=referralDoctors.find(x=>x.id===p.ref);const gross=p.paid*(d?.rate||0)/100;const discount=p.stay*p.discountPct/100;return{patientId:p.id,doctorId:p.ref,paidResidence:p.paid,rate:d?.rate||0,grossCommission:gross,patientDiscount:discount,netCommission:gross-discount}}),
- receptionCommissions:doctorDemoPatients.map(p=>({patientId:p.id,doctorId:p.rec,caseFee:unifiedReceptionFee}))
-});
+window.getResidenceDemoSeed=()=>{
+ const bundle=window.buildResidenceDemoBundle();
+ return {
+  referralDoctors:referralDoctors.map(d=>({doctorId:d.id,name:d.name,commissionRate:d.rate})),
+  receptionDoctors:receptionDoctors.map(d=>({doctorId:d.id,name:d.name,caseFee:unifiedReceptionFee})),
+  patients:bundle.patients,
+  stays:bundle.patients.map(p=>({patientId:p.id,patientCode:p.code,admissionDate:p.admissionDate,dischargeDate:p.dischargeDate||null,grade:p.grade,stayTotal:p.stayTotal,status:p.status})),
+  payments:bundle.payments,
+  canteenTransactions:bundle.canteenTransactions,
+  gradePrices:bundle.gradePrices,
+  canteenPrices:bundle.canteenPrices,
+  discounts:bundle.patients.filter(p=>p.discountPct>0).map(p=>({patientId:p.id,referralDoctorId:p.ref,discountPercent:p.discountPct,discountAmount:p.stayTotal*p.discountPct/100,status:"test_approved"})),
+  referralCommissions:bundle.patients.map(p=>{const d=referralDoctors.find(x=>x.id===p.ref);const gross=p.paidResidence*(d?.rate||0)/100;const discount=p.stayTotal*p.discountPct/100;return{patientId:p.id,doctorId:p.ref,paidResidence:p.paidResidence,rate:d?.rate||0,grossCommission:gross,patientDiscount:discount,netCommission:gross-discount}}),
+  receptionCommissions:bundle.patients.map(p=>({patientId:p.id,doctorId:p.rec,caseFee:unifiedReceptionFee}))
+ };
+};
 renderDoctors();
 </script>
 <script type="module">
