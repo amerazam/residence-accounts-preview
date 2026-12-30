@@ -317,7 +317,7 @@ function renderManagerPatients(){
  const rows=patientRecords.filter(p=>(!status||(p.status||'admitted')===status)&&(!dept||p.department===dept)&&(!q||[p.fullName,p.code].some(v=>String(v||'').toLowerCase().includes(q))));
  const body=document.getElementById('managerPatientRows');
  if(!body)return;
- body.innerHTML=rows.map(p=>'<tr><td>'+ (p.fullName||'—') +'</td><td>'+ (p.code||'—') +'</td><td>'+ (p.department||'—')+' / '+(p.ward||'—')+'</td><td>'+ (p.grade||'—') +'</td><td>'+ (p.admissionDate||'—') +'</td><td>'+ (p.referringDoctor||'—') +'</td><td><button class="secondary" onclick="openPatientByCode(\\''+p.code+'\\')">فتح الملف</button></td></tr>').join('')||'<tr><td colspan="7">لا توجد نتائج مطابقة.</td></tr>';
+ body.innerHTML=rows.map(p=>'<tr><td>'+ (p.fullName||'—') +'</td><td>'+ (p.code||'—') +'</td><td>'+ (p.department||'—')+' / '+(p.ward||'—')+'</td><td>'+ (p.grade||'—') +'</td><td>'+ (p.admissionDate||'—') +'</td><td>'+ (p.referringDoctor||'—') +'</td><td><button class="secondary" data-code="'+p.code+'" onclick="openPatientByCode(this.dataset.code)">فتح الملف</button></td></tr>').join('')||'<tr><td colspan="7">لا توجد نتائج مطابقة.</td></tr>';
 }
 function search(){const el=document.getElementById('q');if(!el)return;const q=el.value.trim().toLowerCase();draw(data.filter(x=>x.join(' ').toLowerCase().includes(q)))}
 function page(id){
