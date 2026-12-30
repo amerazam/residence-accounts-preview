@@ -87,17 +87,58 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <div class="footer-actions"><button class="secondary" onclick="page('home')">← العودة للرئيسية (شاشة 1)</button><div class="right"><button class="secondary" onclick="alert('عرض تجريبي لمسحوبات الكانتين')">عرض مسحوبات الكانتين</button><button class="secondary" onclick="window.print()">▣ طباعة كشف الحساب (PDF)</button></div></div>
 </section>
 <section id="weekly"><div class="card"><h3>الوجبات والحلاقة الأسبوعية</h3><p class="muted">وصف الوجبة قابل للتعديل. لا تظهر الحلاقة للحالات النسائية. تُرحّل العمليات إلى حساب المريض بعد الحفظ.</p><table><thead><tr><th>المريض</th><th>وصف الوجبة</th><th>المبلغ</th><th>الحلاقة</th><th>حفظ</th></tr></thead><tbody id="weeklyRows"></tbody></table><div class="actions"><button onclick="saveAllWeekly()">حفظ جماعي</button><button class="secondary" onclick="page('home')">الرئيسية</button></div></div></section><section id="exit">
-<div class="card"><h3>تصفية وخروج الحالة</h3><p class="muted">تتم مراجعة حساب الإقامة والكانتين كلٌ على حدة. لا تُستخدم أموال التأمين لسداد المديونيات.</p>
+<div class="fin-title"><div><div class="meta">الرئيسية　/　ملف المريض　/　تصفية وخروج الحالة</div><h2>تصفية وخروج الحالة</h2><div class="meta">مراجعة الحسابات المستقلة قبل إثبات الخروج</div></div></div>
+<div class="card" style="margin-bottom:14px">
+<h3>بيانات الحالة</h3>
 <div class="grid">
-<label class="field">مديونية الإقامة عند التصفية (ج.م)<input id="exitStayDebt" type="number" min="0" placeholder="أدخل الرصيد المستحق"></label>
-<label class="field">مديونية الكانتين والمصاريف (ج.م)<input id="exitCanteenDebt" type="number" min="0" placeholder="أدخل الرصيد المستحق"></label>
-<label class="field">مبلغ تسوية الإقامة (ج.م)<input id="exitStayPaid" type="number" min="0" placeholder="المبلغ المسدد"></label>
-<label class="field">مبلغ تسوية الكانتين (ج.م)<input id="exitCanteenPaid" type="number" min="0" placeholder="المبلغ المسدد"></label>
-<label class="field">قيمة التأمين المسترد (ج.م)<input id="exitDeposit" type="number" min="0" placeholder="مبلغ التأمين"></label>
+<div><span class="muted">اسم المريض</span><div><strong id="exitPatientName">أحمد محمود السيد عبد الرحمن</strong></div></div>
+<div><span class="muted">كود المريض</span><div><strong id="exitPatientCode">1042-A</strong></div></div>
+<div><span class="muted">تاريخ الدخول</span><div><strong id="exitAdmissionDate">26/11/2026</strong></div></div>
+<div><span class="muted">تاريخ الخروج المقترح</span><div><strong id="exitDate"></strong></div></div>
+<div><span class="muted">درجة الإقامة</span><div><strong id="exitPatientGrade">فردي (A)</strong></div></div>
+<div><span class="muted">مدة الإقامة</span><div><strong id="exitStayDuration">—</strong></div></div>
 </div>
-<div class="notice">الخروج العادي لا يُعتمد إلا بعد تسوية مديونية الإقامة والكانتين بالكامل. بعد ذلك يُسجل رد التأمين ويُستكمل تقرير الخروج.</div>
-<div class="actions"><button onclick="validateExit()">مراجعة التصفية</button><button class="secondary" onclick="page('finance')">إلغاء والعودة لملف المريض</button></div><p id="exitValidation" class="muted"></p></div>
-<div class="card" style="margin-top:14px"><h3>استثناء الخروج الطبي المبكر</h3><p>للمالك فقط، عند خروج الحالة في نفس يوم الدخول أو اليوم التالي بأمر المستشفى لسبب طبي عضوي يمنع الإقامة. يُعاد كامل المدفوع في حساب الإقامة، وتُسوى حسابات الكانتين والتأمين بصورة مستقلة، مع تسجيل العملية في سجل التدقيق.</p><label class="field">سبب الخروج الطبي (اختياري)<input id="medicalExitReason"></label><p class="muted">هذا النموذج لا يفعّل الاستثناء ولا يثبت الصلاحية؛ يلزم تسجيل دخول وصلاحيات فعلية قبل التنفيذ.</p></div>
+</div>
+<div class="card" style="margin-bottom:14px">
+<h3>أولًا: تصفية حساب الإقامة</h3>
+<div class="grid">
+<label class="field">إجمالي تكلفة الإقامة حتى تاريخ الخروج (ج.م)<input id="exitStayTotal" type="number" min="0" placeholder="إجمالي التكلفة"></label>
+<label class="field">إجمالي المدفوع للإقامة (ج.م)<input id="exitStayPreviouslyPaid" type="number" min="0" placeholder="إجمالي الدفعات المسجلة"></label>
+<label class="field">مديونية الإقامة المتبقية (ج.م)<input id="exitStayDebt" type="number" min="0" readonly placeholder="تحسب تلقائيًا"></label>
+<label class="field">مبلغ تسوية الإقامة الآن (ج.م)<input id="exitStayPaid" type="number" min="0" placeholder="المبلغ المسدد عند التصفية"></label>
+</div>
+<p class="muted">تُحسب تكلفة الإقامة وفق درجة المريض وجدول أسعار المالك، والأسبوع الأول حد أدنى كامل؛ وعند التصفية تُحسب الأسابيع المكتملة والأيام الفعلية من الأسبوع الأخير بسعر اليوم المستقل.</p>
+</div>
+<div class="card" style="margin-bottom:14px">
+<h3>ثانيًا: تصفية حساب الكانتين والمصاريف الشخصية</h3>
+<div class="grid">
+<label class="field">إجمالي مسحوبات الكانتين والمصاريف (ج.م)<input id="exitCanteenTotal" type="number" min="0" placeholder="إجمالي المسحوبات"></label>
+<label class="field">إجمالي إيداعات / دفعات الكانتين (ج.م)<input id="exitCanteenPreviouslyPaid" type="number" min="0" placeholder="إجمالي الإيداعات"></label>
+<label class="field">مديونية الكانتين المتبقية (ج.م)<input id="exitCanteenDebt" type="number" min="0" readonly placeholder="تحسب تلقائيًا"></label>
+<label class="field">مبلغ تسوية الكانتين الآن (ج.م)<input id="exitCanteenPaid" type="number" min="0" placeholder="المبلغ المسدد عند التصفية"></label>
+</div>
+<p class="muted">حساب الكانتين مستقل عن حساب الإقامة؛ إذا كان الرصيد دائنًا فلا يُعامل كمديونية، ولا يُنقل إلى حساب الإقامة.</p>
+</div>
+<div class="card" style="margin-bottom:14px">
+<h3>ثالثًا: حساب التأمين المستقل</h3>
+<div class="grid">
+<label class="field">قيمة التأمين المسجلة (ج.م)<input id="exitDepositHeld" type="number" min="0" placeholder="قيمة التأمين المسجلة"></label>
+<label class="field">قيمة التأمين المسترد (ج.م)<input id="exitDeposit" type="number" min="0" placeholder="المبلغ الذي سيُرد"></label>
+</div>
+<div class="notice">التأمين مبلغ ضمان مستقل، لا يدخل في حساب الإقامة أو الكانتين، ولا يُستخدم تلقائيًا لسداد أي مديونية. يُسجل ردّه بعد تسوية الحسابين بالكامل.</div>
+</div>
+<div class="card">
+<h3>مراجعة واعتماد التصفية العادية</h3>
+<div class="notice">لا يمكن اعتماد الخروج العادي مع وجود أي مديونية متبقية في حساب الإقامة أو حساب الكانتين. بعد سداد الحسابين بالكامل يُسجل رد التأمين ثم تقرير الخروج.</div>
+<div class="actions"><button onclick="validateExit()">مراجعة التصفية</button><button class="secondary" onclick="page('finance')">إلغاء والعودة لملف المريض</button></div>
+<p id="exitValidation" class="muted"></p>
+</div>
+<div class="card" style="margin-top:14px">
+<h3>استثناء الخروج الطبي المبكر — للمالك فقط</h3>
+<p>يُتاح فقط إذا دخل المريض وخرج في نفس اليوم أو اليوم التالي بأمر من المستشفى بسبب طبي عضوي يمنع الإقامة. في هذه الحالة تُرد كامل المبالغ المدفوعة في حساب الإقامة مع تجاوز الحد الأدنى لأسبوع الإقامة، بينما يُسوى حساب الكانتين مستقلًا ويظل التأمين خاضعًا لقواعده المستقلة.</p>
+<label class="field">سبب الخروج الطبي (اختياري)<input id="medicalExitReason"></label>
+<p class="muted">تسجيل اسم المالك والتاريخ والوقت والمبالغ في سجل التدقيق إلزامي. هذا النموذج تجريبي ولا يطبق صلاحية المالك أو سجل التدقيق قبل ربط تسجيل الدخول وقاعدة البيانات.</p>
+</div>
 </section>
 <section id="exitSuccess"><div class="card"><h3>تم خروج الحالة بنجاح</h3><p>اسم المريض: <strong id="successPatientName">—</strong></p><p>مدة الإقامة: <strong id="successStayDuration">—</strong></p><p>كود المريض: <strong id="successPatientCode">—</strong></p><div class="actions"><button onclick="window.print()">طباعة كشف حساب الحالة</button><button class="secondary" onclick="page('finance')">عرض ملف الحالة</button><button class="secondary" onclick="page('home')">العودة للقائمة الرئيسية</button></div><p class="muted">المعاينة شكلية فقط؛ لا يتم اعتماد خروج أو حفظ معاملات فعلية.</p></div></section>
 <section id="canteen">
@@ -118,12 +159,17 @@ const tariffs=[5000,4000,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,
 const dailyRate=600;
 const money=n=>new Intl.NumberFormat('ar-EG').format(n)+' ج.م';
 function validateExit(){
- const ids=['exitStayDebt','exitCanteenDebt','exitStayPaid','exitCanteenPaid','exitDeposit'];
+ const ids=['exitStayTotal','exitStayPreviouslyPaid','exitStayPaid','exitCanteenTotal','exitCanteenPreviouslyPaid','exitCanteenPaid','exitDepositHeld','exitDeposit'];
  const v=ids.map(id=>Number(document.getElementById(id).value||0));
- if(v.some(n=>!Number.isFinite(n)||n<0)){document.getElementById('exitValidation').textContent='تحقق من المبالغ؛ لا تقبل قيم سالبة.';return}
- const stayDue=Math.max(0,v[0]-v[2]),canteenDue=Math.max(0,v[1]-v[3]);
- if(stayDue>0||canteenDue>0){document.getElementById('exitValidation').textContent='لا يمكن إتمام الخروج العادي. المتبقي للإقامة: '+money(stayDue)+' — المتبقي للكانتين: '+money(canteenDue)+'.';return}
- document.getElementById('exitValidation').textContent='الحسابان مستوفيان وفق القيم المدخلة تجريبيًا. لا يتم اعتماد الخروج أو رد التأمين فعليًا قبل ربط قاعدة البيانات والتحقق من الصلاحيات.';
+ const out=document.getElementById('exitValidation');
+ if(v.some(n=>!Number.isFinite(n)||n<0)){out.textContent='تحقق من المبالغ؛ لا تقبل قيم سالبة.';return}
+ const stayDebt=Math.max(0,v[0]-v[1]),canteenDebt=Math.max(0,v[3]-v[4]);
+ document.getElementById('exitStayDebt').value=stayDebt;
+ document.getElementById('exitCanteenDebt').value=canteenDebt;
+ const stayRemaining=Math.max(0,stayDebt-v[2]),canteenRemaining=Math.max(0,canteenDebt-v[5]);
+ if(v[7]>v[6]){out.textContent='قيمة التأمين المسترد لا يجوز أن تتجاوز قيمة التأمين المسجلة.';return}
+ if(stayRemaining>0||canteenRemaining>0){out.textContent='لا يمكن اعتماد الخروج العادي. المتبقي للإقامة: '+money(stayRemaining)+' — المتبقي للكانتين: '+money(canteenRemaining)+'.';return}
+ out.textContent='الحسابان مستوفيان وفق القيم المدخلة تجريبيًا. يلزم تسجيل رد التأمين ثم تقرير الخروج. لا يتم اعتماد الخروج أو حفظ معاملات فعلية قبل ربط قاعدة البيانات والتحقق من الصلاحيات.';
 }
 function renderCanteen(){
  const body=document.getElementById('canteenRows');if(!body)return;
@@ -249,6 +295,10 @@ function register(){
  if((document.getElementById('initialStayMethod').value==='رقمي'&&stay>0&&!document.getElementById('initialStayReceipt').value.trim())||(document.getElementById('initialCanteenMethod').value==='رقمي'&&canteen>0&&!document.getElementById('initialCanteenReceipt').value.trim())){alert('رقم المعاملة مطلوب للدفع الرقمي');return}
  alert('تم التحقق من بيانات التسجيل تجريبيًا فقط. لا يتم حفظ بيانات فعلية قبل ربط قاعدة البيانات.');
 }
+const exitDateField=document.getElementById('exitDate');
+if(exitDateField)exitDateField.textContent=new Date().toLocaleDateString('en-GB');
+const exitDurationField=document.getElementById('exitStayDuration');
+if(exitDurationField)exitDurationField.textContent='يُحسب من تاريخ الدخول وتاريخ الخروج عند ربط بيانات الحالة';
 const admissionDateField=document.getElementById('newAdmission');
 if(admissionDateField)admissionDateField.value=new Date().toISOString().slice(0,10);
 draw();renderWeekly();renderCanteen();calculate();
