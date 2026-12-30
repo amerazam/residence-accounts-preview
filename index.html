@@ -130,7 +130,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <div class="card">
 <h3>مراجعة واعتماد التصفية العادية</h3>
 <div class="notice">لا يمكن اعتماد الخروج العادي مع وجود أي مديونية متبقية في حساب الإقامة أو حساب الكانتين. بعد سداد الحسابين بالكامل يُسجل رد التأمين ثم تقرير الخروج.</div>
-<div class="actions"><button onclick="validateExit()">مراجعة التصفية</button><button class="secondary" onclick="page('finance')">إلغاء والعودة لملف المريض</button></div>
+<div class="actions"><button onclick="confirmExit()">تأكيد التصفية وإثبات خروج الحالة</button><button class="secondary" onclick="page('finance')">إلغاء والعودة لملف المريض</button></div>
 <p id="exitValidation" class="muted"></p>
 </div>
 <div class="card" style="margin-top:14px">
@@ -158,6 +158,23 @@ const data=[['1042-A','أحمد محمود السيد عبد الرحمن','رج
 const tariffs=[5000,4000,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500];
 const dailyRate=600;
 const money=n=>new Intl.NumberFormat('ar-EG').format(n)+' ج.م';
+function confirmExit(){
+ validateExit();
+ const message=document.getElementById('exitValidation').textContent;
+ if(!message.startsWith('الحسابان مستوفيان'))return;
+ const name=document.getElementById('exitPatientName').textContent;
+ const code=document.getElementById('exitPatientCode').textContent;
+ const admission=document.getElementById('exitAdmissionDate').textContent;
+ const exit=document.getElementById('exitDate').textContent;
+ const parseDate=s=>{const p=s.split('/').map(Number);return new Date(p[2],p[1]-1,p[0])};
+ const start=parseDate(admission),end=parseDate(exit);
+ const days=Math.max(1,Math.floor((end-start)/86400000)+1);
+ const duration=Math.floor(days/7)+' أسبوع'+(days%7?' و'+(days%7)+' يوم':'');
+ document.getElementById('successPatientName').textContent=name;
+ document.getElementById('successPatientCode').textContent=code;
+ document.getElementById('successStayDuration').textContent=duration;
+ page('exitSuccess');
+}
 function validateExit(){
  const ids=['exitStayTotal','exitStayPreviouslyPaid','exitStayPaid','exitCanteenTotal','exitCanteenPreviouslyPaid','exitCanteenPaid','exitDepositHeld','exitDeposit'];
  const v=ids.map(id=>Number(document.getElementById(id).value||0));
