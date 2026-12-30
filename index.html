@@ -29,6 +29,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 .account-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px}.account-card{padding:14px}.account-card h3{margin-bottom:10px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat{padding:9px;background:#f7f9f8;border-radius:7px;min-width:0}.stat span{display:block;color:var(--muted);font-size:11px}.stat strong{font-size:17px;display:block;margin-top:3px}.stat.green{background:#eff8f1}.stat.red{background:#fff1f0}.stat.blue{background:#eef6fc}
 .lower-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:16px}.payment-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.payment-row{display:grid;grid-template-columns:1.1fr .8fr 1.1fr;gap:9px;align-items:end}.payment-block h4{margin-bottom:9px}.payment-block+.payment-block{margin-top:13px;padding-top:12px;border-top:1px solid #edf0ee}.quick-row{display:grid;grid-template-columns:100px 1fr 1fr auto;gap:7px;align-items:center;margin:9px 0}.quick-row label{font-size:12px;font-weight:bold}.quick-row.medicine-row{grid-template-columns:62px minmax(75px,.8fr) minmax(100px,1.5fr) minmax(85px,.65fr) auto}.quick-row.medicine-row button{min-width:58px}
 .footer-actions{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:15px}.footer-actions .right{display:flex;gap:8px;flex-wrap:wrap}
+#finance.readonly-view .lower-grid{display:none}#finance.readonly-view .patient-card .card-head button{display:none}#finance.readonly-view .footer-actions .right button:first-child{display:none}#finance.readonly-view #admissionDate,#finance.readonly-view #asOfDate{pointer-events:none;background:#f4f6f5}
 @media(max-width:900px){.patient-data{grid-template-columns:repeat(2,1fr);row-gap:14px}.patient-data>div:nth-child(2){border-left:0}.account-grid,.lower-grid{grid-template-columns:1fr}}
 @media(max-width:600px){main{padding:0 10px;margin:12px auto}header{padding:10px 12px;height:auto}header h2{font-size:14px}.fin-title{display:block}.fin-title h2{font-size:18px}.patient-data{grid-template-columns:1fr 1fr;padding:12px 4px}.patient-data>div{padding:0 9px}.patient-data>div:nth-child(2){border-left:0}.stats{grid-template-columns:1fr}.payment-grid{grid-template-columns:1fr}.payment-row{grid-template-columns:1fr 1fr}.payment-row .field:last-child{grid-column:1/-1}.quick-row{grid-template-columns:1fr 1fr}.quick-row label{grid-column:1/-1}.quick-row button{grid-column:2}.quick-row.medicine-row{grid-template-columns:1fr 1fr}.quick-row.medicine-row label{grid-column:1/-1}.quick-row.medicine-row button{grid-column:2}.footer-actions{display:block}.footer-actions .right{margin-bottom:10px}nav button{flex:1}}
 #dailyCanteenTable th{background:#f0f3f6;text-align:center;white-space:normal;font-size:12px;border:1px solid #e1e6eb}#dailyCanteenTable td{border:1px solid #e7ece9;text-align:center;padding:7px 5px}#dailyCanteenTable input[type=number]{width:46px;text-align:center;padding:5px;height:32px}#dailyCanteenTable input[type=text]{width:105px;height:32px}#dailyCanteenTable input[type=checkbox]{width:16px;height:16px;accent-color:#28734b}#dailyCanteenTable .patient-cell{text-align:right;white-space:nowrap;min-width:145px}#dailyCanteenTable .code-cell{white-space:nowrap;min-width:82px}@media print{nav,.footer-actions button,.card-head button{display:none!important}body{background:#fff}main{max-width:none;margin:0;padding:0}.card{box-shadow:none;break-inside:avoid}}
@@ -75,7 +76,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <div class="actions"><button onclick="register()">حفظ وتسجيل الملف المالي</button><button class="secondary" onclick="page('home')">إلغاء</button></div></div></section>
 
 <section id="finance">
-<div class="fin-title"><div><h2>الملف المالي للمريض — إدارة حسابات الإقامة والكانتين</h2><div class="meta">الرئيسية / الاستقبال / الملف المالي للمريض (الشاشة 4)</div></div><div class="meta">الكود: <b id="patientCode">1042-A</b>　|　درجة الإقامة: <b id="patientGrade">فردي (A)</b>　|　حالة الحساب: نشط　<span style="color:#39815e">● مقيم حاليًا</span></div></div>
+<div class="fin-title"><div><h2>الملف المالي للمريض — إدارة حسابات الإقامة والكانتين</h2><div class="meta">الرئيسية / الاستقبال / الملف المالي للمريض (الشاشة 4)</div></div><div class="meta">الكود: <b id="patientCode">—</b>　|　درجة الإقامة: <b id="patientGrade">—</b>　|　حالة الحساب: <b id="financeStatus">نشط</b>　<span id="financeStatusNote" style="color:#39815e">● مقيم حاليًا</span></div></div>
 <div class="card patient-card"><div class="card-head"><h3>▤ بطاقة بيانات المريض والضامن والاتفاق</h3><button class="secondary" onclick="alert('التعديل التجريبي غير متصل بقاعدة بيانات')">✎ تعديل البيانات الأساسية والكانتين</button></div>
 <div class="patient-data">
 <div><h4>بيانات المريض</h4><p>الاسم: <b id="patientName">—</b></p><p>كود المريض: <b id="financePatientCode">—</b></p><p>الرقم القومي: <b id="financeNationalId">—</b></p><p>السن: <b id="financeAge">—</b>　 النوع: <b id="financeGender">—</b></p></div>
@@ -161,7 +162,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <div class="footer-actions"><button onclick="confirmExit()">تأكيد التصفية وإثبات خروج الحالة　⇥</button><button class="secondary" onclick="page('finance')">إلغاء والعودة لملف المريض</button></div>
 </div>
 </section>
-<section id="exitSuccess"><div class="card"><h3>تم خروج الحالة بنجاح</h3><p>اسم المريض: <strong id="successPatientName">—</strong></p><p>مدة الإقامة: <strong id="successStayDuration">—</strong></p><p>كود المريض: <strong id="successPatientCode">—</strong></p><div class="actions"><button onclick="printAccountStatement()">طباعة كشف حساب الحالة</button><button class="secondary" onclick="page('finance')">عرض ملف الحالة</button><button class="secondary" onclick="page('home')">العودة للقائمة الرئيسية</button></div><p class="muted">المعاينة شكلية فقط؛ لا يتم اعتماد خروج أو حفظ معاملات فعلية.</p></div></section>
+<section id="exitSuccess"><div class="card"><h3>تم خروج الحالة بنجاح</h3><p>اسم المريض: <strong id="successPatientName">—</strong></p><p>مدة الإقامة: <strong id="successStayDuration">—</strong></p><p>كود المريض: <strong id="successPatientCode">—</strong></p><div class="actions"><button onclick="printAccountStatement()">طباعة كشف حساب الحالة</button><button class="secondary" onclick="openDischargedPatientReadOnly()">عرض الملف المالي</button><button class="secondary" onclick="page('home')">العودة للقائمة الرئيسية</button></div><p class="muted">المعاينة شكلية فقط؛ لا يتم اعتماد خروج أو حفظ معاملات فعلية.</p></div></section>
 <section id="canteen">
 <div class="fin-title"><div><div class="meta">الرئيسية　/　الاستقبال والكانتين　/　إضافة الكانتين اليومي</div><h2>إضافة الكانتين اليومي</h2><div class="meta">تسجيل الاستهلاكات والطلبات اليومية للمرضى المقيمين في الكانتين والبوفية</div></div><div class="actions" style="margin-top:0"><label class="field">تاريخ الكانتين<input id="canteenDate" type="date"></label><label class="field">الفترة<select id="canteenPeriod"><option>اليومية</option></select></label><button class="secondary" onclick="page('home')">رجوع إلى الرئيسية</button></div></div>
 <div class="card" style="padding:12px;overflow-x:auto">
@@ -178,10 +179,12 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 let data=[];
 let patientRecords=[];
 let selectedPatient=null;
+let dischargedReadOnly=false;
 const tariffs=[5000,4000,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500];
 const dailyRate=600;
 const money=n=>new Intl.NumberFormat('ar-EG').format(n)+' ج.م';
 function confirmExit(){
+  dischargedReadOnly=true;
  validateExit();
  const message=document.getElementById('exitValidation').textContent;
  if(!message.startsWith('الحسابان مستوفيان'))return;
@@ -253,6 +256,7 @@ function draw(a=data){
  const count=document.getElementById('patientCount');if(count)count.textContent=a.length+' حالات';
 }
 function openPatientByCode(code){
+ dischargedReadOnly=false;
  const patient=patientRecords.find(p=>p.code===code);
  if(!patient){alert('تعذر العثور على بيانات هذا المريض في قاعدة البيانات. حدّث الصفحة وحاول مرة أخرى.');return;}
  selectedPatient=patient;
@@ -282,7 +286,28 @@ function openPatientByCode(code){
  page('finance');calculate();
 }
 function search(){const el=document.getElementById('q');if(!el)return;const q=el.value.trim().toLowerCase();draw(data.filter(x=>x.join(' ').toLowerCase().includes(q)))}
-function page(id){document.querySelectorAll('section').forEach(x=>x.classList.remove('active'));document.getElementById(id).classList.add('active');if(id==='finance'||id==='exit')calculate();window.scrollTo(0,0)}
+function page(id){
+ document.querySelectorAll('section').forEach(x=>x.classList.remove('active'));
+ const target=document.getElementById(id);
+ target.classList.add('active');
+ if(id==='finance'){
+  target.classList.toggle('readonly-view',dischargedReadOnly);
+  const status=document.getElementById('financeStatus'),note=document.getElementById('financeStatusNote');
+  if(status)status.textContent=dischargedReadOnly?'خرجت':'نشط';
+  if(note){note.textContent=dischargedReadOnly?'● تم إثبات الخروج — معاينة فقط':'● مقيم حاليًا';note.style.color=dischargedReadOnly?'#a34c4c':'#39815e';}
+  const admission=document.getElementById('admissionDate');
+  if(admission)admission.readOnly=dischargedReadOnly;
+  const asOf=document.getElementById('asOfDate');
+  if(asOf)asOf.readOnly=dischargedReadOnly;
+  calculate();
+ }
+ if(id==='exit')calculate();
+ window.scrollTo(0,0);
+}
+function openDischargedPatientReadOnly(){
+ dischargedReadOnly=true;
+ page('finance');
+}
 function grades(){let w=document.getElementById('dept').value==='حريم';document.getElementById('grade').innerHTML=(w?['فردي','زوجي','VIP']:['فردي','زوجي','جماعي','VIP']).map(x=>'<option>'+x+'</option>').join('');document.getElementById('ward').innerHTML=(w?['جناح الحريم']:['جناح نفسي','جناح تأهيل']).map(x=>'<option>'+x+'</option>').join('')}
 function dateOnly(s){const [y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)}
 function calculate(){
