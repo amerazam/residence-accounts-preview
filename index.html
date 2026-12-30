@@ -700,7 +700,8 @@ seedDemoButton?.addEventListener("click",async()=>{
   if(existing.some(x=>!x.empty))throw new Error("توجد بيانات demo_ بالفعل. استخدم مسح بيانات الاختبار قبل إعادة التحميل.");
   const batchId="demo-"+Date.now();
   const writes=[];
-  const add=(name,rows)=>rows.forEach(row=>writes.push(addDoc(collection(db,name),{...row,demoOnly:true,batchId,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid})));
+  const add=(name,rows)=>rows.forEach(row=>writes.push({name,row}));
+
   add("demo_referral_doctors",seed.referralDoctors);
   add("demo_reception_doctors",seed.receptionDoctors);
   add("demo_patients",seed.patients);
@@ -712,7 +713,7 @@ seedDemoButton?.addEventListener("click",async()=>{
   add("demo_canteen_transactions",seed.canteenTransactions);\n  add("demo_canteen_deposits",seed.canteenDeposits);
   add("demo_grade_prices",seed.gradePrices);
   add("demo_canteen_prices",seed.canteenPrices);
-  await Promise.all(writes);
+  for(let offset=0;offset<writes.length;offset+=400){\n   const batch=writeBatch(db);\n   writes.slice(offset,offset+400).forEach(item=>batch.set(doc(collection(db,item.name)),{...item.row,demoOnly:true,batchId,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid}));\n   await batch.commit();\n  }
   alert("تم تحميل بيانات الاختبار: مرضى مقيمون وخريجون، دفعات إقامة، مسحوبات كانتين، وأسعار تجريبية. حدّث الصفحة لعرض البيانات.");
  }catch(err){alert("تعذر تحميل بيانات الاختبار: "+(err.message||"خطأ غير معروف"));}
  finally{seedDemoButton.disabled=false;}
