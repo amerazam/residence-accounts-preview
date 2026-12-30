@@ -222,6 +222,16 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 </thead><tbody id="canteenRows"></tbody></table>
 <div class="footer-actions"><div class="muted">ملاحظة: يتم احتساب الأسعار تلقائيًا بناءً على قائمة أسعار الكانتين المعتمدة من الإدارة.</div><div class="right"><button class="secondary" onclick="exportCanteenPdf()">تصدير كشف الكانتين PDF</button><button onclick="saveAllCanteen()">حفظ الكانتين اليومي　✓</button></div></div>
 </div>
+<div class="card" style="margin-top:14px">
+ <div class="fin-title"><div><h3>ملخص حركة الحسابات التجريبية</h3><div class="meta">دفعات الإقامة وشحن رصيد الكانتين والمسحوبات المسجلة</div></div><span class="badge">بيانات اختبار</span></div>
+ <div class="grid">
+  <div class="notice">دفعات الإقامة <strong id="demoResidencePaid">0 ج.م</strong></div>
+  <div class="notice">شحن رصيد الكانتين <strong id="demoCanteenDeposits">0 ج.م</strong></div>
+  <div class="notice">مسحوبات الكانتين <strong id="demoCanteenWithdrawals">0 ج.م</strong></div>
+  <div class="notice">عدد حركات الكانتين <strong id="demoCanteenCount">0</strong></div>
+ </div>
+ <div class="table-scroll" style="margin-top:12px"><table><thead><tr><th>التاريخ</th><th>المريض</th><th>الحركة</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody id="demoActivityRows"><tr><td colspan="5">لم يتم تحميل حركات الاختبار بعد.</td></tr></tbody></table></div>
+</div>
 </section>
 </main>
 <script>
