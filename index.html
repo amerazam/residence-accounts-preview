@@ -62,6 +62,25 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <div class="actions"><button class="secondary" onclick="page('canteen')">إضافة كانتين يومي</button><button class="secondary" onclick="page('weekly')">الوجبات والحلاقة الأسبوعية</button></div></div>
 <div class="card"><div class="fin-title"><h3>الحالات المقيمة حاليًا</h3><strong id="patientCount">4 حالات</strong></div>
 <div style="overflow-x:auto"><table><thead><tr><th>اسم المريض</th><th>كود المريض</th><th>تاريخ الدخول</th><th>الإجراء</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+<div class="card" style="margin-top:14px"><h3>لوحة المدير</h3><p class="muted">إدارة بيانات المرضى المقيمين والصلاحيات الإدارية.</p><button onclick="page('managerPatients')">بيانات المرضى المقيمين</button></div>
+</section>
+<section id="managerPatients">
+<div class="fin-title"><div><h2>لوحة المدير — بيانات المرضى المقيمين</h2><div class="meta">الشاشة 22 / إدارة ومراجعة ملفات المرضى</div></div><button class="secondary" onclick="page('home')">العودة للرئيسية</button></div>
+<div class="grid" style="margin-bottom:14px">
+<div class="card"><div class="muted">إجمالي المرضى المقيمين</div><div class="value" id="managerTotal">0</div></div>
+<div class="card"><div class="muted">رجال / جناح نفسي</div><div class="value" id="managerPsych">0</div></div>
+<div class="card"><div class="muted">رجال / جناح تأهيل</div><div class="value" id="managerRehab">0</div></div>
+<div class="card"><div class="muted">قسم الحريم</div><div class="value" id="managerWomen">0</div></div>
+</div>
+<div class="card">
+<div class="grid" style="align-items:end">
+<label class="field">بحث بالاسم أو الكود<input id="managerSearch" oninput="renderManagerPatients()" placeholder="اكتب الاسم أو الكود"></label>
+<label class="field">القسم<select id="managerDepartment" onchange="renderManagerPatients()"><option value="">كل الأقسام</option><option>رجال</option><option>حريم</option></select></label>
+<label class="field">حالة المريض<select id="managerStatus" onchange="renderManagerPatients()"><option value="admitted">مقيم حاليًا</option><option value="discharged">خرج</option><option value="">الكل</option></select></label>
+</div>
+<div style="overflow-x:auto;margin-top:12px"><table><thead><tr><th>اسم المريض</th><th>الكود</th><th>القسم / الجناح</th><th>درجة الإقامة</th><th>تاريخ الدخول</th><th>طبيب التحويل</th><th>الإجراء</th></tr></thead><tbody id="managerPatientRows"><tr><td colspan="7">لا توجد بيانات مرضى.</td></tr></tbody></table></div>
+<p class="muted">ملاحظة: شاشة الإدارة تعرض البيانات المحفوظة في قاعدة البيانات. صلاحيات الموظفين وتسجيل التعديلات الدائم ستُفعّل ضمن مرحلة تأمين الأدوار وسجل المراجعة.</p>
+</div>
 </section>
 <section id="new"><div class="card"><h3>تسجيل ملف إقامة جديد (بيانات مالية وإدارية)</h3>
 <h4>1. البيانات الشخصية للمريض</h4><div class="grid">
@@ -286,6 +305,20 @@ function openPatientByCode(code){
  if(dateInput)dateInput.value=patient.admissionDate||'';
  page('finance');calculate();
 }
+function renderManagerPatients(){
+ const q=(document.getElementById('managerSearch')?.value||'').trim().toLowerCase();
+ const dept=document.getElementById('managerDepartment')?.value||'';
+ const status=document.getElementById('managerStatus')?.value??'admitted';
+ const active=patientRecords.filter(p=>(p.status||'admitted')==='admitted');
+ const psych=active.filter(p=>p.department==='رجال'&&p.ward==='جناح نفسي').length;
+ const rehab=active.filter(p=>p.department==='رجال'&&p.ward==='جناح تأهيل').length;
+ const women=active.filter(p=>p.department==='حريم').length;
+ [['managerTotal',active.length],['managerPsych',psych],['managerRehab',rehab],['managerWomen',women]].forEach(([id,v])=>{const el=document.getElementById(id);if(el)el.textContent=v;});
+ const rows=patientRecords.filter(p=>(!status||(p.status||'admitted')===status)&&(!dept||p.department===dept)&&(!q||[p.fullName,p.code].some(v=>String(v||'').toLowerCase().includes(q))));
+ const body=document.getElementById('managerPatientRows');
+ if(!body)return;
+ body.innerHTML=rows.map(p=>'<tr><td>'+ (p.fullName||'—') +'</td><td>'+ (p.code||'—') +'</td><td>'+ (p.department||'—')+' / '+(p.ward||'—')+'</td><td>'+ (p.grade||'—') +'</td><td>'+ (p.admissionDate||'—') +'</td><td>'+ (p.referringDoctor||'—') +'</td><td><button class="secondary" onclick="openPatientByCode(\\''+p.code+'\\')">فتح الملف</button></td></tr>').join('')||'<tr><td colspan="7">لا توجد نتائج مطابقة.</td></tr>';
+}
 function search(){const el=document.getElementById('q');if(!el)return;const q=el.value.trim().toLowerCase();draw(data.filter(x=>x.join(' ').toLowerCase().includes(q)))}
 function page(id){
  document.querySelectorAll('section').forEach(x=>x.classList.remove('active'));
@@ -303,6 +336,7 @@ function page(id){
   calculate();
  }
  if(id==='exit')calculate();
+ if(id==='managerPatients')renderManagerPatients();
  window.scrollTo(0,0);
 }
 function openDischargedPatientReadOnly(){
@@ -460,6 +494,7 @@ async function loadResidencePatients(){
     return [p.code||"",p.fullName||"",String(p.department||"")+" / "+String(p.ward||""),p.grade||"",p.phone||"",date?date.split("-").reverse().join("/"):""];
   });
   draw();
+  renderManagerPatients();
   renderWeekly();
   renderCanteen();
 }
