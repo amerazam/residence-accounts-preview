@@ -698,7 +698,7 @@ onAuthStateChanged(auth, async user => {
       authenticatedOwner = user;
       message.textContent = "";
       showApp(true);
-      page("managerStayPrices");
+      window.page("managerStayPrices");
       try { await loadResidencePatients(); }
       catch(loadError) {
         data=[];
