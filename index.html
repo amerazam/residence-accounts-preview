@@ -184,10 +184,10 @@ const tariffs=[5000,4000,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,
 const dailyRate=600;
 const money=n=>new Intl.NumberFormat('ar-EG').format(n)+' ج.م';
 function confirmExit(){
-  dischargedReadOnly=true;
  validateExit();
  const message=document.getElementById('exitValidation').textContent;
  if(!message.startsWith('الحسابان مستوفيان'))return;
+ dischargedReadOnly=true;
  const name=document.getElementById('exitPatientName').textContent;
  const code=document.getElementById('exitPatientCode').textContent;
  const admission=document.getElementById('exitAdmissionDate').textContent;
