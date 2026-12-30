@@ -678,6 +678,31 @@ async function loadResidencePatients(){
     getDocs(collection(db,"demo_canteen_prices"))
   ]);
   if(typeof window.applyResidenceDemoPrices==="function") window.applyResidenceDemoPrices(gradeSnap.docs.map(x=>x.data()),canteenPriceSnap.docs.map(x=>x.data()));
+  const [paymentSnap,depositSnap,withdrawalSnap]=await Promise.all([
+    getDocs(collection(db,"demo_payments")),
+    getDocs(collection(db,"demo_canteen_deposits")),
+    getDocs(collection(db,"demo_canteen_transactions"))
+  ]);
+  const payments=paymentSnap.docs.map(x=>x.data());
+  const deposits=depositSnap.docs.map(x=>x.data());
+  const withdrawals=withdrawalSnap.docs.map(x=>x.data());
+  const fmt=n=>Number(n||0).toLocaleString("en-US")+" ج.م";
+  const put=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+  put("demoResidencePaid",fmt(payments.reduce((s,x)=>s+Number(x.amount||0),0)));
+  put("demoCanteenDeposits",fmt(deposits.reduce((s,x)=>s+Number(x.amount||0),0)));
+  put("demoCanteenWithdrawals",fmt(withdrawals.reduce((s,x)=>s+Number(x.amount||0),0)));
+  put("demoCanteenCount",String(deposits.length+withdrawals.length));
+  const activity=[
+    ...payments.map(x=>({date:x.paymentDate,name:x.patientName,kind:"دفعة إقامة",item:x.note||"دفعة إقامة",amount:x.amount})),
+    ...deposits.map(x=>({date:x.depositDate,name:x.patientName,kind:"شحن كانتين",item:x.note||"شحن رصيد",amount:x.amount})),
+    ...withdrawals.map(x=>({date:x.transactionDate,name:x.patientName,kind:"مسحوب كانتين",item:(x.item||"صنف")+" × "+(x.quantity||1),amount:x.amount}))
+  ].sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).slice(0,18);
+  const body=document.getElementById("demoActivityRows");
+  if(body){
+    body.replaceChildren();
+    if(!activity.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.textContent="لا توجد حركات تجريبية بعد.";tr.append(td);body.append(tr);}
+    activity.forEach(x=>{const tr=document.createElement("tr");[x.date||"—",x.name||"—",x.kind,x.item,fmt(x.amount)].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.append(td);});body.append(tr);});
+  }
 }
 window.saveResidencePatient = async function(payload){
   if(!authenticatedOwner) throw new Error("انتهت جلسة الدخول. سجّل الدخول مرة أخرى.");
