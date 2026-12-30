@@ -343,6 +343,7 @@ draw();renderWeekly();renderCanteen();calculate();
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 const firebaseConfig = {
   apiKey: "AIzaSyAPiJbeA5P1qFJ4rcFFfK8QNWcymfUY-FA",
   authDomain: "dar-alhayat-residence.firebaseapp.com",
@@ -353,6 +354,7 @@ const firebaseConfig = {
 };
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+const db = getFirestore(app);
 const gate = document.getElementById("authGate");
 const loginButton = document.getElementById("authLogin");
 const logoutButton = document.getElementById("authLogout");
@@ -363,7 +365,23 @@ function showApp(isSignedIn){
   document.querySelector("main").style.display = isSignedIn ? "block" : "none";
   logoutButton.style.display = isSignedIn ? "inline-block" : "none";
 }
-onAuthStateChanged(auth, user => showApp(!!user));
+onAuthStateChanged(auth, async user => {
+  if(!user){ showApp(false); return; }
+  try {
+    const profileSnap = await getDoc(doc(db,"users",user.uid));
+    const profile = profileSnap.exists() ? profileSnap.data() : null;
+    if(profile && profile.active === true && profile.role === "owner"){
+      message.textContent = "";
+      showApp(true);
+    } else {
+      showApp(false);
+      message.textContent = "الحساب مسجل، لكن لا توجد له صلاحية دخول معتمدة.";
+    }
+  } catch(error) {
+    showApp(false);
+    message.textContent = "تعذر التحقق من صلاحيات الحساب. حاول مرة أخرى.";
+  }
+});
 loginButton.addEventListener("click", async () => {
   const email = document.getElementById("authEmail").value.trim();
   const password = document.getElementById("authPassword").value;
