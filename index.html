@@ -135,7 +135,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <div class="card" style="margin:12px 0"><h3>تاريخ احتساب الإقامة (للمعاينة)</h3><div class="grid"><label class="field">تاريخ الدخول<input id="admissionDate" type="date"></label><label class="field">احتساب حتى تاريخ<input id="asOfDate" type="date"></label></div><p class="muted">الأسعار الحالية في هذا النموذج تجريبية وليست أسعارًا معتمدة.</p><div class="grid"><div><span class="muted">تكلفة الإقامة أثناء استمرارها</span><div id="runningCost" class="value">—</div><p id="runningDetail" class="muted"></p></div><div><span class="muted">تكلفة الإقامة عند التصفية</span><div id="settlementCost" class="value">—</div><p id="settlementDetail" class="muted"></p></div></div></div><h3>الحسابات المالية حتى اليوم</h3><div class="actions" style="margin:8px 0"><button class="secondary" id="refreshPatientLedgerButton" type="button">تحديث الحسابات المالية</button></div><p id="financeLedgerLoadStatus" class="muted" style="margin:6px 0">لم يتم تحميل الحركات بعد.</p>
 <div class="account-grid">
 <div class="card account-card"><h3>▣ حساب الإقامة (محاسبة أسبوعية)</h3><div class="stats"><div class="stat"><span>تكلفة الإقامة المستحقة (حتى اليوم، الأسبوع الجاري كاملًا)</span><strong id="financeStayDue">0 ج.م</strong></div><div class="stat"><span>إجمالي المدفوع</span><strong id="financeStayPaid">0 ج.م</strong></div><div class="stat"><span>المتبقي للتحصيل</span><strong id="financeStayRemaining">0 ج.م</strong></div></div><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody id="financeStayRows"><tr><td colspan="3">لا توجد دفعات إقامة مسجلة لهذا الملف.</td></tr></tbody></table></div>
-<div class="card account-card"><h3>▣ حساب الكانتين والمصاريف الشخصية</h3><div class="stats"><div class="stat"><span>إجمالي مدفوعات الكانتين</span><strong id="financeCanteenDeposited">0 ج.م</strong></div><div class="stat"><span>الرصيد المتبقي</span><strong id="financeCanteenBalance">0 ج.م</strong></div></div><table><thead><tr><th>التاريخ</th><th>المبلغ المدفوع</th></tr></thead><tbody id="financeCanteenRows"><tr><td colspan="2">لا توجد مدفوعات كانتين مسجلة لهذا الملف.</td></tr></tbody></table></div></div>
+<div class="card account-card"><h3>▣ حساب الكانتين والمصاريف الشخصية</h3><div class="stats"><div class="stat"><span>إجمالي مدفوعات الكانتين</span><strong id="financeCanteenDeposited">0 ج.م</strong></div><div class="stat"><span>إجمالي المسحوبات</span><strong id="financeCanteenSpent">0 ج.م</strong></div><div class="stat"><span>الرصيد المتبقي</span><strong id="financeCanteenBalance">0 ج.م</strong></div></div><table><thead><tr><th>التاريخ</th><th>المبلغ المدفوع</th></tr></thead><tbody id="financeCanteenRows"><tr><td colspan="2">لا توجد مدفوعات كانتين مسجلة لهذا الملف.</td></tr></tbody></table></div></div>
 <div class="lower-grid">
 <div class="card"><h3>▦ إضافة دفعات مالية جديدة</h3>
 <div class="payment-block"><h4>الإقامة</h4><div class="payment-row">
@@ -531,13 +531,10 @@ function calculate(){
  }
  const days=Math.floor((dateOnly(end)-dateOnly(start))/86400000)+1;
  const weekCount=Math.ceil(days/7),completed=Math.floor(days/7),partial=days%7;
- if(weekCount>tariffs.length){
-  outputIds.forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='غير متاح'});
-  const msg='تجاوزت مدة الإقامة مستويات الأسعار التجريبية المتاحة؛ يلزم استكمال جدول المالك حتى الأسبوع '+weekCount+'.';
-  ['runningDetail','settlementDetail','exitDetail'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=msg});return;
- }
- const running=tariffs.slice(0,weekCount).reduce((sum,n)=>sum+n,0);
- const settlement=tariffs.slice(0,completed).reduce((sum,n)=>sum+n,0)+partial*dailyRate;
+ const weeklyPrice=index=>Number(tariffs[Math.min(index,tariffs.length-1)]||0);
+ const sumWeeks=count=>{let total=0;for(let i=0;i<count;i++)total+=weeklyPrice(i);return total;};
+ const running=sumWeeks(weekCount);
+ const settlement=sumWeeks(completed)+partial*(weeklyPrice(completed)/7);
  const detailRun='مدة الإقامة: '+days+' يومًا — الأسبوع الجاري رقم '+weekCount+' محسوب كاملًا أثناء استمرار الإقامة.';
  const detailSet=completed+' أسبوع مكتمل'+(partial?' + '+partial+' أيام فعلية من الأسبوع الأخير × '+money(dailyRate):' — لا توجد أيام زائدة.');
  document.getElementById('runningCost').textContent=money(running);
@@ -906,18 +903,18 @@ window.renderPatientFinancialLedger=function(p){
  fill("financeStayRows",rows.stay.slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))),3);
  const deposits=rows.canteen.filter(x=>x.deposit).slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
  fill("financeCanteenRows",deposits,2);
- const paid=rows.stay.reduce((a,x)=>a+Number(x.amount||0),0),deposited=deposits.reduce((a,x)=>a+Number(x.amount||0),0);
+ const paid=rows.stay.reduce((a,x)=>a+Number(x.amount||0),0),deposited=deposits.reduce((a,x)=>a+Number(x.amount||0),0),withdrawn=rows.canteen.filter(x=>!x.deposit).reduce((a,x)=>a+Number(x.amount||0),0);
  const start=String(p.admissionDate||document.getElementById("admissionDate")?.value||"");
  const end=String(document.getElementById("asOfDate")?.value||localDateValue());
  let due=0;
  if(/^\\d{4}-\\d{2}-\\d{2}$/.test(start)&&/^\\d{4}-\\d{2}-\\d{2}$/.test(end)&&end>=start){
   const days=Math.floor((dateOnly(end)-dateOnly(start))/86400000)+1;
   const weeks=Math.ceil(days/7);
-  if(weeks<=tariffs.length)due=tariffs.slice(0,weeks).reduce((sum,n)=>sum+Number(n||0),0);
+  for(let i=0;i<weeks;i++)due+=Number(tariffs[Math.min(i,tariffs.length-1)]||0);
  }
  const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
  set("financeStayDue",fmt(due));set("financeStayPaid",fmt(paid));set("financeStayRemaining",fmt(Math.max(0,due-paid)));
- set("financeCanteenDeposited",fmt(deposited));set("financeCanteenBalance",fmt(deposited));
+ set("financeCanteenDeposited",fmt(deposited));set("financeCanteenSpent",fmt(withdrawn));set("financeCanteenBalance",fmt(deposited-withdrawn));
 };
 window.savePatientExpenseEntry=async function(entry){
  if(!authenticatedOwner)throw new Error("انتهت جلسة المالك.");
