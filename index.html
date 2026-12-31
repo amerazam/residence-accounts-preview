@@ -405,7 +405,7 @@ function draw(a=data){
  document.getElementById('rows').innerHTML=a.map(x=>'<tr><td>'+x[1]+'</td><td>'+x[0]+'</td><td>'+x[5]+'</td><td><button data-code="'+x[0]+'" onclick="openPatientByCode(this.dataset.code)">فتح الملف</button></td></tr>').join('');
  const count=document.getElementById('patientCount');if(count)count.textContent=a.length+' حالات';
 }
-function openPatientByCode(code){
+async function openPatientByCode(code){
  dischargedReadOnly=false;
  const patient=patientRecords.find(p=>p.code===code);
  if(!patient){alert('تعذر العثور على بيانات هذا المريض في قاعدة البيانات. حدّث الصفحة وحاول مرة أخرى.');return;}
@@ -434,8 +434,11 @@ function openPatientByCode(code){
  put('financeMeals',agreement.extraMeals);
  const dateInput=document.getElementById('admissionDate');
  if(dateInput)dateInput.value=patient.admissionDate||'';
- page('finance');calculate();window.renderPatientFinancialLedger?.(patient);
- if(typeof window.refreshPatientFinancialLedger==="function")window.refreshPatientFinancialLedger(patient);
+ page('finance');calculate();
+ const ledgerStatus=document.getElementById('financeLedgerLoadStatus');
+ if(ledgerStatus)ledgerStatus.textContent='جارٍ تحميل الحركات المالية من قاعدة البيانات...';
+ if(typeof window.refreshPatientFinancialLedger==="function")await window.refreshPatientFinancialLedger(patient);
+ else window.renderPatientFinancialLedger?.(patient);
 }
 function renderManagerPatients(){
  const q=(document.getElementById('managerSearch')?.value||'').trim().toLowerCase();
