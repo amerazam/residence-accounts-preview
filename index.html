@@ -101,7 +101,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <section id="managerDoctors">
 <div class="fin-title"><div><h2>لوحة المدير</h2><div class="meta">إدارة حسابات الإقامة الداخلية</div></div><button class="secondary" onclick="page('home')">شاشة الاستقبال والكانتين</button></div>
 <div class="manager-tabs"><button class="manager-tab" onclick="page('managerStayPrices')">أسعار الإقامة الداخلية</button><button class="manager-tab" onclick="page('managerServices')">أسعار الخدمات والكانتين</button><button class="manager-tab" onclick="page('managerPatients')">بيانات المرضى المقيمين</button><button class="manager-tab" onclick="page('managerDischarged')">بيانات الخريجين</button><button class="manager-tab" onclick="page('managerDoctors')">أطباء التحويل والاستقبال</button><button class="manager-tab active" onclick="page('managerDoctors')">أطباء التحويل والاستقبال</button></div>
-<div class="fin-title"><div><h2>إدارة أطباء التحويل والاستقبال</h2><div class="meta">متابعة أطباء التحويل (النسب المتغيرة والحالات) وأطباء الاستقبال (عمولة موحدة)</div></div><div><button id="seedDemoFirestore">تحميل بيانات الاختبار إلى Firestore</button> <button class="secondary" id="purgeDemoFirestore">مسح بيانات الاختبار</button> <button id="addDemoDoctor">＋ إضافة طبيب جديد</button></div></div><p class="muted">بيانات Firestore التجريبية تحفظ داخل مجموعات demo_ منفصلة ولا تلمس ملفات المرضى الفعلية.</p>
+<div class="fin-title"><div><h2>إدارة أطباء التحويل والاستقبال</h2><div class="meta">متابعة أطباء التحويل (النسب المتغيرة والحالات) وأطباء الاستقبال (عمولة موحدة)</div></div><div><button id="seedDemoFirestore">تحميل بيانات الاختبار إلى Firestore</button> <button class="secondary" id="addPaginationDemoMovements">إضافة حركات اختبار لـ20 مريضًا</button> <button class="secondary" id="purgeDemoFirestore">مسح بيانات الاختبار</button> <button id="addDemoDoctor">＋ إضافة طبيب جديد</button></div></div><p class="muted">بيانات Firestore التجريبية تحفظ داخل مجموعات demo_ منفصلة ولا تلمس ملفات المرضى الفعلية.</p>
 <div class="doctor-summary"><div class="notice">إجمالي أطباء التحويل: <b id="refDoctorCount">0</b></div><div class="notice">إجمالي أطباء الاستقبال: <b id="recDoctorCount">0</b></div><div class="notice">إجمالي العمولات المستحقة: <b id="doctorCommissionTotal">0 ج.م</b></div></div>
 <div class="doctor-tables">
 <div class="card"><div class="card-head"><h3>أطباء التحويل (النسب المتغيرة)</h3></div><p class="muted">جدول أطباء التحويل (نسب متغيرة لكل طبيب)</p><div class="table-scroll"><table class="doctor-table"><thead><tr><th>اسم الطبيب</th><th>نسبة الطبيب (%)</th><th>عدد الحالات المقيمة</th><th>عدد الحالات الخريجة</th><th>مستحقات الطبيب (من القيمة فقط)</th><th>الإجراءات</th></tr></thead><tbody id="refDoctorRows"></tbody></table></div></div>
@@ -825,9 +825,62 @@ window.saveResidencePatient = async function(payload){
   });
 };
 
-const demoCollectionNames=["demo_expense_entries","demo_audit_logs","demo_referral_doctors","demo_reception_doctors","demo_patients","demo_stays","demo_payments","demo_canteen_transactions","demo_canteen_deposits","demo_grade_prices","demo_canteen_prices","demo_discounts","demo_referral_commissions","demo_reception_commissions"];
+const demoCollectionNames=["demo_test_batches","demo_expense_entries","demo_audit_logs","demo_referral_doctors","demo_reception_doctors","demo_patients","demo_stays","demo_payments","demo_canteen_transactions","demo_canteen_deposits","demo_grade_prices","demo_canteen_prices","demo_discounts","demo_referral_commissions","demo_reception_commissions"];
 const seedDemoButton=document.getElementById("seedDemoFirestore");
 const purgeDemoButton=document.getElementById("purgeDemoFirestore");
+
+const addPaginationDemoButton=document.getElementById("addPaginationDemoMovements");
+addPaginationDemoButton?.addEventListener("click",async()=>{
+ if(!authenticatedOwner){alert("سجّل الدخول بحساب المالك أولًا.");return;}
+ if(!confirm("سيتم إضافة 5 حركات متنوعة لكل واحد من أول 20 مريضًا تجريبيًا (حلاقة وأدوية وغسيل)، بالإضافة إلى 24 يومًا من مسحوبات الكانتين لكل مريض لاختبار تعدد صفحات التقرير. لن تتغير أي بيانات فعلية. متابعة؟"))return;
+ addPaginationDemoButton.disabled=true;
+ try{
+  const markerRef=doc(db,"demo_test_batches","canteen-pagination-v1");
+  if((await getDoc(markerRef)).exists())throw new Error("تم إنشاء مجموعة الحركات دي قبل كده. لتجنب التكرار، لم نضفها مرة ثانية.");
+  const patientsSnap=await getDocs(collection(db,"demo_patients"));
+  const patients=patientsSnap.docs.map(d=>({...d.data(),firestoreId:d.id})).sort((a,b)=>Number(a.patientId||0)-Number(b.patientId||0)).slice(0,20);
+  if(patients.length<20)throw new Error("لازم تكون بيانات المرضى التجريبية محمّلة وفيها 20 مريضًا على الأقل.");
+  const batchId="canteen-pagination-"+Date.now(),writes=[];
+  const add=(name,row)=>writes.push({name,row});
+  const expenseTypes=[
+   {type:"حلاقة",description:"حلاقة",amount:75,day:2},
+   {type:"أدوية",description:"دواء تجريبي - عبوة علاج",nurseName:"ممرض تجريبي",amount:110,day:5},
+   {type:"غسيل",description:"غسيل أسبوعي",amount:50,day:9},
+   {type:"حلاقة",description:"حلاقة",amount:85,day:14},
+   {type:"أدوية",description:"مستلزمات علاجية تجريبية",nurseName:"ممرض تجريبي",amount:145,day:19}
+  ];
+  patients.forEach((p,index)=>{
+   const patientId=p.id||p.firestoreId,patientCode=p.code||p.patientCode,patientName=p.fullName||p.name||"مريض تجريبي";
+   if(!patientCode)throw new Error("بيانات أحد المرضى لا تحتوي على كود.");
+   expenseTypes.forEach((x,j)=>{
+    const transactionDate="2026-12-"+String(x.day).padStart(2,"0");
+    const row={patientId,patientCode,patientName,type:x.type,description:x.description,nurseName:x.nurseName||"",amount:x.amount+(index%4)*5,transactionDate,demoOnly:true,testBatch:batchId};
+    add("demo_expense_entries",row);
+    add("demo_audit_logs",{action:"expense_added",entityType:"patient_expense",patientCode,amount:row.amount,description:x.type==="أدوية"?"دواء":x.description,actorUid:authenticatedOwner.uid,transactionDate,createdAt:serverTimestamp(),testBatch:batchId});
+   });
+   for(let day=1;day<=24;day++){
+    const transactionDate="2026-12-"+String(day).padStart(2,"0");
+    const items=[
+     {item:["شاي","قهوة","عصير","مياه","شبسي","ساقع صغير"][((day+index)%6)],quantity:1+(day%3)},
+     {item:["ساندوتش","مياه كبيرة","ساقع عائلي كبير"][((day+index)%3)],quantity:1+(index%2)}
+    ];
+    const amount=items.reduce((sum,item)=>sum+item.quantity*([15,25,30,10,12,20,35,18,35][(["شاي","قهوة","عصير","مياه","شبسي","ساقع صغير","ساندوتش","مياه كبيرة","ساقع عائلي كبير"].indexOf(item.item))]||15),0);
+    const row={patientId,patientCode,patientName,transactionDate,kind:"daily_canteen",items,amount,demoOnly:true,testBatch:batchId};
+    add("demo_canteen_transactions",row);
+    add("demo_audit_logs",{action:"daily_canteen_withdrawal_added",entityType:"canteen_transaction",patientCode,transactionDate,amount,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp(),testBatch:batchId});
+   }
+  });
+  add("demo_test_batches",{batchId,description:"20 patients x 5 expenses + 24 daily canteen withdrawals each",patientsCount:20,expenseCount:100,canteenDaysPerPatient:24,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
+  for(let offset=0;offset<writes.length;offset+=400){
+   const batch=writeBatch(db);
+   writes.slice(offset,offset+400).forEach(item=>batch.set(doc(collection(db,item.name)),{...item.row,createdAt:item.row.createdAt||serverTimestamp(),createdBy:authenticatedOwner.uid}));
+   await batch.commit();
+  }
+  alert("تمت الإضافة بنجاح: 20 مريضًا، 5 حركات متنوعة لكل مريض، و24 يومًا من مسحوبات الكانتين لكل مريض. افتح ملف أي مريض منهم ثم اضغط «عرض مسحوبات الكانتين»؛ التقرير المفروض يتقسم لأكثر من صفحة.");
+ }catch(err){alert("تعذر إضافة حركات الاختبار: "+(err.message||"خطأ غير معروف"));}
+ finally{addPaginationDemoButton.disabled=false;}
+});
+
 seedDemoButton?.addEventListener("click",async()=>{
  if(!authenticatedOwner){alert("سجّل الدخول بحساب المالك أولًا.");return;}
  if(!confirm("سيتم إضافة بيانات اختبار منفصلة داخل مجموعات demo_ فقط. لن يتم تعديل المرضى أو العدادات الفعلية. متابعة؟"))return;
