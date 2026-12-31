@@ -295,7 +295,14 @@ async function saveAllCanteen(){
 }
 function openCanteenWithdrawalsReport(){
  const p=selectedPatient;if(!p){alert('افتح ملف المريض أولًا.');return;}
- const same=x=>(x.patientId&&x.patientId===p.id)||x.patientCode===p.code;
+ const norm=v=>String(v??"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
+ const code=norm(p.code),reverse=code.replace(/^([A-Z]+)(\d+)$/,"$2$1");
+ const same=x=>{
+  const entryCode=norm(x.patientCode);
+  const ids=[x.patientId,x.patientRef,x.patientDocumentId].filter(v=>v!==undefined&&v!==null).map(String);
+  const pids=[p.id,p.patientId].filter(v=>v!==undefined&&v!==null).map(String);
+  return (!!entryCode&&(entryCode===code||entryCode===reverse))||ids.some(id=>pids.includes(id));
+ };
  const rows=[];
  const daily=new Map();
  (window.residenceCanteenTransactions||[]).filter(same).forEach(x=>{
