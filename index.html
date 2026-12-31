@@ -899,11 +899,10 @@ window.getPatientLedgerRows=function(p){
 window.renderPatientFinancialLedger=function(p){
  const rows=window.getPatientLedgerRows(p),fmt=n=>Number(n||0).toLocaleString("en-US")+" ج.م";
  const fill=(id,items)=>{const body=document.getElementById(id);if(!body)return;body.replaceChildren();if(!items.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=3;td.textContent="لا توجد حركات مسجلة لهذا الملف.";tr.append(td);body.append(tr);return;}items.forEach(x=>{const tr=document.createElement("tr");[x.date||"—",x.description,fmt(x.amount)].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.append(td);});body.append(tr);});};
- fill("financeStayRows",rows.stay);
- const latestWithdrawals=rows.canteen.filter(x=>x.withdrawal).slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).slice(0,10);
- const canteenForDisplay=[...rows.canteen.filter(x=>!x.withdrawal),...latestWithdrawals].sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
+ fill("financeStayRows",rows.stay.slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))));
+ const canteenForDisplay=rows.canteen.slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
  fill("financeCanteenRows",canteenForDisplay);
- const paid=rows.stay.reduce((a,x)=>a+x.amount,0),spent=rows.canteen.filter(x=>!x.deposit).reduce((a,x)=>a+x.amount,0),deposited=rows.canteen.filter(x=>x.deposit).reduce((a,x)=>a+x.amount,0);
+ const paid=rows.stay.reduce((a,x)=>a+Number(x.amount||0),0),spent=rows.canteen.filter(x=>!x.deposit).reduce((a,x)=>a+Number(x.amount||0),0),deposited=rows.canteen.filter(x=>x.deposit).reduce((a,x)=>a+Number(x.amount||0),0);
  const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
  set("financeStayPaid",fmt(paid));set("financeCanteenDeposited",fmt(deposited));set("financeCanteenSpent",fmt(spent));set("financeCanteenBalance",fmt(deposited-spent));
 };
