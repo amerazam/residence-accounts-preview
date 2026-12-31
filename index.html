@@ -849,7 +849,7 @@ window.saveDailyCanteenEntries=async function(entries){
  const batch=writeBatch(db),saved=[];
  for(const entry of entries){
   const amount=Number(entry.amount),date=String(entry.transactionDate||"");
-  if(!entry.patientCode||!Number.isFinite(amount)||amount<=0||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("بيانات إحدى حركات الكانتين غير مكتملة أو غير صالحة.");
+  if(!entry.patientCode||!(entry.patientId||entry.patientDocumentId)||!Number.isFinite(amount)||amount<=0||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("بيانات إحدى حركات الكانتين غير مكتملة أو غير صالحة.");
   const demo=Boolean(entry.demoOnly),name=demo?"demo_canteen_transactions":"canteen_transactions";
   const rowRef=doc(collection(db,name)),auditRef=doc(collection(db,demo?"demo_audit_logs":"audit_logs"));
   const row={...entry,patientId:entry.patientId||entry.patientDocumentId||"",patientDocumentId:entry.patientDocumentId||entry.patientId||"",demoOnly:demo,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid};
@@ -923,7 +923,7 @@ window.refreshPatientFinancialLedger=async function(patient){
 };
 window.savePatientExpenseEntry=async function(entry){
  if(!authenticatedOwner)throw new Error("انتهت جلسة المالك.");
- if(!entry?.patientCode||!entry?.type||!Number.isFinite(Number(entry.amount))||Number(entry.amount)<=0)throw new Error("بيانات المصروف غير مكتملة أو المبلغ غير صالح.");
+ if(!entry?.patientCode||!(entry.patientId||entry.patientDocumentId)||!entry?.type||!Number.isFinite(Number(entry.amount))||Number(entry.amount)<=0)throw new Error("بيانات المصروف غير مكتملة أو المبلغ غير صالح.");
  const demo=Boolean(entry.demoOnly),name=demo?"demo_expense_entries":"patient_expense_entries",auditName=demo?"demo_audit_logs":"audit_logs";
  const batch=writeBatch(db),ref=doc(collection(db,name)),auditRef=doc(collection(db,auditName));
  const row={...entry,patientId:entry.patientId||entry.patientDocumentId||"",patientDocumentId:entry.patientDocumentId||entry.patientId||"",demoOnly:demo,amount:Number(entry.amount),createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid};
