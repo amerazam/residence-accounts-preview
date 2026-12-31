@@ -1106,7 +1106,20 @@ window.refreshPatientFinancialLedger = async function(patient){
   const deposits=ledger.canteen.filter(x=>x.deposit).length;
   const withdrawals=ledger.canteen.filter(x=>x.withdrawal).length;
   const expenses=ledger.canteen.filter(x=>!x.deposit&&!x.withdrawal).length;
-  show("تم التحميل: "+ledger.stay.length+" دفعة إقامة، "+deposits+" شحنة، "+withdrawals+" مسحوبات، "+expenses+" مصروف إضافي."+(failed.length?" تعذر قراءة بعض المجموعات: "+failed.join(" | "):""));
+  const matchCounts={
+   patientCode:patient.code||patient.patientCode||"",
+   patientId:patient.id||patient.patientId||"",
+   rawPayments:window.residencePaymentEntries.length,
+   rawDeposits:window.residenceCanteenDeposits.length,
+   rawWithdrawals:window.residenceCanteenTransactions.length,
+   rawExpenses:window.residenceExpenseEntries.length,
+   matchedPayments:window.residencePaymentEntries.filter(x=>window.isPatientLedgerEntryForPatient(x,patient)).length,
+   matchedDeposits:window.residenceCanteenDeposits.filter(x=>window.isPatientLedgerEntryForPatient(x,patient)).length,
+   matchedWithdrawals:window.residenceCanteenTransactions.filter(x=>window.isPatientLedgerEntryForPatient(x,patient)).length,
+   matchedExpenses:window.residenceExpenseEntries.filter(x=>window.isPatientLedgerEntryForPatient(x,patient)).length
+  };
+  console.info("Patient financial ledger diagnostics",matchCounts);
+  show("تم التحميل: "+ledger.stay.length+" دفعة إقامة، "+deposits+" شحنة، "+withdrawals+" مسحوبات، "+expenses+" مصروف إضافي. | فحص الربط: "+JSON.stringify(matchCounts)+(failed.length?" | تعذر قراءة: "+failed.join(" | "):""));
  }catch(error){
   console.error("Financial ledger Firestore read failed:",error);
   show("فشل تحميل الحساب المالي: "+(error?.code||error?.message||"خطأ غير معروف"));
