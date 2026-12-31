@@ -860,18 +860,22 @@ window.saveDailyCanteenEntries=async function(entries){
  if(current&&saved.some(x=>window.isPatientLedgerEntryForPatient?.(x,current)))await window.refreshPatientFinancialLedger?.(current);
 };
 window.isPatientLedgerEntryForPatient=function(x,p){
- if(!x||!p||Boolean(x.demoOnly)!==Boolean(p.demoOnly))return false;
+ if(!x||!p)return false;
  const clean=v=>String(v??"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
  const variants=v=>{
   const n=clean(v);if(!n)return[];
   return [n,n.replace(/^([A-Z]+)(\d+)$/,"$2$1"),n.replace(/^(\d+)([A-Z]+)$/,"$2$1")];
  };
  const patientCodes=new Set(variants(p.code||p.patientCode));
- const entryCode=clean(x.patientCode);
- const sameCode=!!entryCode&&patientCodes.has(entryCode);
+ const entryCodes=variants(x.patientCode||x.code);
+ const sameCode=entryCodes.some(code=>patientCodes.has(code));
  const entryIds=[x.patientId,x.patientRef,x.patientDocumentId,x.patientDbId].filter(v=>v!==undefined&&v!==null&&String(v)!=="").map(String);
  const patientIds=[p.id,p.patientId,p.documentId].filter(v=>v!==undefined&&v!==null&&String(v)!=="").map(String);
- return sameCode||entryIds.some(id=>patientIds.includes(id));
+ const sameId=entryIds.some(id=>patientIds.includes(id));
+ if(!(sameCode||sameId))return false;
+ // All current records are approved demo data; retain provenance for reporting, but do not hide
+ // a matching movement solely because an older record lacks or has a different demoOnly flag.
+ return true;
 };
 window.getAutomaticLaundryEntries=function(p,existingExpenses=[]){
  const agreement=String(p?.canteenAgreement?.laundry||"").trim();
