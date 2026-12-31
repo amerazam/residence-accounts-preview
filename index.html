@@ -390,6 +390,7 @@ function openPatientByCode(code){
  const patient=patientRecords.find(p=>p.code===code);
  if(!patient){alert('تعذر العثور على بيانات هذا المريض في قاعدة البيانات. حدّث الصفحة وحاول مرة أخرى.');return;}
  selectedPatient=patient;
+ window.currentFinancialPatient=patient;
  document.getElementById('patientName').textContent=patient.fullName||'—';
  document.getElementById('financePatientCode').textContent=patient.code||'—';
  document.getElementById('financeNationalId').textContent=patient.nationalId||'—';
@@ -466,6 +467,7 @@ window.setResidencePatients = function(records){
 window.clearResidencePatients = function(){
  patientRecords = [];
  data = [];
+ window.currentFinancialPatient = null;
  draw();
  renderWeekly();
  renderCanteen();
@@ -760,7 +762,12 @@ async function loadResidencePatients(){
   window.residenceCanteenTransactions=[...withdrawalSnap.docs,...liveWithdrawalSnap.docs].map(x=>x.data());
   window.residenceCanteenPrices=canteenPriceSnap.docs.map(x=>x.data());
   window.residenceExpenseEntries=[...expenseSnap.docs,...liveExpenseSnap.docs].map(x=>x.data());
-  if(window.selectedPatient&&typeof window.renderPatientFinancialLedger==="function")window.renderPatientFinancialLedger(window.selectedPatient);
+  // The patient list is rendered before finance collections finish loading.
+  // Refresh the currently opened file after all financial snapshots are ready.
+  const currentPatient=window.currentFinancialPatient;
+  if(currentPatient&&typeof window.renderPatientFinancialLedger==="function"){
+    window.renderPatientFinancialLedger(currentPatient);
+  }
   const payments=paymentSnap.docs.map(x=>x.data());
   const deposits=depositSnap.docs.map(x=>x.data());
   const withdrawals=withdrawalSnap.docs.map(x=>x.data());
