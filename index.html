@@ -390,12 +390,14 @@ async function saveWeekly(i){
  const meal=document.getElementById('wm'+i).value.trim(),amount=Number(document.getElementById('wa'+i).value||0),hair=document.getElementById('wh'+i),hairAmount=hair?Number(hair.value||0):0,patient=patientRecords.find(x=>x.code===data[i]?.[0]);
  if(!patient){alert('تعذر تحديد ملف المريض.');return;}
  if(!meal&&!amount&&!hairAmount){alert('أدخل بيانات الوجبة أو الحلاقة أولًا');return}
- if(amount<0||hairAmount<0||(meal&&amount<=0)){alert('أدخل مبلغًا صحيحًا أكبر من صفر لكل وجبة أو حلاقة.');return}
+ if(!Number.isFinite(amount)||!Number.isFinite(hairAmount)||amount<0||hairAmount<0||(amount>0&&!meal)||(meal&&amount<=0)){alert('أدخل وصفًا ومبلغًا صحيحًا أكبر من صفر لكل وجبة، ومبلغًا صحيحًا للحلاقة.');return}
  try{
-  const date=new Date().toISOString().slice(0,10);
-  if(meal)await window.savePatientExpenseEntry({patientId:patient.id,patientCode:patient.code,patientName:patient.fullName,type:'وجبة',description:meal,amount,transactionDate:date,demoOnly:!!patient.demoOnly});
-  if(hairAmount>0)await window.savePatientExpenseEntry({patientId:patient.id,patientCode:patient.code,patientName:patient.fullName,type:'حلاقة',description:'حلاقة',amount:hairAmount,transactionDate:date,demoOnly:!!patient.demoOnly});
-  window.residenceExpenseEntries=(window.residenceExpenseEntries||[]).concat(...[...(meal?[{patientId:patient.id,patientCode:patient.code,patientName:patient.fullName,type:'وجبة',description:meal,amount,transactionDate:date}]:[]),...(hairAmount?[{patientId:patient.id,patientCode:patient.code,patientName:patient.fullName,type:'حلاقة',description:'حلاقة',amount:hairAmount,transactionDate:date}]:[])]);
+  const date=localDateValue(),common={patientId:patient.id,patientDocumentId:patient.id,patientCode:patient.code,patientName:patient.fullName||patient.name||'',transactionDate:date,demoOnly:!!patient.demoOnly};
+  const saved=[];
+  if(meal){const entry={...common,type:'وجبة',description:meal,amount};await window.savePatientExpenseEntry(entry);saved.push(entry);}
+  if(hairAmount>0){const entry={...common,type:'حلاقة',description:'حلاقة',amount:hairAmount};await window.savePatientExpenseEntry(entry);saved.push(entry);}
+  window.residenceExpenseEntries=(window.residenceExpenseEntries||[]).concat(saved);
+  if(window.currentFinancialPatient===patient)window.renderPatientFinancialLedger?.(patient);
   alert('تم حفظ الوجبة والحلاقة كبيانات منفصلة بتاريخ اليوم.');
   document.getElementById('wm'+i).value='';document.getElementById('wa'+i).value='';if(hair)hair.value='';
  }catch(e){alert('تعذر الحفظ: '+(e.message||'خطأ غير معروف'));}
@@ -642,8 +644,10 @@ async function register(){
  button.disabled=true;button.textContent='جارٍ حفظ الملف...';
  try{
   const saved=await window.saveResidencePatient(payload);
+  const savedRecord={...payload,...saved,status:'admitted',demoOnly:false};
+  patientRecords.push(savedRecord);
   data.push([saved.code,saved.fullName,saved.department+' / '+saved.ward,saved.grade,saved.phone,saved.admissionDate.split('-').reverse().join('/')]);
-  draw();renderWeekly();renderCanteen();document.getElementById('patientCount').textContent=data.length+' حالات';
+  draw();renderWeekly();renderCanteen();renderManagerPatients();document.getElementById('patientCount').textContent=data.length+' حالات';
   alert('تم حفظ ملف المريض بنجاح. كود الإقامة: '+saved.code+'\\nتم حفظ بيانات المريض فقط؛ لم تُنشأ بعد حسابات الإقامة والكانتين والتأمين أو أي معاملات مالية.');
   page('home');
  }catch(error){
