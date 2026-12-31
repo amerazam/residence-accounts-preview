@@ -280,29 +280,47 @@ function renderCanteen(){
  body.innerHTML=data.map((p,i)=>'<tr><td class="code-cell">'+p[0]+'</td><td class="patient-cell">'+p[1]+'</td><td>'+qty('ctea'+i)+'</td><td>'+qty('ccoffee'+i)+'</td><td>'+cig('clm'+i)+'</td><td>'+cig('ck'+i)+'</td><td>'+cig('cm'+i)+'</td><td>'+qty('cchips'+i)+'</td><td>'+qty('cjuice'+i)+'</td><td>'+qty('csmall'+i)+'</td><td>'+qty('cfamily'+i)+'</td><td>'+qty('cwaterS'+i)+'</td><td>'+qty('cwaterL'+i)+'</td><td><input type="number" min="0" id="cotherAmount'+i+'" placeholder="-" /></td><td><input type="text" id="cotherNote'+i+'" placeholder="البيان / الملاحظات"></td></tr>').join('');
 }
 async function saveAllCanteen(){
- const date=document.getElementById('canteenDate').value||new Date().toISOString().slice(0,10),prices=window.residenceCanteenPrices||[];
+ const date=document.getElementById('canteenDate').value||localDateValue(),prices=window.residenceCanteenPrices||[];
  const fields=[['شاي / أعشاب','ctea'],['قهوة / نسكافيه','ccoffee'],['شبسي','cchips'],['عصير','cjuice'],['ساقع صغير','csmall'],['ساقع عائلي كبير','cfamily'],['مياه صغيرة','cwaterS'],['مياه كبيرة','cwaterL']];
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){alert('تاريخ حركة الكانتين غير صالح.');return;}
  const entries=[];
- data.forEach((p,i)=>{const patient=patientRecords.find(x=>x.code===p[0]),items=[];
- fields.forEach(([name,prefix])=>{const q=Number(document.getElementById(prefix+i)?.value||0);if(q)items.push({item:name,quantity:q});});
- [['L&M','clm'],['K','ck'],['M','cm']].forEach(([name,prefix])=>{if(document.getElementById(prefix+i)?.checked)items.push({item:name,quantity:1});});
- const other=Number(document.getElementById('cotherAmount'+i)?.value||0),note=document.getElementById('cotherNote'+i)?.value.trim();if(other||note)items.push({item:note||'أخرى',quantity:1,manualAmount:other});
- if(items.length){let amount=other;items.forEach(x=>{if(x.manualAmount!==undefined)return;const price=prices.find(v=>v.item===x.item);if(!price)throw new Error('سعر الصنف غير مسجل: '+x.item);x.unitPrice=Number(price.price||0);amount+=x.unitPrice*x.quantity;});entries.push({patientId:patient?.id,patientCode:p[0],patientName:p[1],transactionDate:date,kind:'daily_canteen',items,amount,demoOnly:!!patient?.demoOnly});}
- });
- if(!entries.length){alert('لا توجد مسحوبات مدخلة للحفظ.');return;}
- try{await window.saveDailyCanteenEntries(entries);alert('تم حفظ '+entries.length+' بيان يومي وتسجيلها في سجل المراجعة.');renderCanteen();}
- catch(e){alert('تعذر الحفظ: '+(e.message||'خطأ غير معروف'));}
+ try{
+  for(let i=0;i<data.length;i++){
+   const p=data[i],patient=patientRecords.find(x=>x.code===p[0]),items=[];
+   if(!patient)throw new Error('تعذر ربط كود المريض '+p[0]+' بملفه؛ أوقفنا الحفظ لتجنب تسجيل الحركة في حساب آخر.');
+   for(const [name,prefix] of fields){
+    const raw=document.getElementById(prefix+i)?.value||'0',q=Number(raw);
+    if(!Number.isInteger(q)||q<0)throw new Error('كمية غير صالحة للصنف '+name+' للمريض '+p[0]+'.');
+    if(q)items.push({item:name,quantity:q});
+   }
+   for(const [name,prefix] of [['L&M','clm'],['K','ck'],['M','cm']]){
+    if(document.getElementById(prefix+i)?.checked)items.push({item:name,quantity:1});
+   }
+   const other=Number(document.getElementById('cotherAmount'+i)?.value||0),note=document.getElementById('cotherNote'+i)?.value.trim();
+   if(!Number.isFinite(other)||other<0)throw new Error('مبلغ الصنف الإضافي غير صالح للمريض '+p[0]+'.');
+   if(note&&other<=0)throw new Error('أدخل مبلغًا للصنف الإضافي: '+note+'.');
+   if(other>0||note)items.push({item:note||'أخرى',quantity:1,manualAmount:other});
+   if(items.length){
+    let amount=0;
+    for(const item of items){
+     if(item.manualAmount!==undefined){amount+=item.manualAmount;continue;}
+     const price=prices.find(v=>v.item===item.item);
+     if(!price||!Number.isFinite(Number(price.price))||Number(price.price)<0)throw new Error('سعر الصنف غير مسجل أو غير صالح: '+item.item);
+     item.unitPrice=Number(price.price);amount+=item.unitPrice*item.quantity;
+    }
+    if(amount<=0)throw new Error('إجمالي مسحوبات المريض '+p[0]+' يجب أن يكون أكبر من صفر.');
+    entries.push({patientId:patient.id,patientDocumentId:patient.id,patientCode:patient.code,patientName:patient.fullName||patient.name||'',transactionDate:date,kind:'daily_canteen',items,amount,demoOnly:!!patient.demoOnly});
+   }
+  }
+  if(!entries.length){alert('لا توجد مسحوبات مدخلة للحفظ.');return;}
+  await window.saveDailyCanteenEntries(entries);
+  alert('تم حفظ '+entries.length+' بيان يومي وتسجيلها في سجل المراجعة.');
+  renderCanteen();
+ }catch(e){alert('تعذر الحفظ: '+(e.message||'خطأ غير معروف'));}
 }
 function openCanteenWithdrawalsReport(){
  const p=selectedPatient;if(!p){alert('افتح ملف المريض أولًا.');return;}
- const norm=v=>String(v??"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
- const code=norm(p.code),reverse=code.replace(/^([A-Z]+)(\d+)$/,"$2$1");
- const same=x=>{
-  const entryCode=norm(x.patientCode);
-  const ids=[x.patientId,x.patientRef,x.patientDocumentId].filter(v=>v!==undefined&&v!==null).map(String);
-  const pids=[p.id,p.patientId].filter(v=>v!==undefined&&v!==null).map(String);
-  return (!!entryCode&&(entryCode===code||entryCode===reverse))||ids.some(id=>pids.includes(id));
- };
+ const same=x=>window.isPatientLedgerEntryForPatient?.(x,p)===true;
  const rows=[];
  const daily=new Map();
  (window.residenceCanteenTransactions||[]).filter(same).forEach(x=>{
@@ -320,9 +338,8 @@ function openCanteenWithdrawalsReport(){
   rows.push({date:x.transactionDate||'',description:medicine?'أدوية ومستلزمات عضوية'+(x.description?' — '+x.description:''):(x.type==='وجبة'?'وجبة: ':x.type==='حلاقة'?'حلاقة':x.type+': ')+(x.type==='حلاقة'?'':(x.description||'')),screenDescription:medicine?'أدوية ومستلزمات عضوية'+(x.description?' — '+x.description:'')+(x.nurseName?' — الممرض: '+x.nurseName:''):undefined,printDescription:medicine?'أدوية':(x.type==='حلاقة'?'حلاقة':(x.type==='وجبة'?'وجبة: '+(x.description||''):(x.type+': '+(x.description||'')))),amount:Number(x.amount||0),kind:x.type});
  });
  const agreement=p.canteenAgreement||{},laundry=String(agreement.laundry||'').trim();
- const hasLaundryEntry=(window.residenceExpenseEntries||[]).some(x=>same(x)&&x.type==='غسيل');
- if(hasLaundryEntry||(laundry&&!/^(لا|no|false|0)$/i.test(laundry))){
-  const start=new Date(String(p.admissionDate||'')+'T12:00:00'),end=new Date('2026-12-31T12:00:00');
+ if(laundry&&!/^(لا|no|false|0)$/i.test(laundry)){
+  const start=new Date(String(p.admissionDate||'')+'T12:00:00'),end=new Date(localDateValue()+'T12:00:00');
   if(!Number.isNaN(start.getTime()))for(let d=new Date(start),week=1;d<=end;d.setDate(d.getDate()+7),week++){
    const date=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
    if(!rows.some(x=>x.kind==='غسيل'&&x.date===date))rows.push({date,description:'غسيل الأسبوع '+week,printDescription:'غسيل الأسبوع '+week,amount:50,kind:'laundry-weekly'});
