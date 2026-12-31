@@ -907,7 +907,7 @@ window.renderPatientFinancialLedger=function(p){
  const start=String(p.admissionDate||document.getElementById("admissionDate")?.value||"");
  const end=String(document.getElementById("asOfDate")?.value||localDateValue());
  let due=0;
- if(/^\\d{4}-\\d{2}-\\d{2}$/.test(start)&&/^\\d{4}-\\d{2}-\\d{2}$/.test(end)&&end>=start){
+ if(start&&end&&end>=start){
   const days=Math.floor((dateOnly(end)-dateOnly(start))/86400000)+1;
   const weeks=Math.ceil(days/7);
   for(let i=0;i<weeks;i++)due+=Number(tariffs[Math.min(i,tariffs.length-1)]||0);
