@@ -134,8 +134,8 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <div><h4>اتفاق الكانتين</h4><p>السجائر: <b id="financeCigarettes">—</b></p><p>حد الإنفاق اليومي: <b id="financeDailyLimit">—</b></p><p>خدمة الغسيل: <b id="financeLaundry">—</b></p><p>الوجبات: <b id="financeMeals">—</b></p></div></div></div>
 <div class="card" style="margin:12px 0"><h3>تاريخ احتساب الإقامة (للمعاينة)</h3><div class="grid"><label class="field">تاريخ الدخول<input id="admissionDate" type="date"></label><label class="field">احتساب حتى تاريخ<input id="asOfDate" type="date"></label></div><p class="muted">الأسعار الحالية في هذا النموذج تجريبية وليست أسعارًا معتمدة.</p><div class="grid"><div><span class="muted">تكلفة الإقامة أثناء استمرارها</span><div id="runningCost" class="value">—</div><p id="runningDetail" class="muted"></p></div><div><span class="muted">تكلفة الإقامة عند التصفية</span><div id="settlementCost" class="value">—</div><p id="settlementDetail" class="muted"></p></div></div></div><h3>الحسابات المالية حتى اليوم</h3>
 <div class="account-grid">
-<div class="card account-card"><h3>▣ حساب الإقامة (محاسبة أسبوعية)</h3><p class="meta">حساب الإقامة الفعلي لم يُربط بقاعدة البيانات بعد.</p><div class="notice">لا توجد أرصدة أو دفعات معتمدة للعرض في هذه المرحلة.</div></div>
-<div class="card account-card"><h3>▣ حساب الكانتين والمصاريف الشخصية</h3><p class="meta">حساب الكانتين الفعلي لم يُربط بقاعدة البيانات بعد.</p><div class="notice">لا توجد أرصدة أو دفعات معتمدة للعرض في هذه المرحلة.</div></div></div>
+<div class="card account-card"><h3>▣ حساب الإقامة (محاسبة أسبوعية)</h3><div class="stats"><div class="stat"><span>إجمالي المدفوع</span><strong id="financeStayPaid">0 ج.م</strong></div></div><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody id="financeStayRows"><tr><td colspan="3">لا توجد دفعات إقامة مسجلة لهذا الملف.</td></tr></tbody></table></div>
+<div class="card account-card"><h3>▣ حساب الكانتين والمصاريف الشخصية</h3><div class="stats"><div class="stat"><span>الرصيد المشحون</span><strong id="financeCanteenDeposited">0 ج.م</strong></div><div class="stat"><span>المسحوبات</span><strong id="financeCanteenSpent">0 ج.م</strong></div><div class="stat"><span>الرصيد المتبقي</span><strong id="financeCanteenBalance">0 ج.م</strong></div></div><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody id="financeCanteenRows"><tr><td colspan="3">لا توجد حركات كانتين مسجلة لهذا الملف.</td></tr></tbody></table></div></div>
 <div class="lower-grid">
 <div class="card"><h3>▦ إضافة دفعات مالية جديدة</h3>
 <div class="payment-block"><h4>الإقامة</h4><div class="payment-row">
@@ -342,7 +342,7 @@ function openPatientByCode(code){
  put('financeMeals',agreement.extraMeals);
  const dateInput=document.getElementById('admissionDate');
  if(dateInput)dateInput.value=patient.admissionDate||'';
- page('finance');calculate();
+ page('finance');calculate();window.renderPatientFinancialLedger?.(patient);
 }
 function renderManagerPatients(){
  const q=(document.getElementById('managerSearch')?.value||'').trim().toLowerCase();
@@ -485,13 +485,15 @@ function printAccountStatement(){
  w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>كشف حساب الإقامة</title><style>body{font-family:Tahoma,Arial,sans-serif;color:#26332d;margin:28px;font-size:14px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:4px solid #6eaa91;padding-bottom:14px;margin-bottom:24px}h1{text-align:center;font-size:25px;margin:0}h2{font-size:17px;margin:24px 0 10px}table{width:100%;border-collapse:collapse;margin:8px 0 18px}td,th{border:1px solid #aebbb4;padding:10px;text-align:right}th{background:#edf3f7}.empty{text-align:center;padding:22px;color:#68756e}.sign{display:flex;justify-content:space-between;margin-top:55px}.note{color:#68756e;font-size:12px;margin-top:16px}@media print{body{margin:15mm}}</style></head><body><header><div>دار الحياة<br>حسابات الإقامة</div><h1>كشف حساب الإقامة</h1><div>تاريخ الإصدار: '+fmt(today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0'))+'</div></header><h2>بيانات المريض الأساسية</h2><table><tr><th>الاسم</th><td>'+ (p.fullName||'—') +'</td></tr><tr><th>كود المريض</th><td>'+ (p.code||'—') +'</td></tr><tr><th>تاريخ الدخول</th><td>'+fmt(p.admissionDate)+'</td></tr><tr><th>درجة الإقامة</th><td>'+ (p.grade||'—') +' ('+(p.gradeCode||'—')+')</td></tr></table><h2>تفاصيل حساب الإقامة</h2><table><tr><th>المدة بالأيام</th><th>إجمالي تكلفة الإقامة</th></tr><tr><td>'+ (days===null?'—':days+' يومًا') +'</td><td>غير متاح — لم يتم ربط التسعير والحسابات</td></tr></table><h2>سجل الدفعات المالية المسجلة للإقامة</h2><table><tr><th>التاريخ</th><th>النوع</th><th>طريقة الدفع</th><th>رقم الإيصال</th><th>المبلغ</th></tr><tr><td colspan="5" class="empty">لا توجد دفعات مالية مرتبطة بقاعدة البيانات حتى الآن.</td></tr></table><p class="note">المبالغ المدفوعة تحت حساب:<br>الإقامة الداخلية - الإشراف الطبي - الرعاية التمريضية - الأدوية والمستلزمات الطبية - الفحوصات المعملية - رسوم المجلس الإقليمي.</p><div class="sign"><span>توقيع الموظف / الاستقبال: ....................</span><span>توقيع الضامن / المستلم: ....................</span></div><script>window.onload=function(){window.print()}<\\/script></body></html>');
  w.document.close();
 }
-function quickExpense(type,amountId,descId,extraId){
- const amount=Number(document.getElementById(amountId).value||0), desc=document.getElementById(descId).value.trim();
+async function quickExpense(type,amountId,descId,extraId){
+ const p=selectedPatient;if(!p){alert('اختر ملف المريض أولًا.');return;}
+ const amount=Number(document.getElementById(amountId).value||0),desc=document.getElementById(descId).value.trim();
  if(amount<=0||!desc){alert('أدخل المبلغ والبيان');return}
- const extra=extraId?document.getElementById(extraId).value.trim():'';
- if(extraId&&!extra){alert('أدخل اسم الممرض');return}
- alert('تمت إضافة '+type+' تجريبيًا فقط — '+amount+' ج.م');
- [amountId,descId].concat(extraId?[extraId]:[]).forEach(id=>document.getElementById(id).value='');
+ const nurse=extraId?document.getElementById(extraId).value.trim():'';
+ if(extraId&&!nurse){alert('أدخل اسم الممرض');return}
+ const entry={patientId:p.id,patientCode:p.code,patientName:p.fullName||p.name||'',type,description:desc,amount,transactionDate:new Date().toISOString().slice(0,10),nurseName:nurse||'',demoOnly:!!p.demoOnly};
+ try{await window.savePatientExpenseEntry(entry);window.residenceExpenseEntries=(window.residenceExpenseEntries||[]).concat(entry);window.renderPatientFinancialLedger?.(p);alert('تم تسجيل المصروف.');[amountId,descId].concat(extraId?[extraId]:[]).forEach(id=>document.getElementById(id).value='');}
+ catch(err){alert('تعذر حفظ المصروف: '+(err.message||'خطأ غير معروف'));}
 }
 function parseNationalId(){
  const v=document.getElementById('nid').value,notice=document.getElementById('nidNotice');
@@ -678,11 +680,14 @@ async function loadResidencePatients(){
     getDocs(collection(db,"demo_canteen_prices"))
   ]);
   if(typeof window.applyResidenceDemoPrices==="function") window.applyResidenceDemoPrices(gradeSnap.docs.map(x=>x.data()),canteenPriceSnap.docs.map(x=>x.data()));
-  const [paymentSnap,depositSnap,withdrawalSnap]=await Promise.all([
-    getDocs(collection(db,"demo_payments")),
-    getDocs(collection(db,"demo_canteen_deposits")),
-    getDocs(collection(db,"demo_canteen_transactions"))
+  const [paymentSnap,depositSnap,withdrawalSnap,expenseSnap]=await Promise.all([
+    getDocs(collection(db,"demo_payments")),getDocs(collection(db,"demo_canteen_deposits")),
+    getDocs(collection(db,"demo_canteen_transactions")),getDocs(collection(db,"demo_expense_entries"))
   ]);
+  window.residencePaymentEntries=paymentSnap.docs.map(x=>x.data());
+  window.residenceCanteenDeposits=depositSnap.docs.map(x=>x.data());
+  window.residenceCanteenTransactions=withdrawalSnap.docs.map(x=>x.data());
+  window.residenceExpenseEntries=expenseSnap.docs.map(x=>x.data());
   const payments=paymentSnap.docs.map(x=>x.data());
   const deposits=depositSnap.docs.map(x=>x.data());
   const withdrawals=withdrawalSnap.docs.map(x=>x.data());
@@ -704,6 +709,29 @@ async function loadResidencePatients(){
     activity.forEach(x=>{const tr=document.createElement("tr");[x.date||"—",x.name||"—",x.kind,x.item,fmt(x.amount)].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.append(td);});body.append(tr);});
   }
 }
+window.getPatientLedgerRows=function(p){
+ const match=x=>x.patientId===p.id||x.patientCode===p.code;
+ const stay=(window.residencePaymentEntries||[]).filter(match).map(x=>({date:x.paymentDate,description:x.note||"دفعة إقامة",amount:Number(x.amount||0)}));
+ const canteen=(window.residenceCanteenDeposits||[]).filter(match).map(x=>({date:x.depositDate,description:x.note||"شحن رصيد الكانتين",amount:Number(x.amount||0),deposit:true}));
+ (window.residenceCanteenTransactions||[]).filter(match).forEach(x=>canteen.push({date:x.transactionDate,description:"مسحوبات الكانتين",printDescription:"مسحوبات الكانتين",amount:Number(x.amount||0)}));
+ (window.residenceExpenseEntries||[]).filter(match).forEach(x=>canteen.push({date:x.transactionDate,description:(x.type==="أدوية"?"دواء: "+x.description:(x.type+": "+x.description))+(x.nurseName?" — الممرض: "+x.nurseName:""),printDescription:x.type==="أدوية"?"دواء":x.type+": "+x.description,amount:Number(x.amount||0)}));
+ return {stay,canteen:canteen.sort((a,b)=>String(a.date).localeCompare(String(b.date)))};
+};
+window.renderPatientFinancialLedger=function(p){
+ const rows=window.getPatientLedgerRows(p),fmt=n=>Number(n||0).toLocaleString("en-US")+" ج.م";
+ const fill=(id,items)=>{const body=document.getElementById(id);if(!body)return;body.replaceChildren();if(!items.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=3;td.textContent="لا توجد حركات مسجلة لهذا الملف.";tr.append(td);body.append(tr);return;}items.forEach(x=>{const tr=document.createElement("tr");[x.date||"—",x.description,fmt(x.amount)].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.append(td);});body.append(tr);});};
+ fill("financeStayRows",rows.stay);fill("financeCanteenRows",rows.canteen);
+ const paid=rows.stay.reduce((a,x)=>a+x.amount,0),spent=rows.canteen.filter(x=>!x.deposit).reduce((a,x)=>a+x.amount,0),deposited=rows.canteen.filter(x=>x.deposit).reduce((a,x)=>a+x.amount,0);
+ const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+ set("financeStayPaid",fmt(paid));set("financeCanteenDeposited",fmt(deposited));set("financeCanteenSpent",fmt(spent));set("financeCanteenBalance",fmt(deposited-spent));
+};
+window.savePatientExpenseEntry=async function(entry){
+ if(!authenticatedOwner)throw new Error("انتهت جلسة المالك.");
+ const name=entry.demoOnly?"demo_expense_entries":"patient_expense_entries";
+ const ref=await addDoc(collection(db,name),{...entry,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
+ await addDoc(collection(db,entry.demoOnly?"demo_audit_logs":"audit_logs"),{action:"expense_added",entityType:"patient_expense",entityId:ref.id,patientCode:entry.patientCode,amount:entry.amount,description:entry.type==="أدوية"?"دواء":entry.description,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()});
+ return ref.id;
+};
 window.saveResidencePatient = async function(payload){
   if(!authenticatedOwner) throw new Error("انتهت جلسة الدخول. سجّل الدخول مرة أخرى.");
   const key = await nationalIdKey(payload.nationalId);
@@ -724,7 +752,7 @@ window.saveResidencePatient = async function(payload){
   });
 };
 
-const demoCollectionNames=["demo_referral_doctors","demo_reception_doctors","demo_patients","demo_stays","demo_payments","demo_canteen_transactions","demo_canteen_deposits","demo_grade_prices","demo_canteen_prices","demo_discounts","demo_referral_commissions","demo_reception_commissions"];
+const demoCollectionNames=["demo_expense_entries","demo_audit_logs","demo_referral_doctors","demo_reception_doctors","demo_patients","demo_stays","demo_payments","demo_canteen_transactions","demo_canteen_deposits","demo_grade_prices","demo_canteen_prices","demo_discounts","demo_referral_commissions","demo_reception_commissions"];
 const seedDemoButton=document.getElementById("seedDemoFirestore");
 const purgeDemoButton=document.getElementById("purgeDemoFirestore");
 seedDemoButton?.addEventListener("click",async()=>{
