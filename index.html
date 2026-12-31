@@ -787,11 +787,12 @@ async function loadResidencePatients(){
     getDocs(collection(db,"canteen_transactions")),getDocs(collection(db,"patient_expense_entries"))
   ]);
   const liveDocs=liveResults.map(result=>result.status==="fulfilled"?result.value.docs:[]);
-  window.residencePaymentEntries=[...paymentSnap.docs,...liveDocs[0]].map(x=>x.data());
-  window.residenceCanteenDeposits=[...depositSnap.docs,...liveDocs[1]].map(x=>x.data());
-  window.residenceCanteenTransactions=[...withdrawalSnap.docs,...liveDocs[2]].map(x=>x.data());
+  const markRows=(docs,demo)=>docs.map(x=>({...x.data(),demoOnly:demo}));
+  window.residencePaymentEntries=[...markRows(paymentSnap.docs,true),...markRows(liveDocs[0],false)];
+  window.residenceCanteenDeposits=[...markRows(depositSnap.docs,true),...markRows(liveDocs[1],false)];
+  window.residenceCanteenTransactions=[...markRows(withdrawalSnap.docs,true),...markRows(liveDocs[2],false)];
   window.residenceCanteenPrices=canteenPriceSnap.docs.map(x=>x.data());
-  window.residenceExpenseEntries=[...expenseSnap.docs,...liveDocs[3]].map(x=>x.data());
+  window.residenceExpenseEntries=[...markRows(expenseSnap.docs,true),...markRows(liveDocs[3],false)];
   // The patient list is rendered before finance collections finish loading.
   // Refresh the currently opened file after all financial snapshots are ready.
   const currentPatient=window.currentFinancialPatient;
@@ -821,24 +822,41 @@ async function loadResidencePatients(){
   }
 }
 window.saveDailyCanteenEntries=async function(entries){
- if(!authenticatedOwner)throw new Error('انتهت جلسة المالك.');
- for(const entry of entries){const name=entry.demoOnly?'demo_canteen_transactions':'canteen_transactions',ref=await addDoc(collection(db,name),{...entry,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
- await addDoc(collection(db,entry.demoOnly?'demo_audit_logs':'audit_logs'),{action:'daily_canteen_withdrawal_added',entityType:'canteen_transaction',entityId:ref.id,patientCode:entry.patientCode,transactionDate:entry.transactionDate,amount:entry.amount,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()});}
- window.residenceCanteenTransactions=(window.residenceCanteenTransactions||[]).concat(entries);
+ if(!authenticatedOwner)throw new Error("انتهت جلسة المالك.");
+ if(!Array.isArray(entries)||!entries.length)throw new Error("لا توجد حركات كانتين للحفظ.");
+ if(entries.length>200)throw new Error("عدد الحركات أكبر من الحد المسموح في عملية حفظ واحدة.");
+ const batch=writeBatch(db),saved=[];
+ for(const entry of entries){
+  const amount=Number(entry.amount),date=String(entry.transactionDate||"");
+  if(!entry.patientCode||!Number.isFinite(amount)||amount<=0||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("بيانات إحدى حركات الكانتين غير مكتملة أو غير صالحة.");
+  const demo=Boolean(entry.demoOnly),name=demo?"demo_canteen_transactions":"canteen_transactions";
+  const rowRef=doc(collection(db,name)),auditRef=doc(collection(db,demo?"demo_audit_logs":"audit_logs"));
+  const row={...entry,patientId:entry.patientId||entry.patientDocumentId||"",patientDocumentId:entry.patientDocumentId||entry.patientId||"",demoOnly:demo,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid};
+  batch.set(rowRef,row);
+  batch.set(auditRef,{action:"daily_canteen_withdrawal_added",entityType:"canteen_transaction",entityId:rowRef.id,patientId:row.patientId,patientCode:row.patientCode,transactionDate:row.transactionDate,amount:row.amount,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()});
+  saved.push(row);
+ }
+ await batch.commit();
+ window.residenceCanteenTransactions=(window.residenceCanteenTransactions||[]).concat(saved);
+ const current=window.currentFinancialPatient;
+ if(current&&saved.some(x=>window.isPatientLedgerEntryForPatient?.(x,current)))await window.refreshPatientFinancialLedger?.(current);
+};
+window.isPatientLedgerEntryForPatient=function(x,p){
+ if(!x||!p||Boolean(x.demoOnly)!==Boolean(p.demoOnly))return false;
+ const clean=v=>String(v??"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
+ const variants=v=>{
+  const n=clean(v);if(!n)return[];
+  return [n,n.replace(/^([A-Z]+)(\d+)$/,"$2$1"),n.replace(/^(\d+)([A-Z]+)$/,"$2$1")];
+ };
+ const patientCodes=new Set(variants(p.code||p.patientCode));
+ const entryCode=clean(x.patientCode);
+ const sameCode=!!entryCode&&patientCodes.has(entryCode);
+ const entryIds=[x.patientId,x.patientRef,x.patientDocumentId,x.patientDbId].filter(v=>v!==undefined&&v!==null&&String(v)!=="").map(String);
+ const patientIds=[p.id,p.patientId,p.documentId].filter(v=>v!==undefined&&v!==null&&String(v)!=="").map(String);
+ return sameCode||entryIds.some(id=>patientIds.includes(id));
 };
 window.getPatientLedgerRows=function(p){
- const norm=v=>String(v??"").trim().toUpperCase();
- const match=x=>{
-  const ids=[x.patientId,x.patientRef,x.patientDocumentId].filter(v=>v!==undefined&&v!==null).map(String);
-  const patientIds=[p.id,p.patientId].filter(v=>v!==undefined&&v!==null).map(String);
-  const codeKey=v=>norm(v).replace(/[^A-Z0-9]/g,"");
-  const patientCode=codeKey(p.code),entryCode=codeKey(x.patientCode);
-  const reversedPatientCode=patientCode.replace(/^([A-Z]+)(\d+)$/,"$2$1");
-  const reversedEntryCode=entryCode.replace(/^(\d+)([A-Z]+)$/,"$2$1");
-  const sameCode=!!entryCode&&(entryCode===patientCode||entryCode===reversedPatientCode||reversedEntryCode===patientCode);
-  const sameName=norm(x.patientName)&&norm(x.patientName)===norm(p.fullName||p.name);
-  return sameCode||ids.some(id=>patientIds.includes(id))||sameName;
- };
+ const match=x=>window.isPatientLedgerEntryForPatient(x,p);
  const stay=(window.residencePaymentEntries||[]).filter(match).map(x=>({date:x.paymentDate,description:x.note||"دفعة إقامة",amount:Number(x.amount||0)}));
  const canteen=(window.residenceCanteenDeposits||[]).filter(match).map(x=>({date:x.depositDate,description:x.note||"شحن رصيد الكانتين",amount:Number(x.amount||0),deposit:true}));
  (window.residenceCanteenTransactions||[]).filter(match).forEach(x=>canteen.push({date:x.transactionDate,description:"مسحوبات الكانتين",printDescription:"مسحوبات الكانتين",amount:Number(x.amount||0),withdrawal:true}));
@@ -859,29 +877,24 @@ window.renderPatientFinancialLedger=function(p){
 window.refreshPatientFinancialLedger=async function(patient){
  if(!patient)return;
  const put=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+ put("financeLedgerLoadStatus","جارٍ تحميل الحركات المالية...");
+ const names=["demo_payments","payments","demo_canteen_deposits","canteen_deposits","demo_canteen_transactions","canteen_transactions","demo_expense_entries","patient_expense_entries"];
  try{
-  const names=["demo_payments","payments","demo_canteen_deposits","canteen_deposits","demo_canteen_transactions","canteen_transactions","demo_expense_entries","patient_expense_entries"];
   const results=await Promise.allSettled(names.map(name=>getDocs(collection(db,name))));
   if(window.currentFinancialPatient!==patient)return;
   const rows=results.map(result=>result.status==="fulfilled"?result.value.docs.map(d=>d.data()):[]);
   const failed=results.map((result,index)=>result.status==="rejected"?names[index]+": "+(result.reason?.code||result.reason?.message||"read failed"):null).filter(Boolean);
-  window.residencePaymentEntries=[...rows[0],...rows[1]];
-  window.residenceCanteenDeposits=[...rows[2],...rows[3]];
-  window.residenceCanteenTransactions=[...rows[4],...rows[5]];
-  window.residenceExpenseEntries=[...rows[6],...rows[7]];
-  const ledger=window.getPatientLedgerRows?.(patient);
-  const codeNorm=v=>String(v??"").toUpperCase().replace(/[^A-Z0-9]/g,"");
-  const pCode=codeNorm(patient.code),reverse=pCode.replace(/^([A-Z]+)(\d+)$/,"$2$1");
-  const count=arr=>arr.filter(x=>{
-   const c=codeNorm(x.patientCode);
-   return c===pCode||c===reverse||(x.patientId&&[patient.id,patient.patientId].some(v=>String(v)===String(x.patientId)));
-  }).length;
-  const stayCount=count(window.residencePaymentEntries||[]);
-  const depositCount=count(window.residenceCanteenDeposits||[]);
-  const withdrawalCount=count(window.residenceCanteenTransactions||[]);
-  const expenseCount=count(window.residenceExpenseEntries||[]);
+  const mark=(items,demo)=>items.map(x=>({...x,demoOnly:demo}));
+  window.residencePaymentEntries=[...mark(rows[0],true),...mark(rows[1],false)];
+  window.residenceCanteenDeposits=[...mark(rows[2],true),...mark(rows[3],false)];
+  window.residenceCanteenTransactions=[...mark(rows[4],true),...mark(rows[5],false)];
+  window.residenceExpenseEntries=[...mark(rows[6],true),...mark(rows[7],false)];
+  const ledger=window.getPatientLedgerRows?.(patient)||{stay:[],canteen:[]};
+  const depositCount=ledger.canteen.filter(x=>x.deposit).length;
+  const withdrawalCount=ledger.canteen.filter(x=>x.withdrawal).length;
+  const expenseCount=ledger.canteen.filter(x=>!x.deposit&&!x.withdrawal).length;
   window.renderPatientFinancialLedger?.(patient);
-  put("financeLedgerLoadStatus","تم تحميل البيانات — دفعات إقامة: "+stayCount+"، شحنات كانتين: "+depositCount+"، مسحوبات: "+withdrawalCount+"، مصاريف إضافية: "+expenseCount+"."+(failed.length?" تعذر قراءة بعض المجموعات: "+failed.join(" | "):""));
+  put("financeLedgerLoadStatus","تم التحميل: "+ledger.stay.length+" دفعة إقامة، "+depositCount+" شحنة، "+withdrawalCount+" مسحوبات، "+expenseCount+" مصروف إضافي."+(failed.length?" تعذر قراءة بعض المجموعات: "+failed.join(" | "):""));
  }catch(error){
   console.error("Patient financial ledger refresh failed",error);
   put("financeLedgerLoadStatus","تعذر تحميل الحركات المالية: "+(error?.code||error?.message||"خطأ غير معروف"));
@@ -889,9 +902,13 @@ window.refreshPatientFinancialLedger=async function(patient){
 };
 window.savePatientExpenseEntry=async function(entry){
  if(!authenticatedOwner)throw new Error("انتهت جلسة المالك.");
- const name=entry.demoOnly?"demo_expense_entries":"patient_expense_entries";
- const ref=await addDoc(collection(db,name),{...entry,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
- await addDoc(collection(db,entry.demoOnly?"demo_audit_logs":"audit_logs"),{action:"expense_added",entityType:"patient_expense",entityId:ref.id,patientCode:entry.patientCode,amount:entry.amount,description:entry.type==="أدوية"?"دواء":entry.description,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()});
+ if(!entry?.patientCode||!entry?.type||!Number.isFinite(Number(entry.amount))||Number(entry.amount)<=0)throw new Error("بيانات المصروف غير مكتملة أو المبلغ غير صالح.");
+ const demo=Boolean(entry.demoOnly),name=demo?"demo_expense_entries":"patient_expense_entries",auditName=demo?"demo_audit_logs":"audit_logs";
+ const batch=writeBatch(db),ref=doc(collection(db,name)),auditRef=doc(collection(db,auditName));
+ const row={...entry,patientId:entry.patientId||entry.patientDocumentId||"",patientDocumentId:entry.patientDocumentId||entry.patientId||"",demoOnly:demo,amount:Number(entry.amount),createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid};
+ batch.set(ref,row);
+ batch.set(auditRef,{action:"expense_added",entityType:"patient_expense",entityId:ref.id,patientId:row.patientId,patientCode:entry.patientCode,amount:row.amount,description:entry.type==="أدوية"?"دواء":entry.description,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()});
+ await batch.commit();
  return ref.id;
 };
 window.saveResidencePatient = async function(payload){
