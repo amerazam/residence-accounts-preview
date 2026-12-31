@@ -907,32 +907,6 @@ window.renderPatientFinancialLedger=function(p){
  const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
  set("financeStayPaid",fmt(paid));set("financeCanteenDeposited",fmt(deposited));set("financeCanteenSpent",fmt(spent));set("financeCanteenBalance",fmt(deposited-spent));
 };
-window.refreshPatientFinancialLedger=async function(patient){
- if(!patient)return;
- const put=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
- put("financeLedgerLoadStatus","جارٍ تحميل الحركات المالية...");
- const names=["demo_payments","payments","demo_canteen_deposits","canteen_deposits","demo_canteen_transactions","canteen_transactions","demo_expense_entries","patient_expense_entries"];
- try{
-  const results=await Promise.allSettled(names.map(name=>getDocs(collection(db,name))));
-  if(window.currentFinancialPatient!==patient)return;
-  const rows=results.map(result=>result.status==="fulfilled"?result.value.docs.map(d=>d.data()):[]);
-  const failed=results.map((result,index)=>result.status==="rejected"?names[index]+": "+(result.reason?.code||result.reason?.message||"read failed"):null).filter(Boolean);
-  const mark=(items,demo)=>items.map(x=>({...x,demoOnly:demo}));
-  window.residencePaymentEntries=[...mark(rows[0],true),...mark(rows[1],false)];
-  window.residenceCanteenDeposits=[...mark(rows[2],true),...mark(rows[3],false)];
-  window.residenceCanteenTransactions=[...mark(rows[4],true),...mark(rows[5],false)];
-  window.residenceExpenseEntries=[...mark(rows[6],true),...mark(rows[7],false)];
-  const ledger=window.getPatientLedgerRows?.(patient)||{stay:[],canteen:[]};
-  const depositCount=ledger.canteen.filter(x=>x.deposit).length;
-  const withdrawalCount=ledger.canteen.filter(x=>x.withdrawal).length;
-  const expenseCount=ledger.canteen.filter(x=>!x.deposit&&!x.withdrawal).length;
-  window.renderPatientFinancialLedger?.(patient);
-  put("financeLedgerLoadStatus","تم التحميل: "+ledger.stay.length+" دفعة إقامة، "+depositCount+" شحنة، "+withdrawalCount+" مسحوبات، "+expenseCount+" مصروف إضافي."+(failed.length?" تعذر قراءة بعض المجموعات: "+failed.join(" | "):""));
- }catch(error){
-  console.error("Patient financial ledger refresh failed",error);
-  put("financeLedgerLoadStatus","تعذر تحميل الحركات المالية: "+(error?.code||error?.message||"خطأ غير معروف"));
- }
-};
 window.savePatientExpenseEntry=async function(entry){
  if(!authenticatedOwner)throw new Error("انتهت جلسة المالك.");
  if(!entry?.patientCode||!(entry.patientId||entry.patientDocumentId)||!entry?.type||!Number.isFinite(Number(entry.amount))||Number(entry.amount)<=0)throw new Error("بيانات المصروف غير مكتملة أو المبلغ غير صالح.");
