@@ -132,7 +132,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <div><h4>الإقامة والأطباء</h4><p>تاريخ الدخول: <b id="financeAdmissionDate">—</b></p><p>القسم والجناح: <b id="financeWard">—</b></p><p>درجة الإقامة: <b id="financeGrade">—</b></p><p>طبيب التحويل: <b id="financeReferringDoctor">—</b></p><p>طبيب الاستقبال: <b id="financeReceivingDoctor">—</b></p></div>
 <div><h4>بيانات الضامن</h4><p>الاسم: <b id="financeGuarantor">—</b></p><p>صلة القرابة: <b id="financeRelationship">—</b></p><p>رقم التليفون: <b id="financePhone">—</b></p></div>
 <div><h4>اتفاق الكانتين</h4><p>السجائر: <b id="financeCigarettes">—</b></p><p>حد الإنفاق اليومي: <b id="financeDailyLimit">—</b></p><p>خدمة الغسيل: <b id="financeLaundry">—</b></p><p>الوجبات: <b id="financeMeals">—</b></p></div></div></div>
-<div class="card" style="margin:12px 0"><h3>تاريخ احتساب الإقامة (للمعاينة)</h3><div class="grid"><label class="field">تاريخ الدخول<input id="admissionDate" type="date"></label><label class="field">احتساب حتى تاريخ<input id="asOfDate" type="date"></label></div><p class="muted">الأسعار الحالية في هذا النموذج تجريبية وليست أسعارًا معتمدة.</p><div class="grid"><div><span class="muted">تكلفة الإقامة أثناء استمرارها</span><div id="runningCost" class="value">—</div><p id="runningDetail" class="muted"></p></div><div><span class="muted">تكلفة الإقامة عند التصفية</span><div id="settlementCost" class="value">—</div><p id="settlementDetail" class="muted"></p></div></div></div><h3>الحسابات المالية حتى اليوم</h3>
+<div class="card" style="margin:12px 0"><h3>تاريخ احتساب الإقامة (للمعاينة)</h3><div class="grid"><label class="field">تاريخ الدخول<input id="admissionDate" type="date"></label><label class="field">احتساب حتى تاريخ<input id="asOfDate" type="date"></label></div><p class="muted">الأسعار الحالية في هذا النموذج تجريبية وليست أسعارًا معتمدة.</p><div class="grid"><div><span class="muted">تكلفة الإقامة أثناء استمرارها</span><div id="runningCost" class="value">—</div><p id="runningDetail" class="muted"></p></div><div><span class="muted">تكلفة الإقامة عند التصفية</span><div id="settlementCost" class="value">—</div><p id="settlementDetail" class="muted"></p></div></div></div><h3>الحسابات المالية حتى اليوم</h3><p id="financeLedgerLoadStatus" class="muted" style="margin:6px 0"></p>
 <div class="account-grid">
 <div class="card account-card"><h3>▣ حساب الإقامة (محاسبة أسبوعية)</h3><div class="stats"><div class="stat"><span>إجمالي المدفوع</span><strong id="financeStayPaid">0 ج.م</strong></div></div><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody id="financeStayRows"><tr><td colspan="3">لا توجد دفعات إقامة مسجلة لهذا الملف.</td></tr></tbody></table></div>
 <div class="card account-card"><h3>▣ حساب الكانتين والمصاريف الشخصية</h3><div class="stats"><div class="stat"><span>الرصيد المشحون</span><strong id="financeCanteenDeposited">0 ج.م</strong></div><div class="stat"><span>المسحوبات</span><strong id="financeCanteenSpent">0 ج.م</strong></div><div class="stat"><span>الرصيد المتبقي</span><strong id="financeCanteenBalance">0 ج.م</strong></div></div><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody id="financeCanteenRows"><tr><td colspan="3">لا توجد حركات كانتين مسجلة لهذا الملف.</td></tr></tbody></table></div></div>
@@ -838,9 +838,19 @@ window.refreshPatientFinancialLedger=async function(patient){
   window.residenceCanteenDeposits=[...rows[2],...rows[3]];
   window.residenceCanteenTransactions=[...rows[4],...rows[5]];
   window.residenceExpenseEntries=[...rows[6],...rows[7]];
-  window.renderPatientFinancialLedger?.(patient);
   const ledger=window.getPatientLedgerRows?.(patient);
-  put("financeLedgerLoadStatus",ledger?"":"");
+  const codeNorm=v=>String(v??"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+  const pCode=codeNorm(patient.code),reverse=pCode.replace(/^([A-Z]+)(\d+)$/,"$2$1");
+  const count=arr=>arr.filter(x=>{
+   const c=codeNorm(x.patientCode);
+   return c===pCode||c===reverse||(x.patientId&&[patient.id,patient.patientId].some(v=>String(v)===String(x.patientId)));
+  }).length;
+  const stayCount=count(window.residencePaymentEntries||[]);
+  const depositCount=count(window.residenceCanteenDeposits||[]);
+  const withdrawalCount=count(window.residenceCanteenTransactions||[]);
+  const expenseCount=count(window.residenceExpenseEntries||[]);
+  window.renderPatientFinancialLedger?.(patient);
+  put("financeLedgerLoadStatus","تم تحميل البيانات — دفعات إقامة: "+stayCount+"، شحنات كانتين: "+depositCount+"، مسحوبات: "+withdrawalCount+"، مصاريف إضافية: "+expenseCount+".");
  }catch(error){
   console.error("Patient financial ledger refresh failed",error);
   put("financeLedgerLoadStatus","تعذر تحميل الحركات المالية: "+(error?.code||error?.message||"خطأ غير معروف"));
