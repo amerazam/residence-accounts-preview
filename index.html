@@ -415,6 +415,7 @@ function openPatientByCode(code){
  const dateInput=document.getElementById('admissionDate');
  if(dateInput)dateInput.value=patient.admissionDate||'';
  page('finance');calculate();window.renderPatientFinancialLedger?.(patient);
+ if(typeof window.refreshPatientFinancialLedger==="function")window.refreshPatientFinancialLedger(patient);
 }
 function renderManagerPatients(){
  const q=(document.getElementById('managerSearch')?.value||'').trim().toLowerCase();
@@ -824,6 +825,26 @@ window.renderPatientFinancialLedger=function(p){
  const paid=rows.stay.reduce((a,x)=>a+x.amount,0),spent=rows.canteen.filter(x=>!x.deposit).reduce((a,x)=>a+x.amount,0),deposited=rows.canteen.filter(x=>x.deposit).reduce((a,x)=>a+x.amount,0);
  const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
  set("financeStayPaid",fmt(paid));set("financeCanteenDeposited",fmt(deposited));set("financeCanteenSpent",fmt(spent));set("financeCanteenBalance",fmt(deposited-spent));
+};
+window.refreshPatientFinancialLedger=async function(patient){
+ if(!patient)return;
+ const put=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+ try{
+  const names=["demo_payments","payments","demo_canteen_deposits","canteen_deposits","demo_canteen_transactions","canteen_transactions","demo_expense_entries","patient_expense_entries"];
+  const snaps=await Promise.all(names.map(name=>getDocs(collection(db,name))));
+  if(window.currentFinancialPatient!==patient)return;
+  const rows=snaps.map(x=>x.docs.map(d=>d.data()));
+  window.residencePaymentEntries=[...rows[0],...rows[1]];
+  window.residenceCanteenDeposits=[...rows[2],...rows[3]];
+  window.residenceCanteenTransactions=[...rows[4],...rows[5]];
+  window.residenceExpenseEntries=[...rows[6],...rows[7]];
+  window.renderPatientFinancialLedger?.(patient);
+  const ledger=window.getPatientLedgerRows?.(patient);
+  put("financeLedgerLoadStatus",ledger?"":"");
+ }catch(error){
+  console.error("Patient financial ledger refresh failed",error);
+  put("financeLedgerLoadStatus","تعذر تحميل الحركات المالية: "+(error?.code||error?.message||"خطأ غير معروف"));
+ }
 };
 window.savePatientExpenseEntry=async function(entry){
  if(!authenticatedOwner)throw new Error("انتهت جلسة المالك.");
