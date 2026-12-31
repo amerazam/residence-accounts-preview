@@ -698,7 +698,8 @@ async function loadResidencePatients(){
   const activity=[
     ...payments.map(x=>({date:x.paymentDate,name:x.patientName,kind:"دفعة إقامة",item:x.note||"دفعة إقامة",amount:x.amount})),
     ...deposits.map(x=>({date:x.depositDate,name:x.patientName,kind:"شحن كانتين",item:x.note||"شحن رصيد",amount:x.amount})),
-    ...withdrawals.map(x=>({date:x.transactionDate,name:x.patientName,kind:"مسحوب كانتين",item:(x.item||"صنف")+" × "+(x.quantity||1),amount:x.amount}))
+    ...withdrawals.map(x=>({date:x.transactionDate,name:x.patientName,kind:"مسحوب كانتين",item:(x.item||"صنف")+" × "+(x.quantity||1),amount:x.amount})),
+    ...expenseSnap.docs.map(x=>x.data()).map(x=>({date:x.transactionDate,name:x.patientName,kind:"أدوية ومستلزمات عضوية",item:(x.description||"")+(x.nurseName?" — الممرض: "+x.nurseName:""),amount:x.amount}))
   ].sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).slice(0,18);
   const body=document.getElementById("demoActivityRows");
   if(body){
@@ -712,7 +713,7 @@ window.getPatientLedgerRows=function(p){
  const stay=(window.residencePaymentEntries||[]).filter(match).map(x=>({date:x.paymentDate,description:x.note||"دفعة إقامة",amount:Number(x.amount||0)}));
  const canteen=(window.residenceCanteenDeposits||[]).filter(match).map(x=>({date:x.depositDate,description:x.note||"شحن رصيد الكانتين",amount:Number(x.amount||0),deposit:true}));
  (window.residenceCanteenTransactions||[]).filter(match).forEach(x=>canteen.push({date:x.transactionDate,description:"مسحوبات الكانتين",printDescription:"مسحوبات الكانتين",amount:Number(x.amount||0)}));
- (window.residenceExpenseEntries||[]).filter(match).forEach(x=>canteen.push({date:x.transactionDate,description:(x.type==="أدوية"?"دواء: "+x.description:(x.type+": "+x.description))+(x.nurseName?" — الممرض: "+x.nurseName:""),printDescription:x.type==="أدوية"?"دواء":x.type+": "+x.description,amount:Number(x.amount||0)}));
+ (window.residenceExpenseEntries||[]).filter(match).forEach(x=>canteen.push({date:x.transactionDate,description:(x.type==="أدوية"?"أدوية ومستلزمات عضوية: "+x.description:(x.type+": "+x.description))+(x.nurseName?" — الممرض: "+x.nurseName:""),printDescription:x.type==="أدوية"?"أدوية ومستلزمات عضوية":x.type+": "+x.description,amount:Number(x.amount||0),nurseName:x.nurseName||""}));
  return {stay,canteen:canteen.sort((a,b)=>String(a.date).localeCompare(String(b.date)))};
 };
 window.renderPatientFinancialLedger=function(p){
