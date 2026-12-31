@@ -1106,25 +1106,32 @@ window.refreshPatientFinancialLedger = async function(patient){
  show("جارٍ تحميل الحركات المالية من قاعدة البيانات...");
  try{
   const demoNames=["demo_payments","demo_canteen_deposits","demo_canteen_transactions","demo_expense_entries"];
-  const demoSnaps=await Promise.all(demoNames.map(name=>getDocs(collection(db,name))));
   const liveNames=["payments","canteen_deposits","canteen_transactions","patient_expense_entries"];
-  const liveResults=await Promise.allSettled(liveNames.map(name=>getDocs(collection(db,name))));
+  const allNames=[...demoNames,...liveNames];
+  const results=await Promise.allSettled(allNames.map(name=>getDocs(collection(db,name))));
   if(window.currentFinancialPatient!==patient)return;
-  const demoRows=demoSnaps.map(snap=>snap.docs.map(d=>d.data()));
-  const liveRows=liveResults.map(result=>result.status==="fulfilled"?result.value.docs.map(d=>d.data()):[]);
-  window.residencePaymentEntries=[...demoRows[0],...liveRows[0]];
-  window.residenceCanteenDeposits=[...demoRows[1],...liveRows[1]];
-  window.residenceCanteenTransactions=[...demoRows[2],...liveRows[2]];
-  window.residenceExpenseEntries=[...demoRows[3],...liveRows[3]];
+  const rows=results.map((result,index)=>{
+   if(result.status!=="fulfilled")return [];
+   const demo=index<demoNames.length;
+   return result.value.docs.map(d=>({...d.data(),firestoreDocId:d.id,demoOnly:demo}));
+  });
+  const failed=results.map((result,index)=>result.status==="rejected"?allNames[index]+": "+(result.reason?.code||result.reason?.message||"read failed"):null).filter(Boolean);
+  window.residencePaymentEntries=[...rows[0],...rows[4]];
+  window.residenceCanteenDeposits=[...rows[1],...rows[5]];
+  window.residenceCanteenTransactions=[...rows[2],...rows[6]];
+  window.residenceExpenseEntries=[...rows[3],...rows[7]];
   if(typeof window.renderPatientFinancialLedger!=="function")throw new Error("دالة عرض الحساب المالي غير متاحة.");
-  window.renderPatientFinancialLedger(patient);
   const ledger=window.getPatientLedgerRows(patient);
-  show("تم التحميل: "+ledger.stay.length+" دفعة إقامة، "+ledger.canteen.filter(x=>x.deposit).length+" شحنة، "+ledger.canteen.filter(x=>!x.deposit).length+" حركة مسحوبات ومصاريف.");
+  window.renderPatientFinancialLedger(patient);
+  const deposits=ledger.canteen.filter(x=>x.deposit).length;
+  const withdrawals=ledger.canteen.filter(x=>x.withdrawal).length;
+  const expenses=ledger.canteen.filter(x=>!x.deposit&&!x.withdrawal).length;
+  show("تم التحميل: "+ledger.stay.length+" دفعة إقامة، "+deposits+" شحنة، "+withdrawals+" مسحوبات، "+expenses+" مصروف إضافي."+(failed.length?" تعذر قراءة بعض المجموعات: "+failed.join(" | "):""));
  }catch(error){
   console.error("Financial ledger Firestore read failed:",error);
   show("فشل تحميل الحساب المالي: "+(error?.code||error?.message||"خطأ غير معروف"));
  }
-};
+}
 
 const gate = document.getElementById("authGate");
 const loginButton = document.getElementById("authLogin");
