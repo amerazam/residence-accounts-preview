@@ -313,9 +313,13 @@ function openCanteenWithdrawalsReport(){
   rows.push({date:x.transactionDate||'',description:medicine?'أدوية ومستلزمات عضوية'+(x.description?' — '+x.description:''):(x.type==='وجبة'?'وجبة: ':x.type==='حلاقة'?'حلاقة':x.type+': ')+(x.type==='حلاقة'?'':(x.description||'')),screenDescription:medicine?'أدوية ومستلزمات عضوية'+(x.description?' — '+x.description:'')+(x.nurseName?' — الممرض: '+x.nurseName:''):undefined,printDescription:medicine?'أدوية':(x.type==='حلاقة'?'حلاقة':(x.type==='وجبة'?'وجبة: '+(x.description||''):(x.type+': '+(x.description||'')))),amount:Number(x.amount||0),kind:x.type});
  });
  const agreement=p.canteenAgreement||{},laundry=String(agreement.laundry||'').trim();
- if(laundry&&!/^(لا|no|false|0)$/i.test(laundry)){
-  const start=new Date(String(p.admissionDate||'')+'T12:00:00'),today=new Date();today.setHours(0,0,0,0);
-  if(!Number.isNaN(start.getTime()))for(let d=new Date(start),week=1;d<=today;d.setDate(d.getDate()+7),week++)rows.push({date:d.toISOString().slice(0,10),description:'غسيل الأسبوع '+week,amount:50,kind:'laundry'});
+ const hasLaundryEntry=(window.residenceExpenseEntries||[]).some(x=>same(x)&&x.type==='غسيل');
+ if(hasLaundryEntry||(laundry&&!/^(لا|no|false|0)$/i.test(laundry))){
+  const start=new Date(String(p.admissionDate||'')+'T12:00:00'),end=new Date('2026-12-31T12:00:00');
+  if(!Number.isNaN(start.getTime()))for(let d=new Date(start),week=1;d<=end;d.setDate(d.getDate()+7),week++){
+   const date=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+   if(!rows.some(x=>x.kind==='غسيل'&&x.date===date))rows.push({date,description:'غسيل الأسبوع '+week,printDescription:'غسيل الأسبوع '+week,amount:50,kind:'laundry-weekly'});
+  }
  }
  rows.sort((x,y)=>String(x.date).localeCompare(String(y.date)));
  window.currentCanteenReport={patient:p,rows};
@@ -331,14 +335,14 @@ function openCanteenWithdrawalsReport(){
 }
 function printCanteenWithdrawalsReport(){
  const report=window.currentCanteenReport;if(!report){alert('افتح تقرير المريض أولًا.');return;}
- const p=report.patient,rows=report.rows,perPage=18,pages=Math.max(1,Math.ceil((rows.length+1)/perPage));
+ const p=report.patient,rows=report.rows,perPage=12,pages=Math.max(1,Math.ceil((rows.length+1)/perPage));
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const date=d=>d?String(d).split('-').reverse().join('-'):'—';
  const total=rows.reduce((sum,x)=>sum+Number(x.amount||0),0),all=[...rows,{date:new Date().toISOString().slice(0,10),description:'الإجمالي',printDescription:'الإجمالي',amount:total,total:true}];
  const chunks=[];for(let i=0;i<all.length;i+=perPage)chunks.push(all.slice(i,i+perPage));
  const pagesHtml=chunks.map((chunk,index)=>'<section class="sheet"><header><h2>دار الحياة — تقرير مسحوبات الكانتين</h2><div class="patient-meta">اسم المريض: '+esc(p.fullName||'—')+'　　الكود: '+esc(p.code||'—')+'　　تاريخ الدخول: '+date(p.admissionDate)+'</div></header><table><thead><tr><th>المبلغ</th><th>البيان</th><th>التاريخ</th></tr></thead><tbody>'+chunk.map(x=>'<tr'+(x.total?' class="total"':'')+'><td>'+Number(x.amount||0).toLocaleString('ar-EG')+' ج.م</td><td>'+esc(x.printDescription||x.description)+'</td><td>'+date(x.date)+'</td></tr>').join('')+'</tbody></table><footer>توقيع موظف الاستقبال: ........................................ <span>صفحة '+(index+1)+' من '+pages+'</span></footer></section>').join('');
  const w=window.open('','_blank');if(!w){alert('اسمح بفتح نافذة الطباعة ثم حاول مرة أخرى.');return;}
- w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير مسحوبات الكانتين</title><style>@page{size:A4 portrait;margin:12mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;color:#302923;margin:0;font-size:12pt}.sheet{height:273mm;position:relative;page-break-after:always;padding-bottom:22mm}.sheet:last-child{page-break-after:auto}h2{text-align:center;color:#755044;font-size:17pt;margin:0 0 8mm}.patient-meta{border:1px solid #b9c8bd;background:#f5faf6;padding:4mm;margin-bottom:7mm;font-weight:bold}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #9eafa3;padding:4mm 3mm;text-align:right;vertical-align:top}th{background:#edf6ef}th:first-child,td:first-child{width:23%}th:last-child,td:last-child{width:25%}.total{font-weight:bold;background:#f5faf6}footer{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;border-top:1px solid #b9c8bd;padding-top:5mm;font-weight:bold}@media print{.sheet{break-after:page}.sheet:last-child{break-after:auto}}</style></head><body>'+pagesHtml+'<script>window.onload=function(){window.print()}<\/script></body></html>');w.document.close();
+ w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير مسحوبات الكانتين</title><style>@page{size:letter portrait;margin:8mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;color:#302923;margin:0;font-size:10.5pt}.sheet{height:263mm;position:relative;page-break-after:always;padding-bottom:18mm;overflow:hidden}.sheet:last-child{page-break-after:auto}h2{text-align:center;color:#755044;font-size:17pt;margin:0 0 8mm}.patient-meta{border:1px solid #b9c8bd;background:#f5faf6;padding:4mm;margin-bottom:7mm;font-weight:bold}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #9eafa3;padding:2.5mm;text-align:right;vertical-align:middle}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}th{background:#edf6ef}th:first-child,td:first-child{width:23%}th:last-child,td:last-child{width:25%}.total{font-weight:bold;background:#f5faf6}footer{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;border-top:1px solid #b9c8bd;padding-top:5mm;font-weight:bold}@media print{.sheet{break-after:page}.sheet:last-child{break-after:auto}}</style></head><body>'+pagesHtml+'<script>window.onload=function(){window.print()}<\/script></body></html>');w.document.close();
 }
 function exportCanteenPdf(){
  const rowHeight=Math.max(5,Math.min(27,160/Math.max(data.length,1)));
