@@ -297,6 +297,16 @@ function openCanteenWithdrawalsReport(){
  const all=[];
  (window.residenceCanteenTransactions||[]).forEach(x=>all.push({date:x.transactionDate,code:x.patientCode,name:x.patientName,description:'مسحوبات الكانتين اليومية',amount:Number(x.amount||0),items:x.items||[{item:x.item||'مسحوبات',quantity:x.quantity||1}]}));
  (window.residenceExpenseEntries||[]).forEach(x=>all.push({date:x.transactionDate,code:x.patientCode,name:x.patientName,description:x.type==='أدوية'?'أدوية ومستلزمات عضوية':x.type,amount:Number(x.amount||0),items:[],detail:x.description||''}));
+ patientRecords.forEach(p=>{
+  const agreement=p.canteenAgreement||{},laundry=String(agreement.laundry||'').trim();
+  if(!laundry||/^(لا|no|false|0)$/i.test(laundry))return;
+  const start=new Date(String(p.admissionDate||'')+'T00:00:00');if(Number.isNaN(start.getTime()))return;
+  const today=new Date();today.setHours(0,0,0,0);
+  for(let d=new Date(start),week=1;d<=today;d.setDate(d.getDate()+7),week++){
+   const date=d.toISOString().slice(0,10);
+   all.push({date,code:p.code,name:p.fullName,description:'غسيل — الأسبوع '+week,amount:50,items:[]});
+  }
+ });
  const grouped=new Map();all.forEach(x=>{const k=[x.code,x.date,x.description].join('|'),old=grouped.get(k);if(old){old.amount+=x.amount;old.items.push(...x.items);}else grouped.set(k,{...x});});
  const rows=[...grouped.values()].sort((x,y)=>String(y.date).localeCompare(String(x.date)));window.currentCanteenReport=rows;
  const body=document.getElementById('canteenReportRows');body.replaceChildren();
