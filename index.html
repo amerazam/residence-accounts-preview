@@ -794,7 +794,13 @@ window.getPatientLedgerRows=function(p){
  const match=x=>{
   const ids=[x.patientId,x.patientRef,x.patientDocumentId].filter(v=>v!==undefined&&v!==null).map(String);
   const patientIds=[p.id,p.patientId].filter(v=>v!==undefined&&v!==null).map(String);
-  return (norm(x.patientCode)&&norm(x.patientCode)===norm(p.code))||ids.some(id=>patientIds.includes(id));
+  const codeKey=v=>norm(v).replace(/[^A-Z0-9]/g,"");
+  const patientCode=codeKey(p.code),entryCode=codeKey(x.patientCode);
+  const reversedPatientCode=patientCode.replace(/^([A-Z]+)(\d+)$/,"$2$1");
+  const reversedEntryCode=entryCode.replace(/^(\d+)([A-Z]+)$/,"$2$1");
+  const sameCode=!!entryCode&&(entryCode===patientCode||entryCode===reversedPatientCode||reversedEntryCode===patientCode);
+  const sameName=norm(x.patientName)&&norm(x.patientName)===norm(p.fullName||p.name);
+  return sameCode||ids.some(id=>patientIds.includes(id))||sameName;
  };
  const stay=(window.residencePaymentEntries||[]).filter(match).map(x=>({date:x.paymentDate,description:x.note||"دفعة إقامة",amount:Number(x.amount||0)}));
  const canteen=(window.residenceCanteenDeposits||[]).filter(match).map(x=>({date:x.depositDate,description:x.note||"شحن رصيد الكانتين",amount:Number(x.amount||0),deposit:true}));
