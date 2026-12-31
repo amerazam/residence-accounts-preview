@@ -991,6 +991,31 @@ purgeDemoButton?.addEventListener("click",async()=>{
  }catch(err){alert("تعذر إكمال المسح: "+(err.message||"خطأ غير معروف"));}
  finally{purgeDemoButton.disabled=false;}
 });
+
+window.refreshPatientFinancialLedger = async function(patient){
+ if(!patient)return;
+ const status=document.getElementById("financeLedgerLoadStatus");
+ const show=value=>{if(status)status.textContent=value;};
+ show("جارٍ تحميل الحركات المالية من قاعدة البيانات...");
+ try{
+  const names=["demo_payments","payments","demo_canteen_deposits","canteen_deposits","demo_canteen_transactions","canteen_transactions","demo_expense_entries","patient_expense_entries"];
+  const snaps=await Promise.all(names.map(name=>getDocs(collection(db,name))));
+  if(window.currentFinancialPatient!==patient)return;
+  const data=snaps.map(snap=>snap.docs.map(d=>d.data()));
+  window.residencePaymentEntries=[...data[0],...data[1]];
+  window.residenceCanteenDeposits=[...data[2],...data[3]];
+  window.residenceCanteenTransactions=[...data[4],...data[5]];
+  window.residenceExpenseEntries=[...data[6],...data[7]];
+  if(typeof window.renderPatientFinancialLedger!=="function")throw new Error("دالة عرض الحساب المالي غير متاحة.");
+  window.renderPatientFinancialLedger(patient);
+  const ledger=window.getPatientLedgerRows(patient);
+  show("تم التحميل: "+ledger.stay.length+" دفعة إقامة، "+ledger.canteen.filter(x=>x.deposit).length+" شحنة، "+ledger.canteen.filter(x=>!x.deposit).length+" حركة مسحوبات ومصاريف.");
+ }catch(error){
+  console.error("Financial ledger Firestore read failed:",error);
+  show("فشل تحميل الحساب المالي: "+(error?.code||error?.message||"خطأ غير معروف"));
+ }
+};
+
 const gate = document.getElementById("authGate");
 const loginButton = document.getElementById("authLogin");
 const logoutButton = document.getElementById("authLogout");
