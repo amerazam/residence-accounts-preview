@@ -749,15 +749,18 @@ async function loadResidencePatients(){
     getDocs(collection(db,"demo_canteen_prices"))
   ]);
   if(typeof window.applyResidenceDemoPrices==="function") window.applyResidenceDemoPrices(gradeSnap.docs.map(x=>x.data()),canteenPriceSnap.docs.map(x=>x.data()));
-  const [paymentSnap,depositSnap,withdrawalSnap,expenseSnap]=await Promise.all([
+  const [paymentSnap,depositSnap,withdrawalSnap,expenseSnap,livePaymentSnap,liveDepositSnap,liveWithdrawalSnap,liveExpenseSnap]=await Promise.all([
     getDocs(collection(db,"demo_payments")),getDocs(collection(db,"demo_canteen_deposits")),
-    getDocs(collection(db,"demo_canteen_transactions")),getDocs(collection(db,"demo_expense_entries"))
+    getDocs(collection(db,"demo_canteen_transactions")),getDocs(collection(db,"demo_expense_entries")),
+    getDocs(collection(db,"payments")),getDocs(collection(db,"canteen_deposits")),
+    getDocs(collection(db,"canteen_transactions")),getDocs(collection(db,"patient_expense_entries"))
   ]);
-  window.residencePaymentEntries=paymentSnap.docs.map(x=>x.data());
-  window.residenceCanteenDeposits=depositSnap.docs.map(x=>x.data());
-  window.residenceCanteenTransactions=withdrawalSnap.docs.map(x=>x.data());
+  window.residencePaymentEntries=[...paymentSnap.docs,...livePaymentSnap.docs].map(x=>x.data());
+  window.residenceCanteenDeposits=[...depositSnap.docs,...liveDepositSnap.docs].map(x=>x.data());
+  window.residenceCanteenTransactions=[...withdrawalSnap.docs,...liveWithdrawalSnap.docs].map(x=>x.data());
   window.residenceCanteenPrices=canteenPriceSnap.docs.map(x=>x.data());
-  window.residenceExpenseEntries=expenseSnap.docs.map(x=>x.data());
+  window.residenceExpenseEntries=[...expenseSnap.docs,...liveExpenseSnap.docs].map(x=>x.data());
+  if(window.selectedPatient&&typeof window.renderPatientFinancialLedger==="function")window.renderPatientFinancialLedger(window.selectedPatient);
   const payments=paymentSnap.docs.map(x=>x.data());
   const deposits=depositSnap.docs.map(x=>x.data());
   const withdrawals=withdrawalSnap.docs.map(x=>x.data());
@@ -787,7 +790,12 @@ window.saveDailyCanteenEntries=async function(entries){
  window.residenceCanteenTransactions=(window.residenceCanteenTransactions||[]).concat(entries);
 };
 window.getPatientLedgerRows=function(p){
- const match=x=>x.patientId===p.id||x.patientCode===p.code;
+ const norm=v=>String(v??"").trim().toUpperCase();
+ const match=x=>{
+  const ids=[x.patientId,x.patientRef,x.patientDocumentId].filter(v=>v!==undefined&&v!==null).map(String);
+  const patientIds=[p.id,p.patientId].filter(v=>v!==undefined&&v!==null).map(String);
+  return (norm(x.patientCode)&&norm(x.patientCode)===norm(p.code))||ids.some(id=>patientIds.includes(id));
+ };
  const stay=(window.residencePaymentEntries||[]).filter(match).map(x=>({date:x.paymentDate,description:x.note||"دفعة إقامة",amount:Number(x.amount||0)}));
  const canteen=(window.residenceCanteenDeposits||[]).filter(match).map(x=>({date:x.depositDate,description:x.note||"شحن رصيد الكانتين",amount:Number(x.amount||0),deposit:true}));
  (window.residenceCanteenTransactions||[]).filter(match).forEach(x=>canteen.push({date:x.transactionDate,description:"مسحوبات الكانتين",printDescription:"مسحوبات الكانتين",amount:Number(x.amount||0)}));
@@ -797,7 +805,9 @@ window.getPatientLedgerRows=function(p){
 window.renderPatientFinancialLedger=function(p){
  const rows=window.getPatientLedgerRows(p),fmt=n=>Number(n||0).toLocaleString("en-US")+" ج.م";
  const fill=(id,items)=>{const body=document.getElementById(id);if(!body)return;body.replaceChildren();if(!items.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=3;td.textContent="لا توجد حركات مسجلة لهذا الملف.";tr.append(td);body.append(tr);return;}items.forEach(x=>{const tr=document.createElement("tr");[x.date||"—",x.description,fmt(x.amount)].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.append(td);});body.append(tr);});};
- fill("financeStayRows",rows.stay);fill("financeCanteenRows",rows.canteen);
+ fill("financeStayRows",rows.stay);
+ const latestCanteen=rows.canteen.slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).slice(0,10);
+ fill("financeCanteenRows",latestCanteen);
  const paid=rows.stay.reduce((a,x)=>a+x.amount,0),spent=rows.canteen.filter(x=>!x.deposit).reduce((a,x)=>a+x.amount,0),deposited=rows.canteen.filter(x=>x.deposit).reduce((a,x)=>a+x.amount,0);
  const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
  set("financeStayPaid",fmt(paid));set("financeCanteenDeposited",fmt(deposited));set("financeCanteenSpent",fmt(spent));set("financeCanteenBalance",fmt(deposited-spent));
