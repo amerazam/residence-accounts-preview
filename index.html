@@ -152,7 +152,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <div class="quick-row medicine-row"><label>أدوية</label><input id="medAmount" type="number" min="0" placeholder="المبلغ (ج.م)"><input id="medName" placeholder="وصف الدواء"><input id="medNurse" placeholder="اسم الممرض"><button onclick="quickExpense('أدوية','medAmount','medName','medNurse')">إضافة</button></div>
 <div class="quick-row"><label>جلسة كهرباء</label><input id="electricAmount" type="number" min="0" placeholder="المبلغ (ج.م)"><input id="electricDesc" value="جلسة كهرباء" readonly><button onclick="quickExpense('جلسة كهرباء','electricAmount','electricDesc')">إضافة</button></div>
 <div class="quick-row"><label>أخرى</label><input id="otherAmount" type="number" placeholder="المبلغ (ج.م)"><input id="otherDesc" placeholder="الوصف"><button onclick="quickExpense('أخرى','otherAmount','otherDesc')">إضافة</button></div></div></div>
-<div class="footer-actions"><button class="secondary" onclick="page('home')">← العودة للرئيسية (شاشة 1)</button><div class="right"><button class="secondary" onclick="alert('عرض تجريبي لمسحوبات الكانتين')">عرض مسحوبات الكانتين</button><button class="secondary" onclick="printAccountStatement()">▣ طباعة كشف الحساب (PDF)</button></div></div>
+<div class="footer-actions"><button class="secondary" onclick="page('home')">← العودة للرئيسية (شاشة 1)</button><div class="right"><button class="secondary" onclick="openCanteenWithdrawalsReport()">عرض مسحوبات الكانتين</button><button class="secondary" onclick="printAccountStatement()">▣ طباعة كشف الحساب (PDF)</button></div></div>
 </section>
 <section id="weekly"><div class="card"><h3>الوجبات والحلاقة الأسبوعية</h3><p class="muted">وصف الوجبة قابل للتعديل. لا تظهر الحلاقة للحالات النسائية. تُرحّل العمليات إلى حساب المريض بعد الحفظ.</p><table><thead><tr><th>المريض</th><th>وصف الوجبة</th><th>المبلغ</th><th>الحلاقة</th><th>حفظ</th></tr></thead><tbody id="weeklyRows"></tbody></table><div class="actions"><button onclick="saveAllWeekly()">حفظ جماعي</button><button class="secondary" onclick="page('home')">الرئيسية</button></div></div></section><section id="exit">
 <div class="fin-title"><div><div class="meta">الرئيسية　/　ملف المريض　/　تصفية وخروج الحالة</div><h2>تصفية وخروج الحالة</h2><div class="meta">مراجعة الحسابات المستقلة قبل إثبات الخروج</div></div></div>
@@ -233,7 +233,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
  <div class="table-scroll" style="margin-top:12px"><table><thead><tr><th>التاريخ</th><th>المريض</th><th>الحركة</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody id="demoActivityRows"><tr><td colspan="5">لم يتم تحميل حركات الاختبار بعد.</td></tr></tbody></table></div>
 </div>
 </section>
-</main>
+<div id="canteenReportModal" class="doctor-modal" style="z-index:10001"><div class="doctor-modal-panel"><div class="doctor-modal-head"><h3>تقرير مسحوبات الكانتين</h3><button class="secondary" onclick="document.getElementById('canteenReportModal').style.display='none'">إغلاق</button></div><p class="muted">الاسم ظاهر للتصفح الداخلي فقط، ولا يطبع أو يصدر.</p><div class="table-scroll"><table><thead><tr><th>التاريخ</th><th>اسم المريض</th><th>الكود</th><th>البيان</th><th>التفاصيل</th><th>المبلغ</th></tr></thead><tbody id="canteenReportRows"></tbody></table></div><div class="actions"><button onclick="printCanteenWithdrawalsReport()">طباعة / حفظ PDF</button></div></div></div></main>
 <script>
 let data=[];
 let patientRecords=[];
@@ -279,10 +279,35 @@ function renderCanteen(){
  const cig=(id)=>'<input type="checkbox" id="'+id+'" aria-label="اختيار نوع السجائر">';
  body.innerHTML=data.map((p,i)=>'<tr><td class="code-cell">'+p[0]+'</td><td class="patient-cell">'+p[1]+'</td><td>'+qty('ctea'+i)+'</td><td>'+qty('ccoffee'+i)+'</td><td>'+cig('clm'+i)+'</td><td>'+cig('ck'+i)+'</td><td>'+cig('cm'+i)+'</td><td>'+qty('cchips'+i)+'</td><td>'+qty('cjuice'+i)+'</td><td>'+qty('csmall'+i)+'</td><td>'+qty('cfamily'+i)+'</td><td>'+qty('cwaterS'+i)+'</td><td>'+qty('cwaterL'+i)+'</td><td><input type="number" min="0" id="cotherAmount'+i+'" placeholder="-" /></td><td><input type="text" id="cotherNote'+i+'" placeholder="البيان / الملاحظات"></td></tr>').join('');
 }
-function saveAllCanteen(){
- const hasData=data.some((p,i)=>['ctea','ccoffee','cchips','cjuice','csmall','cfamily','cwaterS','cwaterL'].some(prefix=>Number(document.getElementById(prefix+i)?.value||0)>0)||['clm','ck','cm'].some(prefix=>document.getElementById(prefix+i)?.checked)||Number(document.getElementById('cotherAmount'+i)?.value||0)>0||document.getElementById('cotherNote'+i)?.value.trim());
- if(!hasData){alert('لا توجد بيانات كانتين مدخلة للحفظ.');return}
- alert('تم التحقق من بيانات الكانتين تجريبيًا فقط. لا يتم ترحيل أي مبالغ فعلية قبل ربط قاعدة البيانات.');
+async function saveAllCanteen(){
+ const date=document.getElementById('canteenDate').value||new Date().toISOString().slice(0,10),prices=window.residenceCanteenPrices||[];
+ const fields=[['شاي / أعشاب','ctea'],['قهوة / نسكافيه','ccoffee'],['شبسي','cchips'],['عصير','cjuice'],['ساقع صغير','csmall'],['ساقع عائلي كبير','cfamily'],['مياه صغيرة','cwaterS'],['مياه كبيرة','cwaterL']];
+ const entries=[];
+ data.forEach((p,i)=>{const patient=patientRecords.find(x=>x.code===p[0]),items=[];
+ fields.forEach(([name,prefix])=>{const q=Number(document.getElementById(prefix+i)?.value||0);if(q)items.push({item:name,quantity:q});});
+ [['L&M','clm'],['K','ck'],['M','cm']].forEach(([name,prefix])=>{if(document.getElementById(prefix+i)?.checked)items.push({item:name,quantity:1});});
+ const other=Number(document.getElementById('cotherAmount'+i)?.value||0),note=document.getElementById('cotherNote'+i)?.value.trim();if(other||note)items.push({item:note||'أخرى',quantity:1,manualAmount:other});
+ if(items.length){let amount=other;items.forEach(x=>{if(x.manualAmount!==undefined)return;const price=prices.find(v=>v.item===x.item);if(!price)throw new Error('سعر الصنف غير مسجل: '+x.item);x.unitPrice=Number(price.price||0);amount+=x.unitPrice*x.quantity;});entries.push({patientId:patient?.id,patientCode:p[0],patientName:p[1],transactionDate:date,kind:'daily_canteen',items,amount,demoOnly:!!patient?.demoOnly});}
+ });
+ if(!entries.length){alert('لا توجد مسحوبات مدخلة للحفظ.');return;}
+ try{await window.saveDailyCanteenEntries(entries);alert('تم حفظ '+entries.length+' بيان يومي وتسجيلها في سجل المراجعة.');renderCanteen();}
+ catch(e){alert('تعذر الحفظ: '+(e.message||'خطأ غير معروف'));}
+}
+function openCanteenWithdrawalsReport(){
+ const all=[];
+ (window.residenceCanteenTransactions||[]).forEach(x=>all.push({date:x.transactionDate,code:x.patientCode,name:x.patientName,description:'مسحوبات الكانتين اليومية',amount:Number(x.amount||0),items:x.items||[{item:x.item||'مسحوبات',quantity:x.quantity||1}]}));
+ (window.residenceExpenseEntries||[]).forEach(x=>all.push({date:x.transactionDate,code:x.patientCode,name:x.patientName,description:x.type==='أدوية'?'أدوية ومستلزمات عضوية':x.type,amount:Number(x.amount||0),items:[],detail:x.description||''}));
+ const grouped=new Map();all.forEach(x=>{const k=[x.code,x.date,x.description].join('|'),old=grouped.get(k);if(old){old.amount+=x.amount;old.items.push(...x.items);}else grouped.set(k,{...x});});
+ const rows=[...grouped.values()].sort((x,y)=>String(y.date).localeCompare(String(x.date)));window.currentCanteenReport=rows;
+ const body=document.getElementById('canteenReportRows');body.replaceChildren();
+ rows.forEach(x=>{const tr=document.createElement('tr');[x.date||'—',x.name||'—',x.code||'—',x.description,x.items.map(y=>y.item+(y.quantity>1?' × '+y.quantity:'')).join('، ')||x.detail||'—',x.amount.toLocaleString('en-US')+' ج.م'].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td);});body.append(tr);});
+ if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=6;td.textContent='لا توجد مسحوبات مسجلة.';tr.append(td);body.append(tr);}
+ document.getElementById('canteenReportModal').style.display='flex';
+}
+function printCanteenWithdrawalsReport(){
+ const rows=window.currentCanteenReport||[],body=rows.map(x=>'<tr><td>'+String(x.date||'—')+'</td><td>'+String(x.code||'—')+'</td><td>'+x.description+'</td><td>'+x.items.map(y=>y.item+(y.quantity>1?' × '+y.quantity:'')).join('، ')+'</td><td>'+Number(x.amount||0).toLocaleString('en-US')+' ج.م</td></tr>').join('');
+ const w=window.open('','_blank');if(!w){alert('اسمح بفتح نافذة الطباعة ثم حاول مرة أخرى.');return;}
+ w.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>تقرير مسحوبات الكانتين</title><style>body{font-family:Tahoma;margin:18px;color:#302923}h2{text-align:center;color:#755044}table{width:100%;border-collapse:collapse}th,td{border:1px solid #b9c8bd;padding:8px;text-align:right}th{background:#edf6ef}.sign{margin-top:45px}</style><h2>دار الحياة — تقرير مسحوبات الكانتين</h2><p>تاريخ الطباعة: '+new Date().toLocaleDateString('en-GB')+'</p><table><thead><tr><th>التاريخ</th><th>كود المريض</th><th>البيان</th><th>التفاصيل</th><th>المبلغ</th></tr></thead><tbody>'+body+'</tbody></table><p class="sign">توقيع موظف الاستقبال: ................................</p><script>window.onload=function(){window.print()}<\/script></html>');w.document.close();
 }
 function exportCanteenPdf(){
  const rowHeight=Math.max(5,Math.min(27,160/Math.max(data.length,1)));
@@ -685,6 +710,7 @@ async function loadResidencePatients(){
   window.residencePaymentEntries=paymentSnap.docs.map(x=>x.data());
   window.residenceCanteenDeposits=depositSnap.docs.map(x=>x.data());
   window.residenceCanteenTransactions=withdrawalSnap.docs.map(x=>x.data());
+  window.residenceCanteenPrices=canteenPriceSnap.docs.map(x=>x.data());
   window.residenceExpenseEntries=expenseSnap.docs.map(x=>x.data());
   const payments=paymentSnap.docs.map(x=>x.data());
   const deposits=depositSnap.docs.map(x=>x.data());
@@ -708,6 +734,12 @@ async function loadResidencePatients(){
     activity.forEach(x=>{const tr=document.createElement("tr");[x.date||"—",x.name||"—",x.kind,x.item,fmt(x.amount)].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.append(td);});body.append(tr);});
   }
 }
+window.saveDailyCanteenEntries=async function(entries){
+ if(!authenticatedOwner)throw new Error('انتهت جلسة المالك.');
+ for(const entry of entries){const name=entry.demoOnly?'demo_canteen_transactions':'canteen_transactions',ref=await addDoc(collection(db,name),{...entry,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
+ await addDoc(collection(db,entry.demoOnly?'demo_audit_logs':'audit_logs'),{action:'daily_canteen_withdrawal_added',entityType:'canteen_transaction',entityId:ref.id,patientCode:entry.patientCode,transactionDate:entry.transactionDate,amount:entry.amount,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()});}
+ window.residenceCanteenTransactions=(window.residenceCanteenTransactions||[]).concat(entries);
+};
 window.getPatientLedgerRows=function(p){
  const match=x=>x.patientId===p.id||x.patientCode===p.code;
  const stay=(window.residencePaymentEntries||[]).filter(match).map(x=>({date:x.paymentDate,description:x.note||"دفعة إقامة",amount:Number(x.amount||0)}));
