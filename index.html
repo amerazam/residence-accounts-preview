@@ -1131,7 +1131,7 @@ window.refreshPatientFinancialLedger = async function(patient){
   console.error("Financial ledger Firestore read failed:",error);
   show("فشل تحميل الحساب المالي: "+(error?.code||error?.message||"خطأ غير معروف"));
  }
-}
+};
 
 const gate = document.getElementById("authGate");
 const loginButton = document.getElementById("authLogin");
