@@ -1464,7 +1464,10 @@ window.savePayments = async function(){
    const snapshot=await tx.get(patientRef);
    if(!snapshot.exists()||snapshot.data().code!==p.code)throw new Error("تعذر مطابقة ملف المريض مع قاعدة البيانات.");
    if(snapshot.data().status!=="admitted")throw new Error("لا يمكن تسجيل دفعات جديدة لملف غير مقيم.");
+   const nextLedgerVersion=Number(snapshot.data().financialLedgerVersion||0)+1;
+   tx.set(patientRef,{financialLedgerVersion:nextLedgerVersion,financialLedgerUpdatedAt:serverTimestamp()},{merge:true});
    movements.forEach(item=>{tx.set(item.ref,item.row);tx.set(item.auditRef,item.audit);});
+   p.financialLedgerVersion=nextLedgerVersion;
   });
   await window.refreshPatientFinancialLedger?.(p,{force:true});
   alert("تم حفظ الدفعات في الحسابات المستقلة وتسجيلها في سجل المراجعة.");
@@ -1578,6 +1581,10 @@ window.saveDailyCanteenEntries=async function(entries){
    const expected=refs[index];
    if(!snapshot.exists()||snapshot.data().code!==expected.code)throw new Error("تعذر مطابقة أحد ملفات المرضى قبل تسجيل مسحوبات الكانتين.");
    if(snapshot.data().status!=="admitted")throw new Error("لا يمكن تسجيل مسحوبات جديدة لملف غير مقيم.");
+   const nextLedgerVersion=Number(snapshot.data().financialLedgerVersion||0)+1;
+   tx.set(refs[index].ref,{financialLedgerVersion:nextLedgerVersion,financialLedgerUpdatedAt:serverTimestamp()},{merge:true});
+   const localPatient=patientRecords.find(patient=>patient.code===expected.code);
+   if(localPatient)localPatient.financialLedgerVersion=nextLedgerVersion;
   });
   prepared.forEach(item=>{tx.set(item.rowRef,item.row);tx.set(item.auditRef,item.audit);});
  });
@@ -1694,7 +1701,11 @@ window.savePatientExpenseEntry=async function(entry){
   const snapshot=await tx.get(patientRef);
   if(!snapshot.exists()||snapshot.data().code!==entry.patientCode)throw new Error("تعذر مطابقة ملف المريض قبل تسجيل المصروف.");
   if(snapshot.data().status!=="admitted")throw new Error("لا يمكن تسجيل مصروفات جديدة لملف غير مقيم.");
+  const nextLedgerVersion=Number(snapshot.data().financialLedgerVersion||0)+1;
+  tx.set(patientRef,{financialLedgerVersion:nextLedgerVersion,financialLedgerUpdatedAt:serverTimestamp()},{merge:true});
   tx.set(ref,row);tx.set(auditRef,audit);
+  const localPatient=window.currentFinancialPatient;
+  if(localPatient&&localPatient.code===entry.patientCode)localPatient.financialLedgerVersion=nextLedgerVersion;
  });
  return ref.id;
 };
@@ -1712,7 +1723,9 @@ window.updateResidencePatientProfile=async function(patient,payload){
   const snapshot=await tx.get(patientRef);
   if(!snapshot.exists()||snapshot.data().code!==patient.code)throw new Error("تعذر مطابقة ملف المريض.");
   if(snapshot.data().status!=="admitted")throw new Error("لا يمكن تعديل ملف خريج.");
-  tx.set(patientRef,{guarantorName:payload.guarantorName,relationship:payload.relationship,phone:payload.phone,canteenAgreement:payload.canteenAgreement,updatedAt:serverTimestamp(),updatedBy:authenticatedOwner.uid},{merge:true});
+  const nextLedgerVersion=Number(snapshot.data().financialLedgerVersion||0)+1;
+  tx.set(patientRef,{guarantorName:payload.guarantorName,relationship:payload.relationship,phone:payload.phone,canteenAgreement:payload.canteenAgreement,financialLedgerVersion:nextLedgerVersion,financialLedgerUpdatedAt:serverTimestamp(),updatedAt:serverTimestamp(),updatedBy:authenticatedOwner.uid},{merge:true});
+  patient.financialLedgerVersion=nextLedgerVersion;
   tx.set(auditRef,{action:"patient_profile_updated",entityType:"patient",entityId:patient.firestoreDocId,patientId:patient.id,patientCode:patient.code,changedFields:["guarantorName","relationship","phone","canteenAgreement"],canteenAgreement:payload.canteenAgreement,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()});
  });
  return true;
