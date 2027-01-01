@@ -12,7 +12,7 @@ Static Arabic residence-account application hosted from GitHub Pages.
 ## Demo data model
 Patient files and financial activity are stored in collections prefixed with `demo_`. The scenario initializer currently builds 25 residents and 50 discharged patients, together with the associated payment, canteen, expense and price records.
 
-The initializer uses a version marker in `demo_test_batches`. Changing the scenario requires a new marker version. The initializer replaces the designated demo and legacy demo datasets after checking that legacy records are explicitly marked `demoOnly: true`.
+The initializer currently uses version marker `residence-scenario-2027-01-01-v3` in `demo_test_batches`. Changing the scenario requires a new marker version. The initializer replaces the designated demo and legacy demo datasets after checking that legacy records are explicitly marked `demoOnly: true`.
 
 ## Firestore security
 `firestore.rules` contains the owner-only staging policy used as the project rules baseline. It is version-controlled for review; **this repository does not deploy Firestore Security Rules**. Verify the active rules in Firebase Console before relying on them or deploying a rules change.
@@ -22,8 +22,8 @@ The repository is currently a single-page static app and has no automated build/
 
 ## Important workflows
 - Residence billing uses the 20-week grade-specific weekly/daily tariff arrays; after week 20, the week-20 rates continue.
-- Ordinary discharge requires both the residence and canteen accounts to be settled, then records insurance refund and discharge in Firestore.
-- Early organic-medical discharge is limited to the admission day or following day, requires a reason, refunds all previously paid residence amounts and is recorded in the audit log.
+- Ordinary discharge calculates account values from stored ledger movements, requires both the residence and canteen accounts to be settled, then atomically records new settlement receipts, insurance refund, discharged status and audit trail in Firestore.
+- Early organic-medical discharge is limited to the admission day or following day, requires a reason, refunds all previously paid residence amounts, settles canteen independently, refunds insurance independently and is recorded in the audit log.
 - Graduated patient files are read-only in the application.
 
 ## Hosting
