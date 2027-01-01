@@ -426,7 +426,7 @@ async function saveAllCanteen(){
    if(other>0||note)items.push({item:note||'أخرى',quantity:1,manualAmount:other});
    if(items.length){
     let amount=0;
-    const priceAliases={"شاي / أعشاب":["شاي","شاي / أعشاب"],"قهوة / نسكافيه":["قهوة","قهوة / نسكافيه"],"شبسي":["شيبسي","شبسي"],"عصير":["عصير طبيعي","عصير"],"ساقع صغير":["مشروب غازي","ساقع صغير"],"مياه صغيرة":["مياه معدنية","مياه صغيرة"]};
+    const priceAliases={"شاي / أعشاب":["شاي","شاي / أعشاب"],"قهوة / نسكافيه":["قهوة","قهوة / نسكافيه"],"شبسي":["شيبسي","شبسي"],"عصير":["عصير طبيعي","عصير"],"ساقع صغير":["مشروب غازي","ساقع صغير"],"ساقع عائلي كبير":["مشروب غازي","ساقع عائلي كبير"],"مياه صغيرة":["مياه معدنية","مياه صغيرة"],"مياه كبيرة":["مياه معدنية","مياه كبيرة"]};
     for(const item of items){
      if(item.manualAmount!==undefined){amount+=item.manualAmount;continue;}
      const names=priceAliases[item.item]||[item.item];
@@ -774,6 +774,7 @@ function printAccountStatement(){
 }
 async function quickExpense(type,amountId,descId,extraId){
  const p=selectedPatient;if(!p){alert('اختر ملف المريض أولًا.');return;}
+ if(p.status==="discharged"){alert("ملف الخريج للمعاينة فقط ولا يقبل إضافة مصروفات.");return;}
  const amount=Number(document.getElementById(amountId).value||0),desc=document.getElementById(descId).value.trim();
  if(amount<=0||!desc){alert('أدخل المبلغ والبيان');return}
  const nurse=extraId?document.getElementById(extraId).value.trim():'';
@@ -1118,6 +1119,7 @@ window.saveCanteenPriceCatalog=async function(rows){
 window.savePayments = async function(){
  const p=selectedPatient;
  if(!p){alert("افتح ملف المريض أولًا.");return;}
+ if(p.status==="discharged"){alert("ملف الخريج للمعاينة فقط ولا يقبل تسجيل دفعات جديدة.");return;}
  if(!authenticatedOwner){alert("انتهت جلسة المالك. سجّل الدخول مرة أخرى.");return;}
  const a=Number(document.getElementById("stayPay").value||0), b=Number(document.getElementById("canteenPay").value||0);
  const sc=document.getElementById("stayCash").checked, sd=document.getElementById("stayDigital").checked, cc=document.getElementById("canteenCash").checked, cd=document.getElementById("canteenDigital").checked;
