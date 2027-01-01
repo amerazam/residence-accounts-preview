@@ -584,6 +584,7 @@ async function savePayments(){
   ['stayCash','stayDigital','canteenCash','canteenDigital'].forEach(id=>document.getElementById(id).checked=false);
  }catch(error){console.error('Payment save failed:',error);alert('تعذر حفظ الدفعات: '+(error?.code||error?.message||'خطأ غير معروف'));}
 }
+window.savePayments = savePayments;
 function printAccountStatement(){
  const p=selectedPatient;if(!p){alert('اختر ملف مريض أولًا.');return;}
  const rows=window.getPatientLedgerRows?window.getPatientLedgerRows(p):{stay:[],canteen:[]};
