@@ -2193,12 +2193,35 @@ async function initializeResidenceDemoScenario(){
   const parsedGender=Number(id[12])%2?"ذكر":"أنثى";
   return parsedBirth!==birth||expectedAge!==Number(p.age)||parsedGender!==p.gender;
  });
+ const seedPatientsByCode=new Map(seed.patients.map(patient=>[String(patient.code),patient]));
+ const seenInsuranceReceipts=new Set();
+ const insuranceTransactionErrors=seed.insuranceTransactions.filter(row=>{
+  const patient=seedPatientsByCode.get(String(row.patientCode||""));
+  const type=String(row.transactionType||"");
+  const value=Number(row.amount);
+  const method=String(row.method||"").trim().toLowerCase();
+  const receipt=String(row.receiptNumberNormalized||row.receiptNumber||"").trim().toUpperCase();
+  if(!patient||!["insurance_deposit","insurance_refund"].includes(type)||!Number.isFinite(value)||value<=0||row.demoOnly===false)return true;
+  if(row.patientDocumentId&&String(row.patientDocumentId)!==String(patient.id))return true;
+  if(row.patientId&&String(row.patientId)!==String(patient.id)&&String(row.patientId)!==String(patient.patientId))return true;
+  if(method&&!["cash","digital","card","bank_transfer","other"].includes(method))return true;
+  if(method&&method!=="cash"&&!receipt)return true;
+  if(receipt){
+   if(seenInsuranceReceipts.has(receipt))return true;
+   seenInsuranceReceipts.add(receipt);
+  }
+  return false;
+ });
  const insuranceMismatches=seed.patients.filter(patient=>{
   const expected=patient.insurancePaid?Number(patient.insurancePaidAmount||patient.insuranceAmount||0):0;
   const deposited=insuranceDepositsByPatient.get(patient.code)||0;
   const refunded=insuranceRefundsByPatient.get(patient.code)||0;
   const expectedRefund=patient.status==="discharged"?expected:0;
-  return Math.abs(deposited-expected)>0.01||Math.abs(refunded-expectedRefund)>0.01;
+  const rows=seed.insuranceTransactions.filter(row=>String(row.patientCode)===String(patient.code));
+  const expectedDepositCount=expected>0?1:0,expectedRefundCount=expectedRefund>0?1:0;
+  const actualDepositCount=rows.filter(row=>row.transactionType==="insurance_deposit").length;
+  const actualRefundCount=rows.filter(row=>row.transactionType==="insurance_refund").length;
+  return Math.abs(deposited-expected)>0.01||Math.abs(refunded-expectedRefund)>0.01||actualDepositCount!==expectedDepositCount||actualRefundCount!==expectedRefundCount;
  });
  const badTransactionMath=seed.canteenTransactions.some(row=>{
   const sum=(row.items||[]).reduce((total,item)=>total+Number(item.quantity||0)*Number(item.unitPrice||0),0);
@@ -2216,7 +2239,7 @@ async function initializeResidenceDemoScenario(){
  if(residentGradeCounts.male!==4||residentGradeCounts.women!==3)errors.push("درجات الإقامة غير موزعة على جميع الدرجات المتاحة");
  if(graduateCounts.residencePaymentMismatches||graduateCounts.canteenShortfalls||graduateCounts.canteenBalanceMismatches)errors.push("يوجد عدم تطابق في تسويات الخريجين");
  if(identityMismatches.length)errors.push("بيانات الرقم القومي أو الميلاد أو السن أو النوع أو الضامن غير متطابقة");
- if(insuranceMismatches.length)errors.push("حركات التأمين لا تطابق قيمة التأمين المسددة في بعض الملفات");
+ if(insuranceMismatches.length||insuranceTransactionErrors.length)errors.push("حركات التأمين بها نقص أو تكرار أو مبلغ/نوع/هوية غير صالح");
  if(badTransactionMath)errors.push("قيمة بعض مسحوبات الكانتين لا تساوي الكمية × سعر الوحدة");
  if(!allHaveMedicine||!allHaveOtherExpense||!allHaveCigarettes)errors.push("بعض الملفات ينقصها دواء أو سجائر أو مصروف آخر");
  if(seed.canteenPrices.filter(x=>x.category==="canteen").length!==10||seed.canteenPrices.filter(x=>x.category==="cigarettes").length!==3)errors.push("قائمة أسعار الكانتين يجب أن تحتوي 10 أصناف و3 أنواع سجائر");
@@ -2289,7 +2312,7 @@ async function initializeResidenceDemoScenario(){
   cigaretteItems:seed.canteenPrices.filter(x=>x.category==="cigarettes").length,
   graduateResidencePaymentMismatches:graduateCounts.residencePaymentMismatches,
   graduateCanteenShortfalls:graduateCounts.canteenShortfalls,
-  identityDataMismatches:identityMismatches.length,insuranceMismatches:insuranceMismatches.length
+  identityDataMismatches:identityMismatches.length,insuranceMismatches:insuranceMismatches.length,insuranceTransactionErrors:insuranceTransactionErrors.length
  };
  await setDoc(markerRef,{...stats,createdBy:authenticatedOwner.uid,createdAt:serverTimestamp()});
  await loadResidencePatients();
