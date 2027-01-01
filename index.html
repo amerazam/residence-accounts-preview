@@ -119,7 +119,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <label class="field">اسم الضامن رباعي<input id="guarantorFull"></label><label class="field">صلة القرابة / الصفة<input id="relation"></label><label class="field">رقم التليفون (11 رقمًا)<input id="phone" maxlength="11" inputmode="numeric"></label></div><div id="nidNotice" class="muted"></div>
 <h4>2. بيانات درجة الإقامة والتعاقد المالي</h4><div class="grid"><label class="field">القسم<select id="dept" onchange="grades()"><option>رجال</option><option>حريم</option></select></label><label class="field">درجة الإقامة<select id="grade"><option value="A">فردي</option><option value="B">زوجي</option><option value="C">جماعي</option><option value="S">VIP</option></select></label><label class="field">الجناح<select id="ward"><option>جناح نفسي</option><option>جناح تأهيل</option></select></label><label class="field">رقم الغرفة<input id="room"></label><label class="field">تاريخ الدخول<input id="newAdmission" type="date" readonly aria-readonly="true"></label></div>
 <h4>3. البيانات الطبية والإدارية (التحويل والاستقبال)</h4><div class="grid"><label class="field">طبيب التحويل<select id="referringDoctor"><option>اختر طبيب التحويل</option></select></label><label class="field">طبيب الاستقبال<select id="receivingDoctor"><option>اختر طبيب الاستقبال</option></select></label><label class="field">اسم طبيب التحويل الخارجي<input id="externalDoctor"></label></div>
-<h4>4. المعاملات المالية المبدئية عند الدخول</h4><div class="grid"><label class="field">المبلغ المدفوع للإقامة<input id="initialStay" type="number" min="0"></label><label class="field">المبلغ المدفوع للكانتين<input id="initialCanteen" type="number" min="0"></label><label class="field">وسيلة دفع الإقامة<select id="initialStayMethod"><option>نقدي</option><option>رقمي</option></select></label><label class="field">رقم إيصال الإقامة<input id="initialStayReceipt"></label><label class="field">وسيلة دفع الكانتين<select id="initialCanteenMethod"><option>نقدي</option><option>رقمي</option></select></label><label class="field">رقم إيصال الكانتين<input id="initialCanteenReceipt"></label><label class="field"><input id="depositPaid" type="checkbox"> تم دفع التأمين</label></div>
+<h4>4. المعاملات المالية المبدئية عند الدخول</h4><div class="grid"><label class="field">المبلغ المدفوع للإقامة<input id="initialStay" type="number" min="0"></label><label class="field">المبلغ المدفوع للكانتين<input id="initialCanteen" type="number" min="0"></label><label class="field">وسيلة دفع الإقامة<select id="initialStayMethod"><option>نقدي</option><option>رقمي</option></select></label><label class="field">رقم إيصال الإقامة<input id="initialStayReceipt"></label><label class="field">وسيلة دفع الكانتين<select id="initialCanteenMethod"><option>نقدي</option><option>رقمي</option></select></label><label class="field">رقم إيصال الكانتين<input id="initialCanteenReceipt"></label><label class="field"><input id="depositPaid" type="checkbox"> تم دفع التأمين</label><label class="field">قيمة التأمين (ج.م)<input id="initialInsuranceAmount" type="number" min="0" value="3000"></label><label class="field">وسيلة دفع التأمين<select id="initialInsuranceMethod"><option value="cash">نقدي</option><option value="digital">رقمي</option></select></label><label class="field">رقم إيصال التأمين<input id="initialInsuranceReceipt"></label></div>
 <h4>5. اتفاق الكانتين والمصاريف الشخصية</h4><div class="grid"><label class="field">نوع السجائر<select id="cigarettes"><option>غير مدخن</option><option>L&amp;M</option><option>K</option><option>M</option></select></label><label class="field">الوجبات الإضافية<select id="extraMeals"><option>بدون وجبات</option><option>وجبة واحدة</option><option>وجبتان</option></select></label><label class="field">حد الإنفاق اليومي<input id="dailyLimit" type="number"></label><label class="field">خدمة الغسيل<select id="laundry"><option>غسيل</option><option>بدون غسيل</option></select></label></div>
 <div class="actions"><button onclick="register()">حفظ وتسجيل الملف المالي</button><button class="secondary" data-nav-page="home">إلغاء</button></div></div></section>
 
@@ -931,6 +931,20 @@ const doctorDemoPatients=[
 let referralDoctors=[{id:"r1",name:"د. خالد العوضي",rate:15},{id:"r2",name:"د. طارق عبد العزيز",rate:12},{id:"r3",name:"د. سامية رشاد",rate:10},{id:"r4",name:"د. حسن البنا",rate:15},{id:"r5",name:"د. أحمد كمال",rate:15},{id:"r6",name:"د. منى عبد الله",rate:12}];
 let receptionDoctors=[{id:"c1",name:"د. إيهاب سليم"},{id:"c2",name:"د. مروان أحمد"},{id:"c3",name:"د. رشا عبد الفتاح"}];
 let unifiedReceptionFee=500;
+function populateRegistrationDoctors(){
+ const referral=document.getElementById("referringDoctor"),reception=document.getElementById("receivingDoctor");
+ if(referral){
+  referral.replaceChildren();
+  const none=document.createElement("option");none.value="";none.textContent="بدون طبيب تحويل";referral.append(none);
+  referralDoctors.forEach(doctor=>{const option=document.createElement("option");option.value=doctor.id;option.textContent=doctor.name;referral.append(option);});
+ }
+ if(reception){
+  reception.replaceChildren();
+  const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="اختر طبيب الاستقبال";reception.append(placeholder);
+  receptionDoctors.forEach(doctor=>{const option=document.createElement("option");option.value=doctor.id;option.textContent=doctor.name;reception.append(option);});
+ }
+}
+populateRegistrationDoctors();
 const doctorMoney=n=>Number(n||0).toLocaleString("en-US")+" ج.م";
 const dateText=x=>x?x.split("-").reverse().join("/"): "—";
 function doctorCases(id,kind){return doctorDemoPatients.filter(p=>p[kind]===id)}
