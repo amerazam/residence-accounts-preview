@@ -1994,6 +1994,14 @@ async function initializeResidenceDemoScenario(){
  const graduates=seed.patients.filter(p=>p.status==="discharged");
  const dayNumber=value=>{const [year,month,day]=String(value||"").split("-").map(Number);return Date.UTC(year,month-1,day);};
  const durationDays=p=>p.status==="discharged"?(dayNumber(p.dischargeDate)-dayNumber(p.admissionDate))/86400000+1:(dayNumber("2027-01-01")-dayNumber(p.admissionDate))/86400000+1;
+ const laundryDays=p=>{
+  if(String(p.canteenAgreement?.laundry||"")!=="غسيل")return 0;
+  const start=String(p.canteenAgreement?.laundryStartDate||p.admissionDate||"");
+  const end=String(p.status==="discharged"?p.dischargeDate:"2027-01-01");
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||end<start)return 0;
+  return Math.floor((dayNumber(end)-dayNumber(start))/86400000)+1;
+ };
+ const automaticLaundryDue=p=>Math.ceil(laundryDays(p)/7)*50;
  const gradePrices=new Map(seed.gradePrices.map(row=>[row.grade,{weekly:Number(row.weeklyPrice),daily:Number(row.dailyPrice)}]));
  const paidByPatient=new Map(),depositsByPatient=new Map(),spendByPatient=new Map(),insuranceDepositsByPatient=new Map(),insuranceRefundsByPatient=new Map();
  seed.payments.forEach(row=>paidByPatient.set(row.patientCode,(paidByPatient.get(row.patientCode)||0)+Number(row.amount||0)));
@@ -2021,11 +2029,11 @@ async function initializeResidenceDemoScenario(){
    return Math.abs(Number(p.stayTotal||0)-expected)>0.01||Math.abs((paidByPatient.get(p.code)||0)-expected)>0.01;
   }).length,
   canteenShortfalls:graduates.filter(p=>{
-   const laundry=String(p.canteenAgreement?.laundry||"")==="غسيل"?Math.ceil(durationDays(p)/7)*50:0;
+   const laundry=automaticLaundryDue(p);
    return (depositsByPatient.get(p.code)||0)+0.01<(spendByPatient.get(p.code)||0)+laundry;
   }).length,
   canteenBalanceMismatches:graduates.filter(p=>{
-   const laundry=String(p.canteenAgreement?.laundry||"")==="غسيل"?Math.ceil(durationDays(p)/7)*50:0;
+   const laundry=automaticLaundryDue(p);
    return Math.abs((depositsByPatient.get(p.code)||0)-(spendByPatient.get(p.code)||0)-laundry)>0.01;
   }).length
  };
