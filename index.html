@@ -1676,15 +1676,15 @@ window.isPatientLedgerEntryForPatient=function(x,p){
  const patientIsDemo=p.demoOnly===true||p.storageCollection==="demo_patients";
  if(typeof x.demoOnly==="boolean"&&x.demoOnly!==patientIsDemo)return false;
  const entryDocumentIds=[x.patientDocumentId,x.patientDbId,x.patientRef].filter(v=>v!==undefined&&v!==null&&String(v)!=="").map(String);
- const patientDocumentIds=[p.firestoreDocId,p.documentId,p.storageDocumentId].filter(v=>v!==undefined&&v!==null&&String(v)!=="").map(String);
+ const patientDocumentIds=[p.firestoreDocId,p.id,p.documentId,p.storageDocumentId].filter(v=>v!==undefined&&v!==null&&String(v)!=="").map(String);
  const hasEntryDocumentId=entryDocumentIds.length>0;
  const hasPatientDocumentId=patientDocumentIds.length>0;
  if(hasEntryDocumentId&&hasPatientDocumentId&&!entryDocumentIds.some(id=>patientDocumentIds.includes(id)))return false;
  const entryIds=[x.patientId].filter(v=>v!==undefined&&v!==null&&String(v)!=="").map(String);
  const patientIds=[p.patientId].filter(v=>v!==undefined&&v!==null&&String(v)!=="").map(String);
- const sameId=entryIds.some(id=>patientIds.includes(id))||
-  (hasEntryDocumentId&&hasPatientDocumentId&&entryDocumentIds.some(id=>patientDocumentIds.includes(id)));
- return sameCode||sameId;
+ const sameId=entryIds.some(id=>patientIds.includes(id));
+ const sameDocumentByPatientId=typeof x.patientId==="string"&&patientDocumentIds.includes(String(x.patientId));
+ return sameCode||sameId||sameDocumentByPatientId||(hasEntryDocumentId&&hasPatientDocumentId&&entryDocumentIds.some(id=>patientDocumentIds.includes(id)));
 };
 window.getAutomaticLaundryEntries=function(p,existingExpenses=[]){
  const agreement=String(p?.canteenAgreement?.laundry||"").trim();
