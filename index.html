@@ -752,7 +752,7 @@ function calculate(){
  const patient=window.currentFinancialPatient||selectedPatient;
  const billing=calculateResidenceCharge(patient,end,"settlement");
  const {days,running,settlement}=billing;
- const completed=Math.floor(days/7),partial=days%7;
+ const weekCount=Math.ceil(days/7),completed=Math.floor(days/7),partial=days%7;
  const detailRun='مدة الإقامة: '+days+' يومًا — الأسبوع الجاري رقم '+weekCount+' محسوب كاملًا أثناء استمرار الإقامة.';
  const detailSet=days<7?'الحد الأدنى للإقامة أسبوع كامل.':completed+' أسبوع مكتمل'+(partial?' + '+partial+' أيام فعلية من الأسبوع الأخير × '+money(billing.dailyAt?billing.dailyAt(completed):dailyRate):' — لا توجد أيام زائدة.');
  document.getElementById('runningCost').textContent=money(running);
