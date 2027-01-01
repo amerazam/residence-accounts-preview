@@ -1659,26 +1659,50 @@ window.isPatientInsuranceMarkedPaid=function(patient){
 };
 window.getPatientInsuranceAccount=function(patient){
  const matched=(window.residenceInsuranceTransactions||[]).filter(row=>window.isPatientLedgerEntryForPatient?.(row,patient)===true);
- const deposits=matched.filter(row=>row.transactionType==="insurance_deposit"||row.transactionType==="deposit").reduce((sum,row)=>sum+Math.max(0,Number(row.amount||0)),0);
- const refunds=matched.filter(row=>row.transactionType==="insurance_refund"||row.transactionType==="refund").reduce((sum,row)=>sum+Math.max(0,Number(row.amount||0)),0);
- const declared=window.isPatientInsuranceMarkedPaid(patient)?Math.max(0,Number(patient?.insurancePaidAmount||patient?.insuranceAmount||0)):0;
- // A legacy refund can exist without its original deposit movement. Preserve the declared
- // paid amount in that case instead of displaying a zero deposit and a negative-looking ledger.
+ const depositTypes=new Set(["insurance_deposit","deposit"]),refundTypes=new Set(["insurance_refund","refund"]);
+ const allowedMethods=new Set(["cash","digital","card","bank_transfer","other"]);
+ const errors=[],receiptKeys=new Set();
+ let deposits=0,refunds=0;
+ matched.forEach((row,index)=>{
+  const type=String(row.transactionType||"").trim();
+  const value=Number(row.amount);
+  if(!depositTypes.has(type)&&!refundTypes.has(type)){errors.push("نوع حركة تأمين غير معروف في السجل رقم "+(index+1));return;}
+  if(!Number.isFinite(value)||value<=0){errors.push("مبلغ حركة تأمين غير صالح في السجل رقم "+(index+1));return;}
+  const method=String(row.method||"").trim().toLowerCase();
+  if(method&&!allowedMethods.has(method))errors.push("وسيلة دفع غير معروفة في السجل رقم "+(index+1));
+  const receipt=String(row.receiptNumber||"").trim();
+  if(method&&method!=="cash"&&!receipt)errors.push("حركة غير نقدية دون رقم إيصال في السجل رقم "+(index+1));
+  if(method&&method!=="cash"&&receipt){
+   const key=receipt.toUpperCase();
+   if(receiptKeys.has(key))errors.push("رقم إيصال تأمين مكرر داخل حساب المريض: "+receipt);
+   receiptKeys.add(key);
+  }
+  if(depositTypes.has(type))deposits+=value;
+  else refunds+=value;
+ });
+ const rawDeclared=Number(patient?.insurancePaidAmount??patient?.insuranceAmount??0);
+ const markedPaid=window.isPatientInsuranceMarkedPaid(patient);
+ if(!Number.isFinite(rawDeclared)||rawDeclared<0)errors.push("قيمة التأمين المعلنة في ملف المريض غير صالحة.");
+ if(markedPaid&&rawDeclared<=0)errors.push("حالة التأمين مدفوع لكن قيمة المبلغ غير صالحة.");
+ const declared=markedPaid&&Number.isFinite(rawDeclared)&&rawDeclared>0?rawDeclared:0;
  const deposited=deposits>0?deposits:declared;
- return {transactions:matched,deposited,refunded:refunds,balance:Math.max(0,deposited-refunds)};
+ if(refunds>deposited+0.001)errors.push("إجمالي رد التأمين يتجاوز إجمالي التأمين المسدد.");
+ return {transactions:matched,deposited,refunded:refunds,balance:errors.length?null:Math.max(0,deposited-refunds),valid:errors.length===0,errors};
 };
 window.renderPatientInsuranceAccount=function(patient){
  const account=window.getPatientInsuranceAccount?.(patient)||{transactions:[],deposited:0,refunded:0,balance:0};
  const fmt=value=>Number(value||0).toLocaleString("en-US")+" ج.م";
  const set=(id,value)=>{const element=document.getElementById(id);if(element)element.textContent=value;};
- set("financeInsuranceDeposited",fmt(account.deposited));
- set("financeInsuranceRefunded",fmt(account.refunded));
- set("financeInsuranceBalance",fmt(account.balance));
+ set("financeInsuranceDeposited",account.valid===false?"تعذر التحقق":fmt(account.deposited));
+ set("financeInsuranceRefunded",account.valid===false?"تعذر التحقق":fmt(account.refunded));
+ set("financeInsuranceBalance",account.valid===false?"تعذر التحقق":fmt(account.balance));
  const body=document.getElementById("financeInsuranceRows");
  if(body){
   body.replaceChildren();
-  if(!account.transactions.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=3;td.textContent="لا توجد حركات تأمين مسجلة لهذا الملف.";tr.append(td);body.append(tr);}
-  else account.transactions.slice().sort((a,b)=>String(b.transactionDate||b.paymentDate||"").localeCompare(String(a.transactionDate||a.paymentDate||""))).forEach(row=>{
+  if(account.valid===false){
+   const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=3;td.textContent="توجد مشكلة في سلامة حركات التأمين؛ أوقفنا عرض الرصيد باعتباره غير موثوق. "+(account.errors||[]).join(" — ");tr.append(td);body.append(tr);
+  }else if(!account.transactions.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=3;td.textContent="لا توجد حركات تأمين مسجلة لهذا الملف.";tr.append(td);body.append(tr);}
+  else account.transactions.slice().sort((a,b)=>String(b.transactionDate||b.paymentDate||b.depositDate||"").localeCompare(String(a.transactionDate||a.paymentDate||a.depositDate||""))).forEach(row=>{
    const date=row.transactionDate||row.paymentDate||row.depositDate||"—";
    const description=row.transactionType==="insurance_refund"||row.transactionType==="refund"?"رد التأمين":"إيداع التأمين";
    const tr=document.createElement("tr");
