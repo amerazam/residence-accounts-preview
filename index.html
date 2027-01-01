@@ -654,7 +654,14 @@ window.setResidencePatients = function(records){
 window.clearResidencePatients = function(){
  patientRecords = [];
  data = [];
+ selectedPatient = null;
+ dischargedReadOnly = false;
  window.currentFinancialPatient = null;
+ window.residencePaymentEntries = [];
+ window.residenceCanteenDeposits = [];
+ window.residenceCanteenTransactions = [];
+ window.residenceExpenseEntries = [];
+ window.residenceLedgerLoadedAt = 0;
  draw();
  renderWeekly();
  renderCanteen();
@@ -1053,7 +1060,7 @@ renderDoctors();
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, getDocs, collection, addDoc, setDoc, writeBatch, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, getDocs, collection, setDoc, writeBatch, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 const firebaseConfig = {
   apiKey: "AIzaSyAPiJbeA5P1qFJ4rcFFfK8QNWcymfUY-FA",
   authDomain: "dar-alhayat-residence.firebaseapp.com",
@@ -1627,7 +1634,7 @@ async function initializeResidenceDemoScenario(){
  return stats;
 }
 onAuthStateChanged(auth, async user => {
-  if(!user){ authenticatedOwner = null; showApp(false); return; }
+  if(!user){ authenticatedOwner = null; window.clearResidencePatients?.(); showApp(false); return; }
   try {
     const profileSnap = await getDoc(doc(db,"users",user.uid));
     const profile = profileSnap.exists() ? profileSnap.data() : null;
@@ -1654,11 +1661,14 @@ onAuthStateChanged(auth, async user => {
         message.textContent = "تم تسجيل الدخول، لكن تعذر تحميل ملفات المرضى والحسابات المالية: " + (loadError?.message || "خطأ غير معروف");
       }
     } else {
+      authenticatedOwner = null;
+      window.clearResidencePatients?.();
       showApp(false);
       message.textContent = "الحساب مسجل، لكن لا توجد له صلاحية دخول معتمدة.";
     }
   } catch(error) {
     authenticatedOwner = null;
+    window.clearResidencePatients?.();
     showApp(false);
     const code = error?.code || "unknown";
     const detail = error?.message || "No additional details";
