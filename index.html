@@ -1137,7 +1137,6 @@ window.saveResidencePatient = async function(payload){
 };
 
 const demoCollectionNames=["demo_test_batches","demo_expense_entries","demo_audit_logs","demo_referral_doctors","demo_reception_doctors","demo_patients","demo_stays","demo_payments","demo_canteen_transactions","demo_canteen_deposits","demo_grade_prices","demo_canteen_prices","demo_discounts","demo_referral_commissions","demo_reception_commissions","demo_patient_national_index","demo_system_counters"];
-const seedDemoButton=document.getElementById("seedDemoFirestore");
 const purgeDemoButton=document.getElementById("purgeDemoFirestore");
 
 const diagnoseDemoFinanceButton=document.getElementById("diagnoseDemoFinance");
@@ -1223,7 +1222,7 @@ addPaginationDemoButton?.addEventListener("click",async()=>{
 
 purgeDemoButton?.addEventListener("click",async()=>{
  if(!authenticatedOwner){alert("سجّل الدخول بحساب المالك أولًا.");return;}
- if(!confirm("تأكيد مسح كل المستندات الموجودة داخل مجموعات demo_ الاثنتي عشرة المحددة فقط؟ لن يتم حذف أي مستند من المجموعات الفعلية."))return;
+ if(!confirm("تأكيد مسح كل المستندات الموجودة داخل مجموعات demo_ المحددة فقط؟ لن يتم حذف أي مستند من المجموعات الفعلية."))return;
  purgeDemoButton.disabled=true;
  try{
   let removed=0;
