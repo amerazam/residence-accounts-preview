@@ -555,6 +555,17 @@ document.addEventListener("click",event=>{
  if(destination==="managerPatients")renderManagerPatients();
  if(destination==="managerDischarged")renderManagerDischarged();
  if(destination==="managerStayPrices")renderStayPrices();
+ if(destination==="finance"){
+  const financePatient=window.currentFinancialPatient||selectedPatient;
+  const statusText=document.getElementById("financeLedgerLoadStatus");
+  if(financePatient&&typeof window.refreshPatientFinancialLedger==="function"){
+   if(statusText)statusText.textContent="جارٍ تحديث حسابات الإقامة والكانتين تلقائيًا...";
+   window.refreshPatientFinancialLedger(financePatient).then(()=>calculate()).catch(error=>{
+    console.error("Automatic finance navigation refresh failed:",error);
+    if(statusText)statusText.textContent="تعذر تحديث الحسابات تلقائيًا: "+(error?.code||error?.message||"خطأ غير معروف");
+   });
+  }
+ }
  window.scrollTo({top:0,behavior:"auto"});
 },true);
 window.setResidencePatients = function(records){
