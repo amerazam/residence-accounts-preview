@@ -331,8 +331,13 @@ async function saveAllCanteen(){
     if(!Number.isInteger(q)||q<0)throw new Error('كمية غير صالحة للصنف '+name+' للمريض '+p[0]+'.');
     if(q)items.push({item:name,quantity:q});
    }
-   for(const [name,prefix] of [['L&M','clm'],['K','ck'],['M','cm']]){
-    if(document.getElementById(prefix+i)?.checked)items.push({item:name,quantity:1});
+   const cigaretteItems=prices.filter(value=>value.category==="cigarettes"&&value.active!==false);
+   for(const [index,prefix] of ['clm','ck','cm'].entries()){
+    if(document.getElementById(prefix+i)?.checked){
+     const cigarette=cigaretteItems[index];
+     if(!cigarette)throw new Error("سعر نوع السجائر رقم "+(index+1)+" غير مسجل. راجع قائمة أسعار السجائر أولًا.");
+     items.push({item:cigarette.item,quantity:1});
+    }
    }
    const other=Number(document.getElementById('cotherAmount'+i)?.value||0),note=document.getElementById('cotherNote'+i)?.value.trim();
    if(!Number.isFinite(other)||other<0)throw new Error('مبلغ الصنف الإضافي غير صالح للمريض '+p[0]+'.');
@@ -340,9 +345,11 @@ async function saveAllCanteen(){
    if(other>0||note)items.push({item:note||'أخرى',quantity:1,manualAmount:other});
    if(items.length){
     let amount=0;
+    const priceAliases={"شاي / أعشاب":["شاي","شاي / أعشاب"],"قهوة / نسكافيه":["قهوة","قهوة / نسكافيه"],"شبسي":["شيبسي","شبسي"],"عصير":["عصير طبيعي","عصير"],"ساقع صغير":["مشروب غازي","ساقع صغير"],"مياه صغيرة":["مياه معدنية","مياه صغيرة"]};
     for(const item of items){
      if(item.manualAmount!==undefined){amount+=item.manualAmount;continue;}
-     const price=prices.find(v=>v.item===item.item);
+     const names=priceAliases[item.item]||[item.item];
+     const price=prices.find(v=>names.includes(v.item)&&v.active!==false);
      if(!price||!Number.isFinite(Number(price.price))||Number(price.price)<0)throw new Error('سعر الصنف غير مسجل أو غير صالح: '+item.item);
      item.unitPrice=Number(price.price);amount+=item.unitPrice*item.quantity;
     }
