@@ -1114,6 +1114,21 @@ window.completeResidenceDischarge=async function(patient,payload){
  const canteenReceipt=payload.canteenAmount>0?doc(collection(db,"demo_canteen_deposits")):null;
  const insuranceReceipt=payload.insuranceRefund>0?doc(collection(db,"demo_insurance_transactions")):null;
  const medicalRefund=payload.medicalException&&payload.residenceRefund>0?doc(collection(db,"demo_payments")):null;
+ const amount=value=>Number(value||0);
+ const moneyFields=["stayTotal","stayPaid","stayAmount","residenceRefund","canteenTotal","canteenDeposited","canteenSpent","canteenAmount","insuranceHeld","insuranceRefund"];
+ if(moneyFields.some(key=>!Number.isFinite(amount(payload[key]))||amount(payload[key])<0))throw new Error("قيم التصفية يجب أن تكون أرقامًا صحيحة غير سالبة.");
+ const sameMoney=(a,b)=>Math.abs(amount(a)-amount(b))<0.01;
+ if(!sameMoney(payload.insuranceRefund,payload.insuranceHeld))throw new Error("يجب رد كامل التأمين المسجل دون استخدامه لسداد الحسابات.");
+ if(amount(payload.canteenDeposited)+amount(payload.canteenAmount)+0.001<amount(payload.canteenSpent))throw new Error("لا يمكن اعتماد الخروج مع وجود مديونية كانتين.");
+ if(payload.medicalException){
+  if(!String(payload.medicalReason||"").trim())throw new Error("سبب الخروج الطبي العضوي إلزامي.");
+  if(amount(payload.stayAmount)!==0||!sameMoney(payload.residenceRefund,payload.stayPaid))throw new Error("استثناء الخروج الطبي يتطلب رد كامل دفعات الإقامة وعدم تسجيل دفعة إقامة جديدة.");
+ }else{
+  if(amount(payload.residenceRefund)>0)throw new Error("رد دفعات الإقامة مسموح فقط باستثناء الخروج الطبي.");
+  if(amount(payload.stayPaid)+amount(payload.stayAmount)+0.001<amount(payload.stayTotal))throw new Error("لا يمكن اعتماد الخروج مع مديونية الإقامة.");
+ }
+ const needsReference=(method,amountValue,receipt)=>amount(amountValue)>0&&method!=="cash"&&!String(receipt||"").trim();
+ if(needsReference(payload.stayMethod,payload.stayAmount,payload.stayReceipt)||needsReference(payload.canteenMethod,payload.canteenAmount,payload.canteenReceipt)||needsReference(payload.insuranceMethod,payload.insuranceRefund,payload.insuranceReceipt)||needsReference(payload.medicalRefundMethod,payload.residenceRefund,payload.medicalRefundReceipt))throw new Error("رقم الإيصال أو المعاملة مطلوب لكل عملية غير نقدية.");
  const common={patientId:patient.id||patient.patientId||"",patientDocumentId:patient.id||patient.patientId||"",patientCode:patient.code,patientName:patient.fullName||patient.name||"",demoOnly:true,exitSettlementId:settlementRef.id};
  const settlementData={
   patientCode:patient.code,patientId:common.patientId,patientDocumentId:common.patientDocumentId,
@@ -1128,6 +1143,11 @@ window.completeResidenceDischarge=async function(patient,payload){
   if(currentSnap.data().status!=="admitted")throw new Error("لا يمكن إثبات خروج إلا لملف مريض مقيم حاليًا.");
   if(settlementSnap.exists()||currentSnap.data().status==="discharged")throw new Error("تم إثبات خروج هذا المريض من قبل.");
   if(String(currentSnap.data().code||"")!==String(patient.code))throw new Error("كود المريض لا يطابق المستند المطلوب تحديثه.");
+  const admissionDate=String(currentSnap.data().admissionDate||"");
+  const dateParts=value=>{const [year,month,day]=String(value||"").split("-").map(Number);return Date.UTC(year,month-1,day);};
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(admissionDate)||dateParts(payload.dischargeDate)<dateParts(admissionDate))throw new Error("تاريخ الدخول أو الخروج غير صالح.");
+  const stayDays=Math.floor((dateParts(payload.dischargeDate)-dateParts(admissionDate))/86400000)+1;
+  if(payload.medicalException&&stayDays>2)throw new Error("استثناء الخروج الطبي متاح فقط في يوم الدخول أو اليوم التالي.");
   const update={status:"discharged",dischargeDate:payload.dischargeDate,dischargedAt:serverTimestamp(),dischargedBy:authenticatedOwner.uid,medicalExitException:Boolean(payload.medicalException),medicalExitReason:payload.medicalReason||"",exitSettlementId:settlementRef.id,exitSettlement:{...settlementData,confirmedBy:authenticatedOwner.uid,confirmedAt:serverTimestamp()}};
   tx.set(patientRef,update,{merge:true});
   if(stayReceipt)tx.set(stayReceipt,{...common,amount:payload.stayAmount,paymentDate:payload.dischargeDate,method:payload.stayMethod,receiptNumber:payload.stayReceipt||"",note:"دفعة تسوية إقامة عند الخروج",transactionType:"settlement",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
