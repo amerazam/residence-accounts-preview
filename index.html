@@ -658,6 +658,12 @@ document.addEventListener("click",event=>{
  if(!document.getElementById(destination)){console.error("Navigation target missing:",destination);return;}
  page(destination);
 },true);
+window.assertResidencePatientEditable = function(patientCode){
+ const patient=patientRecords.find(item=>String(item.code||"")===String(patientCode||""));
+ if(!patient)throw new Error("تعذر العثور على ملف المريض للتحقق من حالة التعديل.");
+ if(patient.status==="discharged")throw new Error("ملف الخريج للمعاينة فقط ولا يقبل إضافة أو تعديل بيانات.");
+ return patient;
+};
 window.setResidencePatients = function(records){
  patientRecords = Array.isArray(records) ? records : [];
  data = patientRecords.filter(p=>(p.status||"admitted")==="admitted").map(p=>{
@@ -1119,6 +1125,7 @@ window.completeResidenceDischarge=async function(patient,payload){
  await runTransaction(db,async tx=>{
   const [currentSnap,settlementSnap]=await Promise.all([tx.get(patientRef),tx.get(settlementRef)]);
   if(!currentSnap.exists())throw new Error("ملف المريض غير موجود في قاعدة البيانات.");
+  if(currentSnap.data().status!=="admitted")throw new Error("لا يمكن إثبات خروج إلا لملف مريض مقيم حاليًا.");
   if(settlementSnap.exists()||currentSnap.data().status==="discharged")throw new Error("تم إثبات خروج هذا المريض من قبل.");
   if(String(currentSnap.data().code||"")!==String(patient.code))throw new Error("كود المريض لا يطابق المستند المطلوب تحديثه.");
   const update={status:"discharged",dischargeDate:payload.dischargeDate,dischargedAt:serverTimestamp(),dischargedBy:authenticatedOwner.uid,medicalExitException:Boolean(payload.medicalException),medicalExitReason:payload.medicalReason||"",exitSettlementId:settlementRef.id,exitSettlement:{...settlementData,confirmedBy:authenticatedOwner.uid,confirmedAt:serverTimestamp()}};
@@ -1265,6 +1272,7 @@ window.saveDailyCanteenEntries=async function(entries){
  if(entries.length>200)throw new Error("عدد الحركات أكبر من الحد المسموح في عملية حفظ واحدة.");
  const batch=writeBatch(db),saved=[];
  for(const entry of entries){
+  window.assertResidencePatientEditable?.(entry.patientCode);
   const amount=Number(entry.amount),date=String(entry.transactionDate||"");
   if(!entry.patientCode||!(entry.patientId||entry.patientDocumentId)||!Number.isFinite(amount)||amount<=0||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("بيانات إحدى حركات الكانتين غير مكتملة أو غير صالحة.");
   const demo=Boolean(entry.demoOnly),name=demo?"demo_canteen_transactions":"canteen_transactions";
@@ -1337,6 +1345,7 @@ window.renderPatientFinancialLedger=function(p){
 };
 window.savePatientExpenseEntry=async function(entry){
  if(!authenticatedOwner)throw new Error("انتهت جلسة المالك.");
+ window.assertResidencePatientEditable?.(entry?.patientCode);
  const openPatient=window.currentFinancialPatient;
  if(openPatient&&String(openPatient.code||"")===String(entry?.patientCode||"")&&openPatient.status==="discharged")throw new Error("ملف الخريج للمعاينة فقط ولا يقبل إضافة مصروفات.");
  if(!entry?.patientCode||!(entry.patientId||entry.patientDocumentId)||!entry?.type||!Number.isFinite(Number(entry.amount))||Number(entry.amount)<=0)throw new Error("بيانات المصروف غير مكتملة أو المبلغ غير صالح.");
