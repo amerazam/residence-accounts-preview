@@ -1277,7 +1277,7 @@ renderDoctors();
 </script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, getDocs, collection, query, where, setDoc, writeBatch, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 const firebaseConfig = {
   apiKey: "AIzaSyAPiJbeA5P1qFJ4rcFFfK8QNWcymfUY-FA",
@@ -1289,7 +1289,6 @@ const firebaseConfig = {
 };
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-const authPersistenceReady = setPersistence(auth, browserLocalPersistence);
 const db = getFirestore(app);
 let authenticatedOwner = null;
 window.completeResidenceDischarge=async function(patient,payload){
@@ -2141,7 +2140,6 @@ loginButton.addEventListener("click", async () => {
   loginButton.disabled = true;
   message.textContent = "جارٍ تسجيل الدخول والتحقق من حساب المالك...";
   try {
-    await authPersistenceReady;
     await signInWithEmailAndPassword(auth,email,password);
     // onAuthStateChanged owns all post-login status messages; do not overwrite its
     // Firestore profile-loading or error message when the sign-in promise resolves.
