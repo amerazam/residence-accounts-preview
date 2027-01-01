@@ -442,7 +442,7 @@ function draw(a=data){
  document.getElementById('rows').innerHTML=a.map(x=>'<tr><td>'+x[1]+'</td><td>'+x[0]+'</td><td>'+x[5]+'</td><td><button data-code="'+x[0]+'" onclick="openPatientByCode(this.dataset.code)">فتح الملف</button></td></tr>').join('');
  const count=document.getElementById('patientCount');if(count)count.textContent=a.length+' حالات';
 }
-async async function openPatientByCode(code){
+async function openPatientByCode(code){
  dischargedReadOnly=false;
  const patient=patientRecords.find(p=>p.code===code);
  if(!patient){alert('تعذر العثور على بيانات هذا المريض في قاعدة البيانات. حدّث الصفحة وحاول مرة أخرى.');return;}
