@@ -2140,9 +2140,13 @@ loginButton.addEventListener("click", async () => {
   loginButton.disabled = true;
   message.textContent = "جارٍ تسجيل الدخول والتحقق من حساب المالك...";
   try {
-    await signInWithEmailAndPassword(auth,email,password);
-    // onAuthStateChanged owns all post-login status messages; do not overwrite its
-    // Firestore profile-loading or error message when the sign-in promise resolves.
+    const signInPromise = signInWithEmailAndPassword(auth,email,password);
+    const credential = await Promise.race([
+      signInPromise,
+      new Promise((_,reject)=>setTimeout(()=>reject(new Error("انتهت مهلة تسجيل الدخول من Firebase بعد 20 ثانية. تحقق من اتصال Firebase Authentication.")),20000))
+    ]);
+    message.textContent = "تم قبول تسجيل الدخول من Firebase. جارٍ التحقق من صلاحيات المالك...";
+    // The auth-state listener performs the Firestore profile lookup.
   }
   catch(error){
     const messages = {
