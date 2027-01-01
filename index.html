@@ -300,8 +300,9 @@ function prepareExitForm(){
  const canteenSpent=rows.canteen.filter(row=>!row.deposit).reduce((sum,row)=>sum+Number(row.amount||0),0);
  const exitDate=localDateValue();
  const cost=calculateResidenceCharge(patient,exitDate,"settlement");
+ const insuranceAccount=window.getPatientInsuranceAccount?.(patient);
  const insurancePaid=patient.insurancePaid===true||patient.insurancePaid==="true"||Number(patient.insurancePaidAmount||0)>0;
- const insuranceHeld=insurancePaid?Number(patient.insurancePaidAmount||patient.insuranceAmount||0):0;
+ const insuranceHeld=insuranceAccount?Number(insuranceAccount.balance||0):(insurancePaid?Number(patient.insurancePaidAmount||patient.insuranceAmount||0):0);
  const fmtDate=value=>value?String(value).split("-").reverse().join("/"):"—";
  const put=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
  put("exitPatientName",patient.fullName||patient.name||"—");
@@ -338,8 +339,9 @@ function validateExit(){
  const stayPaid=rows.stay.reduce((sum,row)=>sum+Number(row.amount||0),0);
  const canteenDeposited=rows.canteen.filter(row=>row.deposit).reduce((sum,row)=>sum+Number(row.amount||0),0);
  const canteenSpent=rows.canteen.filter(row=>!row.deposit).reduce((sum,row)=>sum+Number(row.amount||0),0);
+ const insuranceAccount=window.getPatientInsuranceAccount?.(patient);
  const insurancePaid=patient.insurancePaid===true||patient.insurancePaid==="true"||Number(patient.insurancePaidAmount||0)>0;
- const insuranceHeld=insurancePaid?Number(patient.insurancePaidAmount||patient.insuranceAmount||0):0;
+ const insuranceHeld=insuranceAccount?Number(insuranceAccount.balance||0):(insurancePaid?Number(patient.insurancePaidAmount||patient.insuranceAmount||0):0);
  const reason=document.getElementById("medicalExitReason")?.value.trim()||"";
  const medicalException=Boolean(document.getElementById("medicalExitException")?.checked);
  if(medicalException&&!reason){out.textContent="اكتب السبب الطبي العضوي لتفعيل الاستثناء.";return {valid:false};}
@@ -1196,7 +1198,7 @@ window.completeResidenceDischarge=async function(patient,payload){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(admissionDate)||dateParts(payload.dischargeDate)<dateParts(admissionDate))throw new Error("تاريخ الدخول أو الخروج غير صالح.");
   const stayDays=Math.floor((dateParts(payload.dischargeDate)-dateParts(admissionDate))/86400000)+1;
   if(payload.medicalException&&stayDays>2)throw new Error("استثناء الخروج الطبي متاح فقط في يوم الدخول أو اليوم التالي.");
-  const update={status:"discharged",dischargeDate:payload.dischargeDate,dischargedAt:serverTimestamp(),dischargedBy:authenticatedOwner.uid,medicalExitException:Boolean(payload.medicalException),medicalExitReason:payload.medicalReason||"",exitSettlementId:settlementRef.id,exitSettlement:{...settlementData,confirmedBy:authenticatedOwner.uid,confirmedAt:serverTimestamp()}};
+  const update={status:"discharged",dischargeDate:payload.dischargeDate,dischargedAt:serverTimestamp(),dischargedBy:authenticatedOwner.uid,medicalExitException:Boolean(payload.medicalException),medicalExitReason:payload.medicalReason||"",insuranceRefundedAmount:payload.insuranceRefund,insuranceBalance:0,insuranceStatus:payload.insuranceRefund>0?"refunded":"not_paid",insuranceRefundedAt:payload.insuranceRefund>0?serverTimestamp():null,insuranceRefundedBy:payload.insuranceRefund>0?authenticatedOwner.uid:null,exitSettlementId:settlementRef.id,exitSettlement:{...settlementData,confirmedBy:authenticatedOwner.uid,confirmedAt:serverTimestamp()}};
   tx.set(patientRef,update,{merge:true});
   tx.set(stayRef,{status:"discharged",dischargeDate:payload.dischargeDate,exitSettlementId:settlementRef.id,dischargedAt:serverTimestamp(),dischargedBy:authenticatedOwner.uid,updatedAt:serverTimestamp()},{merge:true});
   if(stayReceipt)tx.set(stayReceipt,{...common,amount:payload.stayAmount,paymentDate:payload.dischargeDate,method:payload.stayMethod,receiptNumber:payload.stayReceipt||"",note:"دفعة تسوية إقامة عند الخروج",transactionType:"settlement",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
