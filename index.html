@@ -758,31 +758,113 @@ document.getElementById("doctorModalPrint")?.addEventListener("click",()=>{const
 document.getElementById("doctorModalExport")?.addEventListener("click",()=>{const table=document.querySelector(".doctor-detail-table");const rows=[...table.querySelectorAll("tr")].map(tr=>[...tr.children].map(td=>td.innerText.replace(/,/g," ")));const csv="\uFEFF"+rows.map(r=>r.map(v=>"\""+v.replace(/\"/g,"\"\"")+"\"").join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="doctor-cases.csv";a.click();URL.revokeObjectURL(a.href)});
 
 window.buildResidenceDemoBundle=()=>{
- const names=["محمود أحمد عبد الله","محمد سامي إبراهيم","أحمد حسن عبد الرحمن","كريم مصطفى السيد","إسلام طارق محمود","عمر خالد حسن","حسام محمد علي","يوسف أشرف عبد الحميد","عبد الرحمن وليد","شريف جمال محمود","مينا عادل جرجس","رامي هشام صبري","هاني سمير فؤاد","أحمد رجب سليمان","مصطفى عبد العزيز","وليد السيد محمد","طارق محمود حسن","خالد عاطف إبراهيم","سعيد فتحي عبد الله","مروان إيهاب كمال","محمد فوزي علي","أحمد مدحت سالم","حسن ربيع عبد الله","عمرو مجدي محمود","ياسر نبيل حسن","فادي عادل ميخائيل","أشرف سمير عبد الله","زياد حسام الدين"];
+ const firstNames=["محمود","محمد","أحمد","كريم","إسلام","عمر","حسام","يوسف","عبد الرحمن","شريف","مينا","رامي","هاني","مصطفى","وليد","طارق","خالد","سعيد","مروان","حسن","عمرو","ياسر","فادي","أشرف","زياد","إيهاب","سامح","تامر","علاء","باسم"];
+ const fathers=["أحمد","سامي","حسن","مصطفى","طارق","محمود","عبد الله","إبراهيم","جمال","نبيل","عادل","سمير","كمال","رجب","فتحي"];
+ const families=["السيد","عبد الرحمن","إبراهيم","محمود","حسن","عبد الله","سليم","العوضي","النجار","فؤاد","سليمان","كمال","رشاد","البنا","عبد العزيز"];
  const grades=[["فردي","A","single",12500,1800],["زوجي","B","double",9000,1300],["جماعي","C","shared",6500,950],["VIP","S","private",16000,2300]];
- const referralIds=referralDoctors.map(x=>x.id), receptionIds=receptionDoctors.map(x=>x.id);
- const patients=[];
- for(let i=0;i<names.length;i++){
-  const g=grades[i%grades.length], graduate=i<17, ref=referralIds[i%referralIds.length], rec=receptionIds[(i+1)%receptionIds.length];
-  const admission=new Date(2026, i%2===0?7:8, 2+(i*3)%25);
-  const stayDays=graduate?14+(i*5)%76:8+(i*4)%42;
-  const discharge=new Date(admission);discharge.setDate(discharge.getDate()+stayDays);
-  const date=x=>x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0");
-  const weekly=Math.ceil(stayDays/7), stay=weekly*g[3], paid=Math.max(0,stay-(i%5===0?500:0));
-  patients.push({id:"demo-p-"+String(i+1).padStart(3,"0"),patientId:2000+i,fullName:names[i],name:names[i],code:String(2000+i)+"-"+g[1],age:22+(i*7)%43,gender:i%6===0?"أنثى":"ذكر",department:i%6===0?"حريم":"رجال",ward:i%6===0?"جناح الحريم":(i%3===0?"جناح تأهيل":"جناح نفسي"),grade:g[0],gradeCode:g[1],admissionDate:date(admission),dischargeDate:graduate?date(discharge):"",status:graduate?"discharged":"admitted",referringDoctor:referralDoctors.find(x=>x.id===ref)?.name||"",receivingDoctor:receptionDoctors.find(x=>x.id===rec)?.name||"",referralDoctorId:ref,receptionDoctorId:rec,ref,rec,paidResidence:paid,stayTotal:stay,stayDuration:Math.floor(stayDays/7)+" أسبوع و"+(stayDays%7)+" يوم",paid,stay,discountPct:i%5===0?5:0,phone:"010"+String(10000000+i*791).slice(0,8),demoOnly:true});
+ const referralIds=referralDoctors.map(x=>x.id),receptionIds=receptionDoctors.map(x=>x.id);
+ const productPrices=[["شاي",15],["قهوة",25],["مياه معدنية",10],["عصير",30],["مشروب غازي",22],["بسكويت",15],["شيبسي",18],["ساندوتش جبنة",35],["ساندوتش دجاج",55],["وجبة خفيفة",65]];
+ const cigarettePrices=[["سجائر محلية",45],["سجائر مستوردة",75],["سجائر فاخرة",95]];
+ const dateValue=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+ const addDays=(value,days)=>{const d=new Date(value+"T12:00:00");d.setDate(d.getDate()+days);return dateValue(d);};
+ const today="2027-01-01";
+ const patients=[],payments=[],canteenTransactions=[],canteenDeposits=[],expenseEntries=[];
+ const patientInfo=(index,isGraduate)=>{
+  const residentIndex=index;
+  let department,ward;
+  if(!isGraduate&&residentIndex<12){department="رجال";ward="جناح نفسي";}
+  else if(!isGraduate&&residentIndex<22){department="رجال";ward="جناح تأهيل";}
+  else if(!isGraduate){department="حريم";ward="جناح الحريم";}
+  else{
+   department=residentIndex%5===0?"حريم":"رجال";
+   ward=department==="حريم"?"جناح الحريم":(residentIndex%2===0?"جناح نفسي":"جناح تأهيل");
+  }
+  const gradeOptions=department==="حريم"?[grades[0],grades[1],grades[3]]:grades;
+  const g=gradeOptions[(index*3+residentIndex)%gradeOptions.length];
+  return {department,ward,grade:g};
+ };
+ const buildPatient=(globalIndex,isGraduate)=>{
+  const localIndex=isGraduate?globalIndex-25:globalIndex;
+  const info=patientInfo(localIndex,isGraduate),g=info.grade;
+  const name=firstNames[globalIndex%firstNames.length]+" "+fathers[(globalIndex*3+2)%fathers.length]+" "+fathers[(globalIndex*5+7)%fathers.length]+" "+families[(globalIndex*7+3)%families.length];
+  const isResident=!isGraduate;
+  const stayDays=isResident?7+((localIndex*9+11)%78):14+((localIndex*11+7)%78);
+  const dischargeDate=isGraduate?addDays("2026-11-15",(localIndex*3)%46):"";
+  const admissionDate=isGraduate?addDays(dischargeDate,-stayDays+1):addDays(today,-stayDays+1);
+  const weeks=Math.ceil(stayDays/7),stayTotal=weeks*g[3];
+  const referralAssigned=isResident?localIndex>=10:localIndex<30;
+  const ref=referralAssigned?referralIds[(globalIndex*3+localIndex)%referralIds.length]:"";
+  const rec=receptionIds[(globalIndex+localIndex*2)%receptionIds.length];
+  const patientId="scenario-p-"+String(globalIndex+1).padStart(3,"0");
+  const code=String(isResident?3001+localIndex:4001+localIndex)+"-"+g[1];
+  const age=21+(globalIndex*7)%39;
+  const birthDate=(2027-age)+"-"+String(1+(globalIndex%12)).padStart(2,"0")+"-"+String(1+(globalIndex*5)%27).padStart(2,"0");
+  const paidRatio=isGraduate?1:[1,0.78,0.45,0.62,0.92][localIndex%5];
+  const paidResidence=Math.round(stayTotal*paidRatio);
+  const doctor=referralDoctors.find(x=>x.id===ref),receiver=receptionDoctors.find(x=>x.id===rec);
+  const p={
+   id:patientId,patientId:3001+globalIndex,fullName:name,name,code,age,gender:info.department==="حريم"?"أنثى":"ذكر",
+   nationalId:"2900101"+String(1000000+globalIndex).padStart(7,"0"),birthDate,
+   firstName:name.split(" ")[0],fatherName:name.split(" ")[1],grandfatherName:name.split(" ")[2],familyName:name.split(" ")[3],
+   guarantorName:"الضامن "+fathers[(globalIndex+4)%fathers.length]+" "+families[(globalIndex+6)%families.length],
+   relationship:["الأب","الأخ","الزوج","الابن","العم"][globalIndex%5],
+   phone:"010"+String(10000000+globalIndex*137).slice(-8),
+   department:info.department,ward:info.ward,room:(info.department==="حريم"?"W":info.ward==="جناح تأهيل"?"R":"P")+String(1+(localIndex%8)).padStart(2,"0"),
+   grade:g[0],gradeCode:g[1],admissionDate,dischargeDate:isGraduate?dischargeDate:"",
+   status:isGraduate?"discharged":"admitted",
+   referringDoctor:doctor?.name||"",receivingDoctor:receiver?.name||"",externalDoctor:doctor?.name||"",
+   referralDoctorId:ref,receptionDoctorId:rec,ref,rec,
+   paidResidence,stayTotal,stayDuration:Math.floor(stayDays/7)+" أسبوع و"+(stayDays%7)+" يوم",
+   paid:paidResidence,stay:stayTotal,discountPct:0,
+   insuranceAmount:3000,insurancePaid:true,insurancePaidAmount:3000,
+   canteenAgreement:{cigarettes:cigarettePrices[globalIndex%cigarettePrices.length][0],extraMeals:["نعم","لا","وجبة إضافية"][globalIndex%3],dailyLimit:150+(globalIndex%4)*50,laundry:globalIndex%3===0?"غسيل":"لا"},
+   demoOnly:true
+  };
+  return {p,stayDays,stayTotal,paidResidence,isGraduate};
+ };
+ for(let i=0;i<75;i++){
+  const isGraduate=i>=25;
+  const built=buildPatient(i,isGraduate),p=built.p;
+  patients.push(p);
+  const paymentParts=isGraduate?3:1+(i%3);
+  let paidRemaining=built.paidResidence;
+  for(let part=0;part<paymentParts;part++){
+   const amount=part===paymentParts-1?paidRemaining:Math.round(built.paidResidence/paymentParts);
+   paidRemaining-=amount;
+   const date=addDays(p.admissionDate,Math.min(built.stayDays-1,Math.max(1,Math.floor((part+1)*built.stayDays/(paymentParts+1)))));
+   if(amount>0)payments.push({patientId:p.id,patientCode:p.code,patientName:p.fullName,accountType:"residence",amount,method:["cash","card","bank_transfer","other"][(i+part)%4],paymentDate:date,note:"دفعة إقامة تجريبية رقم "+(part+1),receiptNumber:"RES-"+p.code+"-"+(part+1),demoOnly:true});
+  }
+  const itemsTotal=900+(i%7)*125;
+  const extraTotal=220+(i%5)*75;
+  const canteenWithdrawTotal=itemsTotal;
+  const expenses=[];
+  expenses.push({type:"أدوية",description:["أدوية عضوية متنوعة","مستلزمات علاجية","علاج ومتابعة دوائية","أدوية ومستلزمات عضوية"][i%4],amount:140+(i%6)*35,day:Math.max(1,Math.floor(built.stayDays*.35)),nurseName:"تمريض "+(1+(i%4))});
+  expenses.push({type:["حلاقة","وجبة","جلسة كهرباء","أخرى"][i%4],description:["حلاقة شخصية","وجبة إضافية","جلسة كهرباء","مستلزمات شخصية"][i%4],amount:extraTotal,day:Math.max(1,Math.floor(built.stayDays*.65)),nurseName:""});
+  if(i%2===0)expenses.push({type:"أدوية",description:"دواء إضافي ومستلزمات عضوية",amount:100+(i%4)*25,day:Math.max(1,built.stayDays-2),nurseName:"تمريض "+(1+(i%4))});
+  expenses.forEach((e,idx)=>expenseEntries.push({patientId:p.id,patientDocumentId:p.id,patientCode:p.code,patientName:p.fullName,type:e.type,description:e.description,nurseName:e.nurseName,amount:e.amount,transactionDate:addDays(p.admissionDate,Math.min(built.stayDays-1,e.day)),demoOnly:true}));
+  const totalDueForCanteen=canteenWithdrawTotal+expenses.reduce((sum,x)=>sum+x.amount,0);
+  const depositTotal=built.isGraduate?totalDueForCanteen+250:(i%2===0?totalDueForCanteen+100:Math.max(300,Math.round(totalDueForCanteen*.55)));
+  const depositParts=1+(i%3);
+  let depositLeft=depositTotal;
+  for(let part=0;part<depositParts;part++){
+   const amount=part===depositParts-1?depositLeft:Math.round(depositTotal/depositParts);
+   depositLeft-=amount;
+   canteenDeposits.push({patientId:p.id,patientDocumentId:p.id,patientCode:p.code,patientName:p.fullName,depositDate:addDays(p.admissionDate,Math.min(built.stayDays-1,2+part*4)),amount,method:["cash","card","bank_transfer","other"][(i+part)%4],note:"شحن رصيد الكانتين",receiptNumber:"CAN-"+p.code+"-"+(part+1),demoOnly:true});
+  }
+  let withdrawalRemaining=canteenWithdrawTotal;
+  const txCount=5;
+  for(let t=0;t<txCount;t++){
+   const cigarette=t===1||t===4;
+   const item=cigarette?cigarettePrices[(i+t)%cigarettePrices.length][0]:productPrices[(i+t*2)%productPrices.length][0];
+   const unitPrice=cigarette?cigarettePrices[(i+t)%cigarettePrices.length][1]:productPrices[(i+t*2)%productPrices.length][1];
+   const amount=t===txCount-1?withdrawalRemaining:Math.round(canteenWithdrawTotal/txCount);
+   withdrawalRemaining-=amount;
+   canteenTransactions.push({patientId:p.id,patientDocumentId:p.id,patientCode:p.code,patientName:p.fullName,transactionDate:addDays(p.admissionDate,Math.min(built.stayDays-1,1+t*Math.max(1,Math.floor(built.stayDays/6)))),item,items:[{item,quantity:Math.max(1,Math.round(amount/unitPrice)),unitPrice}],quantity:Math.max(1,Math.round(amount/unitPrice)),unitPrice,amount,kind:"withdrawal",demoOnly:true});
+  }
  }
- const payments=[],canteenTransactions=[],canteenDeposits=[];
- patients.forEach((p,i)=>{
-  const parts=2+(i%3), total=p.paidResidence;
-  for(let j=0;j<parts;j++)payments.push({patientId:p.id,patientCode:p.code,patientName:p.fullName,accountType:"residence",amount:Math.round(total/parts),method:["cash","card","bank_transfer"][((i+j)%3)],paymentDate:new Date(2026,8+(j%3),Math.min(27,3+i+j*6)).toISOString().slice(0,10),note:"دفعة إقامة تجريبية",demoOnly:true});
-  const depositCount=1+(i%2);
-  for(let d=0;d<depositCount;d++)canteenDeposits.push({patientId:p.id,patientCode:p.code,patientName:p.fullName,depositDate:new Date(2026,8+(d%3),Math.min(26,4+i+d*7)).toISOString().slice(0,10),amount:500+(i%5)*250,method:["cash","card","bank_transfer"][((i+d)%3)],note:"شحن رصيد كانتين تجريبي",demoOnly:true});
-  const days=5+(i%8);
-  for(let j=0;j<days;j++)canteenTransactions.push({patientId:p.id,patientCode:p.code,patientName:p.fullName,transactionDate:new Date(2026,10,Math.min(30,1+j*2+(i%4))).toISOString().slice(0,10),item:["شاي","قهوة","مياه","عصير","ساندوتش","وجبة"][((i+j)%6)],quantity:1+(i+j)%3,unitPrice:[15,25,10,30,35,45][((i+j)%6)],amount:(1+(i+j)%3)*[15,25,10,30,35,45][((i+j)%6)],kind:"withdrawal",demoOnly:true});
- });
  const gradePrices=grades.map(g=>({grade:g[0],gradeCode:g[1],weeklyPrice:g[3],dailyPrice:g[4],active:true}));
- const canteenPrices=[["شاي",15],["قهوة",25],["مياه",10],["عصير",30],["ساندوتش",35],["وجبة",45],["غسيل",40]].map(x=>({item:x[0],price:x[1],active:true}));
- return {patients,payments,canteenTransactions,canteenDeposits,gradePrices,canteenPrices};
+ const canteenPrices=[...productPrices.map(x=>({item:x[0],price:x[1],active:true,category:"canteen"})),...cigarettePrices.map(x=>({item:x[0],price:x[1],active:true,category:"cigarettes",excludedFromTenItemCount:true}))];
+ return {patients,payments,canteenTransactions,canteenDeposits,expenseEntries,gradePrices,canteenPrices};
 };
 window.getResidenceDemoSeed=()=>{
  const bundle=window.buildResidenceDemoBundle();
@@ -790,14 +872,15 @@ window.getResidenceDemoSeed=()=>{
   referralDoctors:referralDoctors.map(d=>({doctorId:d.id,name:d.name,commissionRate:d.rate})),
   receptionDoctors:receptionDoctors.map(d=>({doctorId:d.id,name:d.name,caseFee:unifiedReceptionFee})),
   patients:bundle.patients,
-  stays:bundle.patients.map(p=>({patientId:p.id,patientCode:p.code,admissionDate:p.admissionDate,dischargeDate:p.dischargeDate||null,grade:p.grade,stayTotal:p.stayTotal,status:p.status})),
+  stays:bundle.patients.map(p=>({patientId:p.id,patientCode:p.code,admissionDate:p.admissionDate,dischargeDate:p.dischargeDate||null,grade:p.grade,stayTotal:p.stayTotal,status:p.status,department:p.department,ward:p.ward})),
   payments:bundle.payments,
   canteenTransactions:bundle.canteenTransactions,
   canteenDeposits:bundle.canteenDeposits,
+  expenseEntries:bundle.expenseEntries,
   gradePrices:bundle.gradePrices,
   canteenPrices:bundle.canteenPrices,
-  discounts:bundle.patients.filter(p=>p.discountPct>0).map(p=>({patientId:p.id,referralDoctorId:p.ref,discountPercent:p.discountPct,discountAmount:p.stayTotal*p.discountPct/100,status:"test_approved"})),
-  referralCommissions:bundle.patients.map(p=>{const d=referralDoctors.find(x=>x.id===p.ref);const gross=p.paidResidence*(d?.rate||0)/100;const discount=p.stayTotal*p.discountPct/100;return{patientId:p.id,doctorId:p.ref,paidResidence:p.paidResidence,rate:d?.rate||0,grossCommission:gross,patientDiscount:discount,netCommission:gross-discount}}),
+  discounts:[],
+  referralCommissions:bundle.patients.filter(p=>p.ref).map(p=>{const d=referralDoctors.find(x=>x.id===p.ref);const gross=p.paidResidence*(d?.rate||0)/100;return{patientId:p.id,doctorId:p.ref,paidResidence:p.paidResidence,rate:d?.rate||0,grossCommission:gross,patientDiscount:0,netCommission:gross};}),
   receptionCommissions:bundle.patients.map(p=>({patientId:p.id,doctorId:p.rec,caseFee:unifiedReceptionFee}))
  };
 };
