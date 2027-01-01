@@ -1691,7 +1691,9 @@ async function initializeResidenceDemoScenario(){
  const durationDays=p=>p.status==="discharged"?(dayNumber(p.dischargeDate)-dayNumber(p.admissionDate))/86400000+1:(dayNumber("2027-01-01")-dayNumber(p.admissionDate))/86400000+1;
  const gradePrices=new Map(seed.gradePrices.map(row=>[row.grade,{weekly:Number(row.weeklyPrice),daily:Number(row.dailyPrice)}]));
  const paidByPatient=new Map(),depositsByPatient=new Map(),spendByPatient=new Map();
+ const insurancePaidByPatient=new Map();
  seed.payments.forEach(row=>paidByPatient.set(row.patientCode,(paidByPatient.get(row.patientCode)||0)+Number(row.amount||0)));
+ seed.insuranceTransactions.forEach(row=>insurancePaidByPatient.set(row.patientCode,(insurancePaidByPatient.get(row.patientCode)||0)+Number(row.amount||0)));
  seed.canteenDeposits.forEach(row=>depositsByPatient.set(row.patientCode,(depositsByPatient.get(row.patientCode)||0)+Number(row.amount||0)));
  [...seed.canteenTransactions,...seed.expenseEntries].forEach(row=>spendByPatient.set(row.patientCode,(spendByPatient.get(row.patientCode)||0)+Number(row.amount||0)));
  const residentGradeCounts={male:new Set(residents.filter(p=>p.department==="رجال").map(p=>p.grade)).size,women:new Set(residents.filter(p=>p.department==="حريم").map(p=>p.grade)).size};
@@ -1733,6 +1735,7 @@ async function initializeResidenceDemoScenario(){
   const parsedGender=Number(id[12])%2?"ذكر":"أنثى";
   return parsedBirth!==birth||expectedAge!==Number(p.age)||parsedGender!==p.gender;
  });
+ const insuranceMismatches=seed.patients.filter(patient=>{const deposited=insurancePaidByPatient.get(patient.code)||0;const expected=patient.insurancePaid?Number(patient.insurancePaidAmount||patient.insuranceAmount||0):0;return Math.abs(deposited-expected)>0.01;});
  const badTransactionMath=seed.canteenTransactions.some(row=>{
   const sum=(row.items||[]).reduce((total,item)=>total+Number(item.quantity||0)*Number(item.unitPrice||0),0);
   return Math.abs(sum-Number(row.amount||0))>0.01;
@@ -1749,6 +1752,7 @@ async function initializeResidenceDemoScenario(){
  if(residentGradeCounts.male!==4||residentGradeCounts.women!==3)errors.push("درجات الإقامة غير موزعة على جميع الدرجات المتاحة");
  if(graduateCounts.residencePaymentMismatches||graduateCounts.canteenShortfalls||graduateCounts.canteenBalanceMismatches)errors.push("يوجد عدم تطابق في تسويات الخريجين");
  if(identityMismatches.length)errors.push("بيانات الرقم القومي أو الميلاد أو السن أو النوع أو الضامن غير متطابقة");
+ if(insuranceMismatches.length)errors.push("حركات التأمين لا تطابق قيمة التأمين المسددة في بعض الملفات");
  if(badTransactionMath)errors.push("قيمة بعض مسحوبات الكانتين لا تساوي الكمية × سعر الوحدة");
  if(!allHaveMedicine||!allHaveOtherExpense||!allHaveCigarettes)errors.push("بعض الملفات ينقصها دواء أو سجائر أو مصروف آخر");
  if(seed.canteenPrices.filter(x=>x.category==="canteen").length!==10||seed.canteenPrices.filter(x=>x.category==="cigarettes").length!==3)errors.push("قائمة أسعار الكانتين يجب أن تحتوي 10 أصناف و3 أنواع سجائر");
@@ -1819,7 +1823,7 @@ async function initializeResidenceDemoScenario(){
   cigaretteItems:seed.canteenPrices.filter(x=>x.category==="cigarettes").length,
   graduateResidencePaymentMismatches:graduateCounts.residencePaymentMismatches,
   graduateCanteenShortfalls:graduateCounts.canteenShortfalls,
-  identityDataMismatches:identityMismatches.length
+  identityDataMismatches:identityMismatches.length,insuranceMismatches:insuranceMismatches.length
  };
  await setDoc(markerRef,{...stats,createdBy:authenticatedOwner.uid,createdAt:serverTimestamp()});
  await loadResidencePatients();
