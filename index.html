@@ -838,8 +838,10 @@ async function register(){
  const stay=Number(document.getElementById("initialStay").value||0);
  const canteen=Number(document.getElementById("initialCanteen").value||0);
  const insurancePaid=document.getElementById("depositPaid").checked;
- const insuranceAmount=insurancePaid?Number(document.getElementById("initialInsuranceAmount").value||0):0;
+ const configuredInsuranceAmount=Number(document.getElementById("initialInsuranceAmount").value||3000);
+ const insuranceAmount=insurancePaid?configuredInsuranceAmount:0;
  if([stay,canteen,insuranceAmount].some(value=>!Number.isFinite(value)||value<0)){alert("المبالغ يجب أن تكون أرقامًا صحيحة غير سالبة.");return;}
+ if(!Number.isFinite(configuredInsuranceAmount)||configuredInsuranceAmount<=0){alert("قيمة التأمين المحددة يجب أن تكون أكبر من صفر.");return;}
  if(insurancePaid&&insuranceAmount<=0){alert("أدخل قيمة تأمين أكبر من صفر أو ألغِ اختيار تم دفع التأمين.");return;}
  const stayMethod=document.getElementById("initialStayMethod").value==="رقمي"?"digital":"cash";
  const canteenMethod=document.getElementById("initialCanteenMethod").value==="رقمي"?"digital":"cash";
@@ -866,7 +868,7 @@ async function register(){
   department:document.getElementById("dept").value,grade:gradeText,gradeCode,ward:document.getElementById("ward").value,room:document.getElementById("room").value.trim(),
   admissionDate:document.getElementById("newAdmission").value,referringDoctor:referralDoctor?.name||externalDoctor,receivingDoctor:receptionDoctor.name,externalDoctor,
   referralDoctorId,receptionDoctorId,ref:referralDoctorId,rec:receptionDoctorId,
-  insuranceAmount:3000,insurancePaid,insurancePaidAmount:insurancePaid?insuranceAmount:0,
+  insuranceAmount:configuredInsuranceAmount,insurancePaid,insurancePaidAmount:insurancePaid?insuranceAmount:0,
   initialStayPayment:{amount:stay,method:stayMethod,receiptNumber:stayReceipt},
   initialCanteenDeposit:{amount:canteen,method:canteenMethod,receiptNumber:canteenReceipt},
   initialInsurancePayment:{amount:insuranceAmount,method:insuranceMethod,receiptNumber:insuranceReceipt},
@@ -1701,7 +1703,7 @@ function showApp(isSignedIn){
  logoutButton.style.display = isSignedIn ? "inline-block" : "none";
 }
 async function initializeResidenceDemoScenario(){
- const markerId="residence-scenario-2027-01-01-v7";
+ const markerId="residence-scenario-2027-01-01-v8";
  const markerRef=doc(db,"demo_test_batches",markerId);
  const markerSnap=await getDoc(markerRef);
  if(markerSnap.exists()&&markerSnap.data().status==="completed"){
