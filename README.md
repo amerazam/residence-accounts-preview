@@ -12,7 +12,7 @@ Static Arabic residence-account application hosted from GitHub Pages.
 ## Demo data model
 Patient files and financial activity are stored in collections prefixed with `demo_`. The scenario initializer currently builds 25 residents and 50 discharged patients, together with the associated payment, canteen, expense and price records.
 
-The initializer currently uses version marker `residence-scenario-2027-01-01-v8` in `demo_test_batches`. Changing the scenario requires a new marker version. The initializer replaces the designated demo and legacy demo datasets after checking that legacy records are explicitly marked `demoOnly: true`.
+The initializer currently uses version marker `residence-scenario-2027-01-01-v10` in `demo_test_batches`. Changing the scenario requires a new marker version. Per the project owner's explicit instruction, all existing patient and financial records in this project are demo data; the initializer may replace the designated demo and legacy collections. It validates the complete replacement scenario before deleting any current records.
 
 ## Firestore security
 `firestore.rules` contains the owner-only staging policy used as the project rules baseline. It is version-controlled for review; **this repository does not deploy Firestore Security Rules**. Verify the active rules in Firebase Console before relying on them or deploying a rules change.
@@ -33,11 +33,13 @@ The Pages deployment serves the root `index.html`. Updating the repository does 
 
 
 ## Latest maintenance note
-- Demo scenario v5 adds preflight validation before deleting/replacing demo records.
+- Demo scenario v9 validates insurance deposits and refunds separately; residents retain their insurance balance and discharged patients have a zero insurance balance after refund.
 - Graduate read-only behavior is enforced in the page and financial write functions.
 - Discharge uses a Firestore transaction for the patient status, settlement record, receipts/refunds and audit event.
 - Medical early discharge requires an explicit owner-side exception selection and a reason.
 - Firestore rules remain a repository baseline only; they are not deployed automatically by GitHub Pages.
 - Demo scenario v6 uses gender-consistent names and explicit medical-discharge selection.
 
-- Demo scenario v8 gives every patient a stable linked stay document, keeps insurance deposits/refunds as a separate ledger, and validates insurance totals before reseeding.
+- Demo scenario v10 stores deterministic item order for the ten regular canteen items and three cigarette types.
+- Doctor catalogs and reception fees are stored in Firestore and reloaded on sign-in.
+- The canteen administration screen and daily withdrawal screen use the same Firestore price catalog.
