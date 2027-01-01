@@ -1058,18 +1058,25 @@ window.completeResidenceDischarge=async function(patient,payload){
  const insuranceReceipt=payload.insuranceRefund>0?doc(collection(db,"demo_insurance_transactions")):null;
  const medicalRefund=payload.medicalException&&payload.residenceRefund>0?doc(collection(db,"demo_payments")):null;
  const common={patientId:patient.id||patient.patientId||"",patientDocumentId:patient.id||patient.patientId||"",patientCode:patient.code,patientName:patient.fullName||patient.name||"",demoOnly:true,exitSettlementId:settlementRef.id};
+ const settlementData={
+  patientCode:patient.code,patientId:common.patientId,patientDocumentId:common.patientDocumentId,
+  dischargeDate:payload.dischargeDate,medicalException:Boolean(payload.medicalException),medicalReason:payload.medicalReason||"",
+  stayTotal:payload.stayTotal,stayPaidPreviously:payload.stayPaid,stayAmount:payload.stayAmount,stayMethod:payload.stayMethod,residenceRefund:payload.residenceRefund,medicalRefundMethod:payload.medicalRefundMethod,
+  canteenTotal:payload.canteenTotal,canteenDepositedPreviously:payload.canteenDeposited,canteenSpent:payload.canteenSpent,canteenAmount:payload.canteenAmount,canteenMethod:payload.canteenMethod,
+  insuranceHeld:payload.insuranceHeld,insuranceRefund:payload.insuranceRefund,insuranceMethod:payload.insuranceMethod
+ };
  await runTransaction(db,async tx=>{
   const [currentSnap,settlementSnap]=await Promise.all([tx.get(patientRef),tx.get(settlementRef)]);
   if(!currentSnap.exists())throw new Error("ملف المريض غير موجود في قاعدة البيانات.");
   if(settlementSnap.exists()||currentSnap.data().status==="discharged")throw new Error("تم إثبات خروج هذا المريض من قبل.");
   if(String(currentSnap.data().code||"")!==String(patient.code))throw new Error("كود المريض لا يطابق المستند المطلوب تحديثه.");
-  const update={status:"discharged",dischargeDate:payload.dischargeDate,dischargedAt:serverTimestamp(),dischargedBy:authenticatedOwner.uid,medicalExitException:Boolean(payload.medicalException),medicalExitReason:payload.medicalReason||"",exitSettlementId:settlementRef.id,exitSettlement:{...payload,confirmedBy:authenticatedOwner.uid,confirmedAt:serverTimestamp()}};
+  const update={status:"discharged",dischargeDate:payload.dischargeDate,dischargedAt:serverTimestamp(),dischargedBy:authenticatedOwner.uid,medicalExitException:Boolean(payload.medicalException),medicalExitReason:payload.medicalReason||"",exitSettlementId:settlementRef.id,exitSettlement:{...settlementData,confirmedBy:authenticatedOwner.uid,confirmedAt:serverTimestamp()}};
   tx.set(patientRef,update,{merge:true});
   if(stayReceipt)tx.set(stayReceipt,{...common,amount:payload.stayAmount,paymentDate:payload.dischargeDate,method:payload.stayMethod,note:"دفعة تسوية إقامة عند الخروج",transactionType:"settlement",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
   if(canteenReceipt)tx.set(canteenReceipt,{...common,amount:payload.canteenAmount,depositDate:payload.dischargeDate,method:payload.canteenMethod,note:"تسوية / شحن رصيد الكانتين عند الخروج",transactionType:"settlement",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
   if(medicalRefund)tx.set(medicalRefund,{...common,amount:-payload.residenceRefund,paymentDate:payload.dischargeDate,method:payload.medicalRefundMethod,note:"رد كامل دفعات الإقامة — استثناء خروج طبي عضوي",transactionType:"refund",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
   if(insuranceReceipt)tx.set(insuranceReceipt,{...common,amount:payload.insuranceRefund,transactionDate:payload.dischargeDate,method:payload.insuranceMethod,transactionType:"insurance_refund",note:"رد التأمين عند الخروج",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
-  tx.set(settlementRef,{...common,...payload,status:"completed",patientFirestoreDocId:patient.firestoreDocId,patientCollection,confirmedBy:authenticatedOwner.uid,confirmedAt:serverTimestamp()});
+  tx.set(settlementRef,{...common,...settlementData,status:"completed",patientFirestoreDocId:patient.firestoreDocId,patientCollection,confirmedBy:authenticatedOwner.uid,confirmedAt:serverTimestamp()});
   tx.set(auditRef,{action:"patient_discharged",entityType:"patient",entityId:patient.firestoreDocId,patientCode:patient.code,patientId:common.patientId,dischargeDate:payload.dischargeDate,medicalException:Boolean(payload.medicalException),medicalReason:payload.medicalReason||"",residencePaidNow:payload.stayAmount,residenceRefund:payload.residenceRefund,canteenPaidNow:payload.canteenAmount,insuranceRefund:payload.insuranceRefund,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()});
  });
  return {settlementId:settlementRef.id,dischargeDate:payload.dischargeDate};
