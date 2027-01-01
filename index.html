@@ -1401,21 +1401,25 @@ onAuthStateChanged(auth, async user => {
     const profile = profileSnap.exists() ? profileSnap.data() : null;
     if(profile && profile.active === true && profile.role === "owner"){
       authenticatedOwner = user;
-      message.textContent = "";
-      showApp(true);
-      document.querySelectorAll("section").forEach(section => section.classList.remove("active"));
-      const managerHome = document.getElementById("managerStayPrices");
-      if (managerHome) managerHome.classList.add("active");
-      window.scrollTo(0,0);
+      // Keep the workspace unavailable until the initial patient, price, and finance reads finish.
+      // This prevents opening a patient while loadResidencePatients is still replacing ledger arrays.
+      showApp(false);
+      message.textContent = "جارٍ تحميل المرضى والحسابات المالية...";
       try {
         const scenario=await initializeResidenceDemoScenario();
-        if(scenario.alreadyCurrent) message.textContent="بيانات السيناريو التجريبي محدثة وتم تحميلها.";
-        else message.textContent="تم تجهيز السيناريو التجريبي الجديد بنجاح.";
-
+        document.querySelectorAll("section").forEach(section => section.classList.remove("active"));
+        const managerHome = document.getElementById("managerStayPrices");
+        if (managerHome) managerHome.classList.add("active");
+        window.scrollTo(0,0);
+        showApp(true);
+        if(scenario.alreadyCurrent) message.textContent="بيانات السيناريو التجريبي محدثة وتم تحميل الحسابات المالية.";
+        else message.textContent="تم تجهيز السيناريو التجريبي الجديد وتحميل الحسابات المالية.";
       }
       catch(loadError) {
         if(typeof window.clearResidencePatients === "function") window.clearResidencePatients();
-        message.textContent = "تم تسجيل الدخول، لكن تعذر تحميل ملفات المرضى من قاعدة البيانات: " + (loadError?.message || "خطأ غير معروف");
+        authenticatedOwner = null;
+        showApp(false);
+        message.textContent = "تم تسجيل الدخول، لكن تعذر تحميل ملفات المرضى والحسابات المالية: " + (loadError?.message || "خطأ غير معروف");
       }
     } else {
       showApp(false);
