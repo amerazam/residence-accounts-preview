@@ -341,7 +341,7 @@ function validateExit(){
  const stayReceipt=document.getElementById("exitStayReceipt")?.value.trim()||"",canteenReceipt=document.getElementById("exitCanteenReceipt")?.value.trim()||"",insuranceReceipt=document.getElementById("exitInsuranceReceipt")?.value.trim()||"",medicalRefundReceipt=document.getElementById("exitMedicalRefundReceipt")?.value.trim()||"";
  const electronic=(method,amount,receipt)=>amount>0&&method!=="cash"&&!receipt;
  if(electronic(stayMethod,stayNow,stayReceipt)||electronic(canteenMethod,canteenNow,canteenReceipt)||electronic(insuranceMethod,insuranceRefund,insuranceReceipt)||electronic(medicalRefundMethod,medicalException?stayPaid:0,medicalRefundReceipt)){out.textContent="أدخل رقم الإيصال أو المعاملة لكل عملية غير نقدية.";return {valid:false};}
- return {valid:true,patient,exitDate,dischargeDate:exitDate,medicalException,medicalReason:reason,stayTotal,stayPaid,stayAmount:stayNow,stayMethod,stayReceipt,residenceRefund:medicalException?stayPaid:0,medicalRefundMethod,medicalRefundReceipt,canteenTotal,canteenDeposited,canteenSpent,canteenAmount:canteenNow,canteenMethod,canteenReceipt,insuranceHeld,insuranceRefund,insuranceMethod,insuranceReceipt};
+ return {valid:true,patient,exitDate,dischargeDate:exitDate,ledgerVersion:Number(patient.financialLedgerVersion||0),medicalException,medicalReason:reason,stayTotal,stayPaid,stayAmount:stayNow,stayMethod,stayReceipt,residenceRefund:medicalException?stayPaid:0,medicalRefundMethod,medicalRefundReceipt,canteenTotal,canteenDeposited,canteenSpent,canteenAmount:canteenNow,canteenMethod,canteenReceipt,insuranceHeld,insuranceRefund,insuranceMethod,insuranceReceipt};
 }
 async function confirmExit(){
  const button=document.querySelector("#exit .footer-actions button");
@@ -1909,8 +1909,28 @@ window.refreshPatientFinancialLedgerInternal = async function(patient,generation
   const demoNames=["demo_payments","demo_canteen_deposits","demo_canteen_transactions","demo_expense_entries","demo_insurance_transactions"];
   const liveNames=["payments","canteen_deposits","canteen_transactions","patient_expense_entries","insurance_transactions"];
   const allNames=[...demoNames,...liveNames];
-  const results=await Promise.allSettled(allNames.map(name=>getDocs(collection(db,name))));
+  const patientCollection=patient.storageCollection||(patient.demoOnly?"demo_patients":"patients");
+  const patientDocumentId=patient.firestoreDocId||patient.id||patient.documentId;
+  if(!patientDocumentId)throw new Error("تعذر تحديد مستند المريض لتحديث الحسابات.");
+  const patientRef=doc(db,patientCollection,patientDocumentId);
+  const [patientSnapshot,results]=await Promise.all([
+   getDoc(patientRef),
+   Promise.allSettled(allNames.map(name=>getDocs(collection(db,name))))
+  ]);
+  if(!patientSnapshot.exists()||String(patientSnapshot.data().code||"")!==String(patient.code||""))throw new Error("ملف المريض غير موجود أو لا يطابق الكود.");
   if(!authenticatedOwner)return;
+  const currentPatientData=patientSnapshot.data();
+  Object.assign(patient,{
+   firestoreDocId:patientDocumentId,id:patientDocumentId,storageCollection:patientCollection,
+   financialLedgerVersion:Number(currentPatientData.financialLedgerVersion||0),
+   status:currentPatientData.status==="graduated"?"discharged":(currentPatientData.status||patient.status),
+   dischargeDate:currentPatientData.dischargeDate||patient.dischargeDate||"",
+   canteenAgreement:currentPatientData.canteenAgreement||patient.canteenAgreement||{},
+   insurancePaid:currentPatientData.insurancePaid??patient.insurancePaid,
+   insurancePaidAmount:currentPatientData.insurancePaidAmount??patient.insurancePaidAmount,
+   insuranceAmount:currentPatientData.insuranceAmount??patient.insuranceAmount,
+   stayDocumentId:currentPatientData.stayDocumentId||patient.stayDocumentId
+  });
   if(window.currentFinancialPatient&&String(window.currentFinancialPatient.code||"")!==String(patient.code||""))return;
   const refreshKey=String(patient.id||patient.patientId||patient.code||"unknown");
   if(generation!==window._patientLedgerRefreshGeneration.get(refreshKey))return;
