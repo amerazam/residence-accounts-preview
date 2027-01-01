@@ -53,6 +53,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 #patientEditDialog .dialog-actions{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid #e3e9e4}
 #patientEditDialog .dialog-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 @media(max-width:560px){#patientEditDialog .dialog-grid{grid-template-columns:1fr}}
+#financeLedgerLoadStatus{display:none!important}
 </style></head>
 <body>
 <div id="authGate">
@@ -1354,30 +1355,31 @@ window.completeResidenceDischarge=async function(patient,payload){
   canteenTotal:payload.canteenTotal,canteenDepositedPreviously:payload.canteenDeposited,canteenSpent:payload.canteenSpent,canteenAmount:payload.canteenAmount,canteenMethod:payload.canteenMethod,canteenReceipt:payload.canteenReceipt,
   insuranceHeld:payload.insuranceHeld,insuranceRefund:payload.insuranceRefund,insuranceMethod:payload.insuranceMethod,insuranceReceipt:payload.insuranceReceipt
  };
+ const [ledgerSnaps,insuranceSnaps,insuranceReceiptLegacySnap,insuranceReceiptQuerySnapsOutside,stayLookupSnap,gradePriceMatches]=await Promise.all([
+  Promise.all(ledgerQueries.map(ref=>getDocs(ref))),
+  Promise.all(insuranceIdentityQueries.map(ref=>getDocs(ref))),
+  insuranceReceiptLegacyScan?getDocs(insuranceReceiptLegacyScan):Promise.resolve(null),
+  Promise.all(insuranceReceiptQueries.map(ref=>getDocs(ref))),
+  stayRef?Promise.resolve(null):getDocs(stayLookupQuery),
+  getDocs(query(collection(db,isDemo?"demo_grade_prices":"grade_prices"),where("grade","==",String(patient.grade||""))))
+ ]);
+ const resolvedStayRef=stayRef||(stayLookupSnap?.docs?.length===1?stayLookupSnap.docs[0].ref:null);
+ const stayFound=stayRef?true:Boolean(stayLookupSnap?.docs?.length===1);
+ const insuranceReceiptRegistryRead=insuranceReceiptRegistryRef;
+ const legacyReceiptAlreadyUsed=insuranceReceiptLegacySnap?.docs?.some(item=>String(item.data().receiptNumberNormalized||item.data().receiptNumber||"").trim().toUpperCase()===insuranceReceiptValue.toUpperCase());
  await runTransaction(db,async tx=>{
-  const insuranceReceiptReads=[...(insuranceReceiptRegistryRef?[insuranceReceiptRegistryRef]:[]),...(insuranceReceiptLegacyScan?[insuranceReceiptLegacyScan]:[]),...insuranceReceiptQueries];
-  const readRefs=[...ledgerQueries,...insuranceIdentityQueries,...insuranceReceiptReads];
   const primaryReads=await Promise.all([
-   tx.get(patientRef),tx.get(settlementRef),stayRef?tx.get(stayRef):tx.get(stayLookupQuery),
-   ...readRefs.map(ref=>tx.get(ref))
+   tx.get(patientRef),tx.get(settlementRef),
+   stayRef?tx.get(stayRef):Promise.resolve(null),
+   insuranceReceiptRegistryRead?tx.get(insuranceReceiptRegistryRead):Promise.resolve(null),
+   gradePriceMatches.docs[0]?tx.get(gradePriceMatches.docs[0].ref):Promise.resolve(null)
   ]);
-  const currentSnap=primaryReads[0],settlementSnap=primaryReads[1];
-  const stayLookupSnap=primaryReads[2];
-  const resolvedStayRef=stayRef||(stayLookupSnap?.docs?.length===1?stayLookupSnap.docs[0].ref:null);
-  const staySnap=stayRef?stayLookupSnap:(stayLookupSnap?.docs?.length===1?stayLookupSnap.docs[0]:null);
-  const readSnaps=primaryReads.slice(3);
-  const ledgerSnaps=readSnaps.slice(0,ledgerQueries.length);
-  const insuranceSnaps=readSnaps.slice(ledgerQueries.length,ledgerQueries.length+insuranceIdentityQueries.length);
-  const insuranceReceiptSnaps=readSnaps.slice(ledgerQueries.length+insuranceIdentityQueries.length);
-  const insuranceReceiptRegistrySnap=insuranceReceiptRegistryRef?insuranceReceiptSnaps[0]:null;
-  const receiptScanOffset=(insuranceReceiptRegistryRef?1:0);
-  const insuranceReceiptLegacySnap=insuranceReceiptLegacyScan?insuranceReceiptSnaps[receiptScanOffset]:null;
-  const insuranceReceiptQuerySnaps=insuranceReceiptSnaps.slice(receiptScanOffset+(insuranceReceiptLegacyScan?1:0));
+  const currentSnap=primaryReads[0],settlementSnap=primaryReads[1],stayDocSnap=primaryReads[2];
+  const insuranceReceiptRegistrySnap=primaryReads[3],gradePriceSnapshot=primaryReads[4];
+  const insuranceReceiptQuerySnaps=insuranceReceiptQuerySnapsOutside;
   if(!currentSnap.exists())throw new Error("ملف المريض غير موجود في قاعدة البيانات.");
   const patientData=currentSnap.data();
-  const gradePriceQuery=query(collection(db,isDemo?"demo_grade_prices":"grade_prices"),where("grade","==",String(patientData.grade||"")));
-  const gradePriceSnapshot=await tx.get(gradePriceQuery);
-  if(!staySnap?.exists()||!resolvedStayRef)throw new Error("تعذر العثور على سجل إقامة واحد مطابق للمريض؛ لم يتم حفظ الخروج.");
+  if(!stayFound||!resolvedStayRef)throw new Error("تعذر العثور على سجل إقامة واحد مطابق للمريض؛ لم يتم حفظ الخروج.");
   if(!stayRef&&stayLookupSnap.docs.length>1)throw new Error("توجد سجلات إقامة متعددة مرتبطة بالمريض؛ يلزم مراجعتها قبل الخروج.");
   if(currentSnap.data().status!=="admitted")throw new Error("لا يمكن إثبات خروج إلا لملف مريض مقيم حاليًا.");
   const currentLedgerVersion=Number(currentSnap.data().financialLedgerVersion||0);
@@ -1387,8 +1389,8 @@ window.completeResidenceDischarge=async function(patient,payload){
   const admissionDate=String(currentSnap.data().admissionDate||"");
   const dateParts=value=>{const [year,month,day]=String(value||"").split("-").map(Number);return Date.UTC(year,month-1,day);};
   if(!/^\d{4}-\d{2}-\d{2}$/.test(admissionDate)||dateParts(payload.dischargeDate)<dateParts(admissionDate))throw new Error("تاريخ الدخول أو الخروج غير صالح.");
-  if(!gradePriceSnapshot.size)throw new Error("تعذر العثور على جدول أسعار درجة الإقامة الحالية؛ أوقفنا التصفية لحماية الحساب.");
-  const rateRow=gradePriceSnapshot.docs[0].data();
+  if(!gradePriceSnapshot?.exists())throw new Error("تعذر العثور على جدول أسعار درجة الإقامة الحالية؛ أوقفنا التصفية لحماية الحساب.");
+  const rateRow=gradePriceSnapshot.data();
   const weeklyPrices=Array.isArray(rateRow.weeklyPrices)?rateRow.weeklyPrices:[];
   const dailyPrices=Array.isArray(rateRow.dailyPrices)?rateRow.dailyPrices:[];
   const weeklyAt=index=>{const value=Number(weeklyPrices[Math.min(index,19)]??rateRow.weeklyPrice);if(!Number.isFinite(value)||value<=0)throw new Error("جدول سعر الأسبوع غير مكتمل لدرجة الإقامة الحالية.");return value;};
@@ -1399,8 +1401,7 @@ window.completeResidenceDischarge=async function(patient,payload){
   if(!sameMoney(payload.stayTotal,computedStayTotal))throw new Error("تكلفة الإقامة تغيرت أو لا تطابق جدول الأسعار الحالي. أعد فتح التصفية لمراجعة المبلغ الصحيح.");
   const stayDays=Math.floor((dateParts(payload.dischargeDate)-dateParts(admissionDate))/86400000)+1;
   if(payload.medicalException&&stayDays>2)throw new Error("استثناء الخروج الطبي متاح فقط في يوم الدخول أو اليوم التالي.");
-  const legacyReceiptAlreadyUsed=insuranceReceiptLegacySnap?.docs?.some(item=>String(item.data().receiptNumberNormalized||item.data().receiptNumber||"").trim().toUpperCase()===insuranceReceiptValue.toUpperCase());
-  if(insuranceReceiptRegistrySnap?.exists()||legacyReceiptAlreadyUsed||insuranceReceiptQuerySnaps.some(snapshot=>snapshot?.docs?.length))throw new Error("رقم إيصال رد التأمين مستخدم بالفعل. راجع رقم الإيصال قبل اعتماد الخروج.");
+  if(insuranceReceiptRegistrySnap?.exists()||legacyReceiptAlreadyUsed||insuranceReceiptQuerySnapsOutside.some(snapshot=>snapshot?.docs?.length))throw new Error("رقم إيصال رد التأمين مستخدم بالفعل. راجع رقم الإيصال قبل اعتماد الخروج.");
   const ledgerRows=ledgerSnaps.map(snap=>snap.docs.map(item=>item.data()));
   const sum=(rows)=>rows.reduce((total,row)=>total+Number(row.amount||0),0);
   const [stayRows,canteenDepositRows,canteenWithdrawalRows,expenseRows]=ledgerRows;
