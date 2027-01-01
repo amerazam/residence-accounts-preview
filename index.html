@@ -130,7 +130,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <div class="patient-data">
 <div><h4>بيانات المريض</h4><p>الاسم: <b id="patientName">—</b></p><p>كود المريض: <b id="financePatientCode">—</b></p><p>الرقم القومي: <b id="financeNationalId">—</b></p><p>السن: <b id="financeAge">—</b>　 النوع: <b id="financeGender">—</b></p></div>
 <div><h4>الإقامة والأطباء</h4><p>تاريخ الدخول: <b id="financeAdmissionDate">—</b></p><p>القسم والجناح: <b id="financeWard">—</b></p><p>درجة الإقامة: <b id="financeGrade">—</b></p><p>طبيب التحويل: <b id="financeReferringDoctor">—</b></p><p>طبيب الاستقبال: <b id="financeReceivingDoctor">—</b></p></div>
-<div><h4>بيانات الضامن</h4><p>الاسم: <b id="financeGuarantor">—</b></p><p>صلة القرابة: <b id="financeRelationship">—</b></p><p>رقم التليفون: <b id="financePhone">—</b></p></div>
+<div><h4>بيانات الضامن والتأمين</h4><p>الاسم: <b id="financeGuarantor">—</b></p><p>صلة القرابة: <b id="financeRelationship">—</b></p><p>رقم التليفون: <b id="financePhone">—</b></p><p>قيمة التأمين المودع: <b id="financeInsuranceDeposited">—</b></p><p>المبلغ المسترد: <b id="financeInsuranceRefunded">—</b></p><p>رصيد التأمين الحالي: <b id="financeInsuranceBalance">—</b></p></div>
 <div><h4>اتفاق الكانتين</h4><p>السجائر: <b id="financeCigarettes">—</b></p><p>حد الإنفاق اليومي: <b id="financeDailyLimit">—</b></p><p>خدمة الغسيل: <b id="financeLaundry">—</b></p><p>الوجبات: <b id="financeMeals">—</b></p></div></div></div>
 <div class="card" style="margin:12px 0"><h3>تاريخ احتساب الإقامة (للمعاينة)</h3><div class="grid"><label class="field">تاريخ الدخول<input id="admissionDate" type="date"></label><label class="field">احتساب حتى تاريخ<input id="asOfDate" type="date"></label></div><p class="muted">الأسعار الحالية في هذا النموذج تجريبية وليست أسعارًا معتمدة.</p><div class="grid"><div><span class="muted">تكلفة الإقامة أثناء استمرارها</span><div id="runningCost" class="value">—</div><p id="runningDetail" class="muted"></p></div><div><span class="muted">تكلفة الإقامة عند التصفية</span><div id="settlementCost" class="value">—</div><p id="settlementDetail" class="muted"></p></div></div></div><h3>الحسابات المالية حتى اليوم</h3><div class="actions" style="margin:8px 0"><button class="secondary" id="refreshPatientLedgerButton" type="button">تحديث الحسابات المالية</button></div><p id="financeLedgerLoadStatus" class="muted" style="margin:6px 0">لم يتم تحميل الحركات بعد.</p>
 <div class="account-grid">
@@ -571,6 +571,7 @@ async function openPatientByCode(code){
  put('financeGuarantor',patient.guarantorName);
  put('financeRelationship',patient.relationship);
  put('financePhone',patient.phone);
+ window.renderPatientInsuranceAccount?.(patient);
  const agreement=patient.canteenAgreement||{};
  put('financeCigarettes',agreement.cigarettes);
  put('financeDailyLimit',agreement.dailyLimit?money(agreement.dailyLimit)+' يوميًا':'—');
@@ -1390,6 +1391,22 @@ window.getAutomaticLaundryEntries=function(p,existingExpenses=[]){
  }
  return rows;
 };
+window.getPatientInsuranceAccount=function(patient){
+ const matched=(window.residenceInsuranceTransactions||[]).filter(row=>window.isPatientLedgerEntryForPatient?.(row,patient)===true);
+ const deposits=matched.filter(row=>row.transactionType==="insurance_deposit"||row.transactionType==="deposit").reduce((sum,row)=>sum+Math.max(0,Number(row.amount||0)),0);
+ const refunds=matched.filter(row=>row.transactionType==="insurance_refund"||row.transactionType==="refund").reduce((sum,row)=>sum+Math.max(0,Number(row.amount||0)),0);
+ const declared=patient?.insurancePaid?Number(patient.insurancePaidAmount||patient.insuranceAmount||0):0;
+ const deposited=matched.length?deposits:declared;
+ return {transactions:matched,deposited,refunded:refunds,balance:Math.max(0,deposited-refunds)};
+};
+window.renderPatientInsuranceAccount=function(patient){
+ const account=window.getPatientInsuranceAccount?.(patient)||{deposited:0,refunded:0,balance:0};
+ const fmt=value=>Number(value||0).toLocaleString("en-US")+" ج.م";
+ const set=(id,value)=>{const element=document.getElementById(id);if(element)element.textContent=value;};
+ set("financeInsuranceDeposited",fmt(account.deposited));
+ set("financeInsuranceRefunded",fmt(account.refunded));
+ set("financeInsuranceBalance",fmt(account.balance));
+};
 window.getPatientLedgerRows=function(p){
  const match=x=>window.isPatientLedgerEntryForPatient(x,p);
  const stay=(window.residencePaymentEntries||[]).filter(match).map(x=>({date:x.paymentDate,description:x.note||"دفعة إقامة",amount:Number(x.amount||0)}));
@@ -1401,6 +1418,7 @@ window.getPatientLedgerRows=function(p){
  return {stay,canteen:canteen.sort((a,b)=>String(a.date).localeCompare(String(b.date)))};
 };
 window.renderPatientFinancialLedger=function(p){
+ window.renderPatientInsuranceAccount?.(p);
  const rows=window.getPatientLedgerRows(p),fmt=n=>Number(n||0).toLocaleString("en-US")+" ج.م";
  const fill=(id,items,columns)=>{const body=document.getElementById(id);if(!body)return;body.replaceChildren();if(!items.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=columns;td.textContent="لا توجد حركات مسجلة لهذا الملف.";tr.append(td);body.append(tr);return;}items.forEach(x=>{const tr=document.createElement("tr");const values=columns===2?[x.date||"—",fmt(x.amount)]:[x.date||"—",x.description,fmt(x.amount)];values.forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.append(td);});body.append(tr);});};
  fill("financeStayRows",rows.stay.slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))),3);
