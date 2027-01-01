@@ -45,6 +45,14 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 /* Dar Alhayat identity palette: logo brown, leaf green and calm neutrals */
 :root{--green:#4fa66a;--green2:#edf6ef;--blue:#755044;--ink:#302923;--muted:#776e68;--line:#e0d8d2;--bg:#faf9f7;--red:#a34c4c}
 .doctor-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}.doctor-tables{display:grid;grid-template-columns:1fr 1fr;gap:14px}.doctor-tables .card{min-width:0;padding:0;overflow:hidden}.doctor-tables .card-head{background:#f6f8f6}.doctor-table{min-width:640px;font-size:12px}.doctor-table th{background:#f3f5f3;white-space:normal}.doctor-table td{text-align:center}.doctor-table a{color:#286d83;text-decoration:underline;cursor:pointer;font-weight:bold}.reception-fee-setting{padding:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px}.reception-fee-setting input{width:95px}.doctor-modal{display:none;position:fixed;inset:0;background:#20282088;z-index:9998;align-items:center;justify-content:center;padding:18px}.doctor-modal.open{display:flex}.doctor-modal-panel{background:white;border-radius:12px;width:min(1050px,100%);max-height:90vh;overflow:auto;padding:18px;box-shadow:0 15px 50px #0003}.doctor-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:10px}.doctor-modal-head h3{margin:0}.doctor-modal-summary{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}.doctor-modal-summary .notice{margin:0}.doctor-detail-table{min-width:760px;font-size:12px}.doctor-detail-table th{background:#f2f5f3}.doctor-detail-table tfoot td{font-weight:bold;background:#fafafa}.doctor-modal-actions{display:flex;gap:8px;justify-content:flex-start;margin-top:14px}@media(max-width:950px){.doctor-tables{grid-template-columns:1fr}.doctor-summary{grid-template-columns:1fr}.doctor-modal{padding:7px}.doctor-modal-panel{padding:12px;max-height:94vh}}
+
+#patientEditDialog{border:0;border-radius:14px;padding:0;width:min(720px,94vw);max-height:88vh;box-shadow:0 16px 50px rgba(0,0,0,.22);color:#302923}
+#patientEditDialog::backdrop{background:rgba(20,25,22,.48)}
+#patientEditDialog .dialog-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid #e3e9e4}
+#patientEditDialog .dialog-body{padding:18px 20px;overflow:auto}
+#patientEditDialog .dialog-actions{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid #e3e9e4}
+#patientEditDialog .dialog-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:560px){#patientEditDialog .dialog-grid{grid-template-columns:1fr}}
 </style></head>
 <body>
 <div id="authGate">
@@ -126,7 +134,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <section id="finance">
 <div id="financeReadOnlyBanner" class="notice" style="display:none;border-right-color:#a34c4c;background:#fff4f2;color:#873f3f;font-weight:bold">هذه الحالة تم خروجها — الملف المالي للمعاينة فقط، ولا يمكن إجراء أي تعديلات أو إضافة معاملات.</div>
 <div class="fin-title"><div><h2>الملف المالي للمريض — إدارة حسابات الإقامة والكانتين</h2><div class="meta">الرئيسية / الاستقبال / الملف المالي للمريض (الشاشة 4)</div></div><div class="meta">الكود: <b id="patientCode">—</b>　|　درجة الإقامة: <b id="patientGrade">—</b>　|　حالة الحساب: <b id="financeStatus">نشط</b>　<span id="financeStatusNote" style="color:#39815e">● مقيم حاليًا</span></div></div>
-<div class="card patient-card"><div class="card-head"><h3>▤ بطاقة بيانات المريض والضامن والاتفاق</h3><button class="secondary" onclick="alert('التعديل التجريبي غير متصل بقاعدة بيانات')">✎ تعديل البيانات الأساسية والكانتين</button></div>
+<div class="card patient-card"><div class="card-head"><h3>▤ بطاقة بيانات المريض والضامن والاتفاق</h3><button class="secondary" onclick="openPatientEditDialog()">✎ تعديل البيانات الأساسية والكانتين</button></div>
 <div class="patient-data">
 <div><h4>بيانات المريض</h4><p>الاسم: <b id="patientName">—</b></p><p>كود المريض: <b id="financePatientCode">—</b></p><p>الرقم القومي: <b id="financeNationalId">—</b></p><p>السن: <b id="financeAge">—</b>　 النوع: <b id="financeGender">—</b></p></div>
 <div><h4>الإقامة والأطباء</h4><p>تاريخ الدخول: <b id="financeAdmissionDate">—</b></p><p>القسم والجناح: <b id="financeWard">—</b></p><p>درجة الإقامة: <b id="financeGrade">—</b></p><p>طبيب التحويل: <b id="financeReferringDoctor">—</b></p><p>طبيب الاستقبال: <b id="financeReceivingDoctor">—</b></p></div>
@@ -574,6 +582,48 @@ function draw(a=data){
  document.getElementById('rows').innerHTML=a.map(x=>'<tr><td>'+escapeHtml(x[1])+'</td><td>'+escapeHtml(x[0])+'</td><td>'+escapeHtml(x[5])+'</td><td><button data-code="'+escapeHtml(x[0])+'" onclick="openPatientByCode(this.dataset.code)">فتح الملف</button></td></tr>').join('');
  const count=document.getElementById('patientCount');if(count)count.textContent=a.length+' حالات';
 }
+function openPatientEditDialog(){
+ const patient=selectedPatient||window.currentFinancialPatient;
+ if(!patient){alert("افتح ملف المريض أولًا.");return;}
+ if(patient.status==="discharged"){alert("ملف الخريج للمعاينة فقط ولا يسمح بالتعديل.");return;}
+ const agreement=patient.canteenAgreement||{};
+ const set=(id,value)=>{const element=document.getElementById(id);if(element)element.value=value??"";};
+ set("editGuarantorName",patient.guarantorName);
+ set("editRelationship",patient.relationship);
+ set("editPhone",patient.phone);
+ set("editCigarettes",agreement.cigarettes||"غير مدخن");
+ set("editDailyLimit",Number(agreement.dailyLimit||0));
+ set("editExtraMeals",agreement.extraMeals||"بدون وجبات");
+ set("editLaundry",agreement.laundry==="غسيل"?"غسيل":"لا");
+ const dialog=document.getElementById("patientEditDialog");
+ if(dialog?.showModal)dialog.showModal();else alert("المتصفح لا يدعم نافذة تعديل الملف.");
+}
+async function savePatientProfileEdits(){
+ const patient=selectedPatient||window.currentFinancialPatient,button=document.getElementById("savePatientProfileEdits");
+ if(!patient||patient.status==="discharged"){alert("لا يمكن تعديل هذا الملف.");return;}
+ const agreement=patient.canteenAgreement||{},laundry=document.getElementById("editLaundry").value;
+ const wasLaundry=agreement.laundry==="غسيل",nextLaundry=laundry==="غسيل";
+ const laundryStartDate=nextLaundry?(wasLaundry?(agreement.laundryStartDate||patient.admissionDate||localDateValue()):localDateValue()):"";
+ const payload={
+  guarantorName:document.getElementById("editGuarantorName").value.trim(),
+  relationship:document.getElementById("editRelationship").value.trim(),
+  phone:document.getElementById("editPhone").value.trim(),
+  canteenAgreement:{...agreement,cigarettes:document.getElementById("editCigarettes").value,dailyLimit:Number(document.getElementById("editDailyLimit").value||0),extraMeals:document.getElementById("editExtraMeals").value,laundry,laundryStartDate}
+ };
+ if(button){button.disabled=true;button.textContent="جارٍ الحفظ...";}
+ try{
+  if(typeof window.updateResidencePatientProfile!=="function")throw new Error("خدمة تعديل بيانات المريض غير متاحة.");
+  await window.updateResidencePatientProfile(patient,payload);
+  Object.assign(patient,{guarantorName:payload.guarantorName,relationship:payload.relationship,phone:payload.phone,canteenAgreement:payload.canteenAgreement});
+  const put=(id,value)=>{const element=document.getElementById(id);if(element)element.textContent=value||"—";};
+  put("financeGuarantor",patient.guarantorName);put("financeRelationship",patient.relationship);put("financePhone",patient.phone);
+  put("financeCigarettes",payload.canteenAgreement.cigarettes);put("financeDailyLimit",payload.canteenAgreement.dailyLimit.toLocaleString("en-US")+" يوميًا");put("financeLaundry",payload.canteenAgreement.laundry);put("financeMeals",payload.canteenAgreement.extraMeals);
+  document.getElementById("patientEditDialog")?.close();
+  if(window.refreshPatientFinancialLedger)await window.refreshPatientFinancialLedger(patient,{force:true});
+  alert("تم حفظ التعديلات وتسجيلها في سجل المراجعة.");
+ }catch(error){alert("تعذر حفظ التعديلات: "+(error?.code||error?.message||"خطأ غير معروف"));}
+ finally{if(button){button.disabled=false;button.textContent="حفظ التعديلات";}}
+}
 async function openPatientByCode(code){
  dischargedReadOnly=false;
  const patient=patientRecords.find(p=>p.code===code);
@@ -896,7 +946,7 @@ async function register(){
   initialStayPayment:{amount:stay,method:stayMethod,receiptNumber:stayReceipt},
   initialCanteenDeposit:{amount:canteen,method:canteenMethod,receiptNumber:canteenReceipt},
   initialInsurancePayment:{amount:insuranceAmount,method:insuranceMethod,receiptNumber:insuranceReceipt},
-  canteenAgreement:{cigarettes:document.getElementById("cigarettes").value,extraMeals:document.getElementById("extraMeals").value,dailyLimit:Number(document.getElementById("dailyLimit").value||0),laundry:document.getElementById("laundry").value}
+  canteenAgreement:{cigarettes:document.getElementById("cigarettes").value,extraMeals:document.getElementById("extraMeals").value,dailyLimit:Number(document.getElementById("dailyLimit").value||0),laundry:document.getElementById("laundry").value,laundryStartDate:document.getElementById("laundry").value==="غسيل"?document.getElementById("newAdmission").value:""}
  };
  const button=document.querySelector("#new .actions button");
  button.disabled=true;button.textContent="جارٍ حفظ الملف والحسابات...";
@@ -1163,7 +1213,7 @@ window.buildResidenceDemoBundle=()=>{
    paidResidence,stayTotal,stayDuration:Math.floor(stayDays/7)+" أسبوع و"+(stayDays%7)+" يوم",
    paid:paidResidence,stay:stayTotal,discountPct:0,
    insuranceAmount:3000,insurancePaid:true,insurancePaidAmount:3000,
-   canteenAgreement:{cigarettes:cigarettePrices[globalIndex%cigarettePrices.length][0],extraMeals:["نعم","لا","وجبة إضافية"][globalIndex%3],dailyLimit:150+(globalIndex%4)*50,laundry:globalIndex%3===0?"غسيل":"لا"},
+   canteenAgreement:{cigarettes:cigarettePrices[globalIndex%cigarettePrices.length][0],extraMeals:["نعم","لا","وجبة إضافية"][globalIndex%3],dailyLimit:150+(globalIndex%4)*50,laundry:globalIndex%3===0?"غسيل":"لا",laundryStartDate:globalIndex%3===0?admissionDate:""},
    demoOnly:true
   };
   return {p,stayDays,stayTotal,paidResidence,isGraduate};
@@ -1530,7 +1580,7 @@ window.isPatientLedgerEntryForPatient=function(x,p){
 window.getAutomaticLaundryEntries=function(p,existingExpenses=[]){
  const agreement=String(p?.canteenAgreement?.laundry||"").trim();
  if(!/^(غسيل|نعم|yes|true|1)$/i.test(agreement))return[];
- const startValue=String(p?.admissionDate||""),endValue=String(p?.dischargeDate||localDateValue());
+ const startValue=String(p?.canteenAgreement?.laundryStartDate||p?.admissionDate||""),endValue=String(p?.dischargeDate||localDateValue());
  if(!/^\d{4}-\d{2}-\d{2}$/.test(startValue)||!/^\d{4}-\d{2}-\d{2}$/.test(endValue)||endValue<startValue)return[];
  const recordedDates=new Set(existingExpenses.filter(x=>x.type==="غسيل").map(x=>String(x.transactionDate||"")));
  const start=new Date(startValue+"T12:00:00"),end=new Date(endValue+"T12:00:00"),rows=[];
@@ -1607,6 +1657,25 @@ window.savePatientExpenseEntry=async function(entry){
  batch.set(auditRef,{action:"expense_added",entityType:"patient_expense",entityId:ref.id,patientId:row.patientId,patientCode:entry.patientCode,amount:row.amount,description:entry.type==="أدوية"?"دواء":entry.description,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()});
  await batch.commit();
  return ref.id;
+};
+window.updateResidencePatientProfile=async function(patient,payload){
+ if(!authenticatedOwner)throw new Error("انتهت جلسة المالك.");
+ window.assertResidencePatientEditable?.(patient?.code);
+ if(!patient?.firestoreDocId||!patient?.code)throw new Error("تعذر تحديد ملف المريض.");
+ if(!/^\d{11}$/.test(String(payload.phone||"")))throw new Error("رقم الهاتف يجب أن يتكون من 11 رقمًا.");
+ if(!String(payload.guarantorName||"").trim()||!String(payload.relationship||"").trim())throw new Error("اسم الضامن وصلة القرابة مطلوبان.");
+ const dailyLimit=Number(payload.canteenAgreement?.dailyLimit);
+ if(!Number.isFinite(dailyLimit)||dailyLimit<0)throw new Error("حد الإنفاق اليومي غير صالح.");
+ const patientRef=doc(db,patient.storageCollection||"demo_patients",patient.firestoreDocId);
+ const auditRef=doc(collection(db,"demo_audit_logs"));
+ await runTransaction(db,async tx=>{
+  const snapshot=await tx.get(patientRef);
+  if(!snapshot.exists()||snapshot.data().code!==patient.code)throw new Error("تعذر مطابقة ملف المريض.");
+  if(snapshot.data().status!=="admitted")throw new Error("لا يمكن تعديل ملف خريج.");
+  tx.set(patientRef,{guarantorName:payload.guarantorName,relationship:payload.relationship,phone:payload.phone,canteenAgreement:payload.canteenAgreement,updatedAt:serverTimestamp(),updatedBy:authenticatedOwner.uid},{merge:true});
+  tx.set(auditRef,{action:"patient_profile_updated",entityType:"patient",entityId:patient.firestoreDocId,patientId:patient.id,patientCode:patient.code,changedFields:["guarantorName","relationship","phone","canteenAgreement"],canteenAgreement:payload.canteenAgreement,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()});
+ });
+ return true;
 };
 window.saveResidencePatient = async function(payload){
  if(!authenticatedOwner)throw new Error("انتهت جلسة الدخول. سجّل الدخول مرة أخرى.");
@@ -2072,4 +2141,21 @@ onAuthStateChanged(auth, async user => {
     console.error("Owner profile verification failed:", error);
   }
 });
+
+<dialog id="patientEditDialog" dir="rtl" aria-labelledby="patientEditTitle">
+ <div class="dialog-head"><h3 id="patientEditTitle">تعديل بيانات الضامن واتفاق الكانتين</h3><button type="button" class="secondary" onclick="document.getElementById('patientEditDialog').close()">إغلاق</button></div>
+ <div class="dialog-body">
+  <p class="muted">التعديلات تحفظ مباشرة في ملف المريض وتسجل في سجل المراجعة. بيانات الإقامة الأساسية والدفعات لا تتغير من هذه الشاشة.</p>
+  <div class="dialog-grid">
+   <label class="field">اسم الضامن<input id="editGuarantorName" maxlength="120"></label>
+   <label class="field">صلة القرابة<input id="editRelationship" maxlength="60"></label>
+   <label class="field">رقم التليفون<input id="editPhone" inputmode="numeric" maxlength="11"></label>
+   <label class="field">نوع السجائر<select id="editCigarettes"><option>غير مدخن</option><option>سجائر محلية</option><option>سجائر مستوردة</option><option>سجائر فاخرة</option><option>L&amp;M</option><option>K</option><option>M</option></select></label>
+   <label class="field">حد الإنفاق اليومي (ج.م)<input id="editDailyLimit" type="number" min="0" step="1"></label>
+   <label class="field">الوجبات الإضافية<select id="editExtraMeals"><option>بدون وجبات</option><option>وجبة واحدة</option><option>وجبتان</option><option>نعم</option><option>لا</option><option>وجبة إضافية</option></select></label>
+   <label class="field">خدمة الغسيل<select id="editLaundry"><option value="لا">بدون غسيل</option><option value="غسيل">غسيل</option></select></label>
+  </div>
+ </div>
+ <div class="dialog-actions"><button type="button" class="secondary" onclick="document.getElementById('patientEditDialog').close()">إلغاء</button><button type="button" id="savePatientProfileEdits" onclick="savePatientProfileEdits()">حفظ التعديلات</button></div>
+</dialog>
 </script></body></html>
