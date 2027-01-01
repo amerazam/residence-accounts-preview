@@ -2202,10 +2202,10 @@ async function initializeResidenceDemoScenario(){
   const value=Number(row.amount);
   const method=String(row.method||"").trim().toLowerCase();
   const receipt=String(row.receiptNumberNormalized||row.receiptNumber||"").trim().toUpperCase();
-  if(!patient||!["insurance_deposit","insurance_refund"].includes(type)||!Number.isFinite(value)||value<=0||row.demoOnly===false)return true;
-  if(row.patientDocumentId&&String(row.patientDocumentId)!==String(patient.id))return true;
-  if(row.patientId&&String(row.patientId)!==String(patient.id)&&String(row.patientId)!==String(patient.patientId))return true;
-  if(method&&!["cash","digital","card","bank_transfer","other"].includes(method))return true;
+  if(!patient||!["insurance_deposit","insurance_refund"].includes(type)||!Number.isFinite(value)||value<=0||row.demoOnly!==true)return true;
+  if(String(row.patientDocumentId||"")!==String(patient.id))return true;
+  if(!row.patientId||String(row.patientId)!==String(patient.id)&&String(row.patientId)!==String(patient.patientId))return true;
+  if(!method||!["cash","digital","card","bank_transfer","other"].includes(method))return true;
   if(method&&method!=="cash"&&!receipt)return true;
   if(receipt){
    if(seenInsuranceReceipts.has(receipt))return true;
