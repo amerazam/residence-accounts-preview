@@ -641,7 +641,7 @@ function calculate(){
  const settlementBeforeMinimum=Array.from({length:completed},(_,i)=>weeklyAtSafe(i)).reduce((sum,value)=>sum+value,0)+partial*dailyAtSafe(completed);
  const settlement=Math.max(weeklyAtSafe(0),settlementBeforeMinimum);
  const detailRun='مدة الإقامة: '+days+' يومًا — الأسبوع الجاري رقم '+weekCount+' محسوب كاملًا أثناء استمرار الإقامة.';
- const detailSet=completed+' أسبوع مكتمل'+(partial?' + '+partial+' أيام فعلية من الأسبوع الأخير × '+money(dailyAtSafe(completed)):' — لا توجد أيام زائدة.');
+ const detailSet=days<7?'الحد الأدنى للإقامة أسبوع كامل.':completed+' أسبوع مكتمل'+(partial?' + '+partial+' أيام فعلية من الأسبوع الأخير × '+money(dailyAtSafe(completed)):' — لا توجد أيام زائدة.');
  document.getElementById('runningCost').textContent=money(running);
  document.getElementById('runningDetail').textContent=detailRun;
  document.getElementById('settlementCost').textContent=money(settlement);
