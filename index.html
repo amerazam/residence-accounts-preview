@@ -999,7 +999,7 @@ window.buildResidenceDemoBundle=()=>{
  const dateValue=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
  const addDays=(value,days)=>{const d=new Date(value+"T12:00:00");d.setDate(d.getDate()+days);return dateValue(d);};
  const today="2027-01-01";
- const patients=[],payments=[],canteenTransactions=[],canteenDeposits=[],expenseEntries=[];
+ const patients=[],payments=[],canteenTransactions=[],canteenDeposits=[],expenseEntries=[],insuranceTransactions=[];
  const patientInfo=(index,isGraduate)=>{
   const residentIndex=index;
   let department,ward;
@@ -1064,6 +1064,7 @@ window.buildResidenceDemoBundle=()=>{
   const isGraduate=i>=25;
   const built=buildPatient(i,isGraduate),p=built.p;
   patients.push(p);
+  if(p.insurancePaid&&Number(p.insurancePaidAmount||0)>0)insuranceTransactions.push({patientId:p.id,patientDocumentId:p.id,patientCode:p.code,patientName:p.fullName,amount:Number(p.insurancePaidAmount),transactionDate:p.admissionDate,method:"cash",transactionType:"insurance_deposit",note:"تأمين مسدد عند الدخول",demoOnly:true});
   const paymentParts=isGraduate?3:1+(i%3);
   let paidRemaining=built.paidResidence;
   for(let part=0;part<paymentParts;part++){
@@ -1104,7 +1105,7 @@ window.buildResidenceDemoBundle=()=>{
  }
  const gradePrices=grades.map(g=>({grade:g[0],gradeCode:g[1],weeklyPrice:g[3],dailyPrice:g[4],active:true}));
  const canteenPrices=[...productPrices.map(x=>({item:x[0],price:x[1],active:true,category:"canteen"})),...cigarettePrices.map(x=>({item:x[0],price:x[1],active:true,category:"cigarettes",excludedFromTenItemCount:true}))];
- return {patients,payments,canteenTransactions,canteenDeposits,expenseEntries,gradePrices,canteenPrices};
+ return {patients,payments,canteenTransactions,canteenDeposits,expenseEntries,insuranceTransactions,gradePrices,canteenPrices};
 };
 window.getResidenceDemoSeed=()=>{
  const bundle=window.buildResidenceDemoBundle();
@@ -1117,6 +1118,7 @@ window.getResidenceDemoSeed=()=>{
   canteenTransactions:bundle.canteenTransactions,
   canteenDeposits:bundle.canteenDeposits,
   expenseEntries:bundle.expenseEntries,
+  insuranceTransactions:bundle.insuranceTransactions,
   gradePrices:bundle.gradePrices,
   canteenPrices:bundle.canteenPrices,
   discounts:[],
@@ -1773,6 +1775,7 @@ async function initializeResidenceDemoScenario(){
   demo_canteen_transactions:seed.canteenTransactions,
   demo_canteen_deposits:seed.canteenDeposits,
   demo_expense_entries:seed.expenseEntries,
+  demo_insurance_transactions:seed.insuranceTransactions,
   demo_grade_prices:seed.gradePrices,
   demo_canteen_prices:seed.canteenPrices
  };
@@ -1805,7 +1808,7 @@ async function initializeResidenceDemoScenario(){
   scenarioVersion:markerId,status:"completed",residents:residents.length,graduates:graduates.length,
   malePsych:residentCounts.malePsych,maleRehab:residentCounts.maleRehab,women:residentCounts.women,
   residentsWithoutReferringDoctor:residentCounts.noReferringDoctor,graduatesWithExternalReferral:graduateCounts.referred,
-  payments:seed.payments.length,canteenDeposits:seed.canteenDeposits.length,
+  payments:seed.payments.length,canteenDeposits:seed.canteenDeposits.length,insuranceTransactions:seed.insuranceTransactions.length,
   canteenWithdrawals:seed.canteenTransactions.length,expenseEntries:seed.expenseEntries.length,
   canteenRegularItems:seed.canteenPrices.filter(x=>x.category==="canteen").length,
   cigaretteItems:seed.canteenPrices.filter(x=>x.category==="cigarettes").length,
