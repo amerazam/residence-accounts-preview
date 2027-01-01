@@ -612,6 +612,21 @@ function openDischargedPatientReadOnly(){
 }
 function grades(){let w=document.getElementById('dept').value==='حريم';document.getElementById('grade').innerHTML=(w?['فردي','زوجي','VIP']:['فردي','زوجي','جماعي','VIP']).map(x=>'<option>'+x+'</option>').join('');document.getElementById('ward').innerHTML=(w?['جناح الحريم']:['جناح نفسي','جناح تأهيل']).map(x=>'<option>'+x+'</option>').join('')}
 function dateOnly(s){const [y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)}
+function calculateResidenceCharge(patient,endDate,mode="settlement"){
+ const start=String(patient?.admissionDate||""),end=String(endDate||"");
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||end<start)return {days:0,running:0,settlement:0};
+ const days=Math.floor((dateOnly(end)-dateOnly(start))/86400000)+1;
+ const weeks=Math.ceil(days/7),completed=Math.floor(days/7),partial=days%7;
+ const grade=String(patient?.grade||"").trim(),rates=window.residenceGradePriceMap?.[grade];
+ const weeklyPrices=Array.isArray(rates?.weeklyPrices)?rates.weeklyPrices:[];
+ const dailyPrices=Array.isArray(rates?.dailyPrices)?rates.dailyPrices:[];
+ const weeklyAt=index=>{const value=Number(weeklyPrices[Math.min(index,19)]??rates?.weeklyPrice);return Number.isFinite(value)&&value>0?value:Number(tariffs[0]||0);};
+ const dailyAt=index=>{const value=Number(dailyPrices[Math.min(index,19)]??rates?.dailyPrice);return Number.isFinite(value)&&value>0?value:Number(dailyRate||0);};
+ const running=Array.from({length:weeks},(_,i)=>weeklyAt(i)).reduce((sum,value)=>sum+value,0);
+ const settlementBeforeMinimum=Array.from({length:completed},(_,i)=>weeklyAt(i)).reduce((sum,value)=>sum+value,0)+partial*dailyAt(completed);
+ const settlement=Math.max(weeklyAt(0),settlementBeforeMinimum);
+ return {days,running,settlement:patient?.medicalExitException&&end===patient.dischargeDate?0:settlement,weeklyAt,dailyAt};
+}
 function calculate(){
  const startEl=document.getElementById('admissionDate'),asOfEl=document.getElementById('asOfDate');
  if(!startEl||!asOfEl)return;
@@ -622,26 +637,12 @@ function calculate(){
   const d1=document.getElementById('runningDetail'),d2=document.getElementById('settlementDetail'),d3=document.getElementById('exitDetail');
   if(d1)d1.textContent='أدخل تاريخ الدخول وتاريخ احتساب صحيحين.';if(d2)d2.textContent='';if(d3)d3.textContent='';return;
  }
- const days=Math.floor((dateOnly(end)-dateOnly(start))/86400000)+1;
- const weekCount=Math.ceil(days/7),completed=Math.floor(days/7),partial=days%7;
  const patient=window.currentFinancialPatient||selectedPatient;
- const grade=String(patient?.grade||"").trim();
- const rates=window.residenceGradePriceMap?.[grade];
- const weeklyRate=Number(rates?.weeklyPrice);
- const dailyRateForGrade=Number(rates?.dailyPrice);
- const weeklyPrices=Array.isArray(rates?.weeklyPrices)?rates.weeklyPrices:[];
- const dailyPrices=Array.isArray(rates?.dailyPrices)?rates.dailyPrices:[];
- const weeklyAt=index=>Number(weeklyPrices[Math.min(index,19)]??weeklyRate);
- const dailyAt=index=>Number(dailyPrices[Math.min(index,19)]??dailyRateForGrade);
- const fallbackWeekly=Number.isFinite(weeklyRate)&&weeklyRate>0?weeklyRate:Number(tariffs[0]||0);
- const fallbackDaily=Number.isFinite(dailyRateForGrade)&&dailyRateForGrade>0?dailyRateForGrade:Number(dailyRate||0);
- const weeklyAtSafe=index=>Number.isFinite(weeklyAt(index))&&weeklyAt(index)>0?weeklyAt(index):fallbackWeekly;
- const dailyAtSafe=index=>Number.isFinite(dailyAt(index))&&dailyAt(index)>0?dailyAt(index):fallbackDaily;
- const running=Array.from({length:weekCount},(_,i)=>weeklyAtSafe(i)).reduce((sum,value)=>sum+value,0);
- const settlementBeforeMinimum=Array.from({length:completed},(_,i)=>weeklyAtSafe(i)).reduce((sum,value)=>sum+value,0)+partial*dailyAtSafe(completed);
- const settlement=Math.max(weeklyAtSafe(0),settlementBeforeMinimum);
+ const billing=calculateResidenceCharge(patient,end,"settlement");
+ const {days,running,settlement}=billing;
+ const completed=Math.floor(days/7),partial=days%7;
  const detailRun='مدة الإقامة: '+days+' يومًا — الأسبوع الجاري رقم '+weekCount+' محسوب كاملًا أثناء استمرار الإقامة.';
- const detailSet=days<7?'الحد الأدنى للإقامة أسبوع كامل.':completed+' أسبوع مكتمل'+(partial?' + '+partial+' أيام فعلية من الأسبوع الأخير × '+money(dailyAtSafe(completed)):' — لا توجد أيام زائدة.');
+ const detailSet=days<7?'الحد الأدنى للإقامة أسبوع كامل.':completed+' أسبوع مكتمل'+(partial?' + '+partial+' أيام فعلية من الأسبوع الأخير × '+money(billing.dailyAt?billing.dailyAt(completed):dailyRate):' — لا توجد أيام زائدة.');
  document.getElementById('runningCost').textContent=money(running);
  document.getElementById('runningDetail').textContent=detailRun;
  document.getElementById('settlementCost').textContent=money(settlement);
@@ -1166,18 +1167,8 @@ window.renderPatientFinancialLedger=function(p){
  const paid=rows.stay.reduce((a,x)=>a+Number(x.amount||0),0),deposited=deposits.reduce((a,x)=>a+Number(x.amount||0),0),withdrawn=rows.canteen.filter(x=>!x.deposit).reduce((a,x)=>a+Number(x.amount||0),0);
  const start=String(p.admissionDate||document.getElementById("admissionDate")?.value||"");
  const end=String(document.getElementById("asOfDate")?.value||localDateValue());
- let due=0;
- if(start&&end&&end>=start){
-  const days=Math.floor((dateOnly(end)-dateOnly(start))/86400000)+1;
-  const weeks=Math.ceil(days/7),completed=Math.floor(days/7),partial=days%7;
-  const grade=String(p.grade||"").trim(),rates=window.residenceGradePriceMap?.[grade];
-  const weeklyPrices=Array.isArray(rates?.weeklyPrices)?rates.weeklyPrices:[];
-  const dailyPrices=Array.isArray(rates?.dailyPrices)?rates.dailyPrices:[];
-  const weeklyAt=index=>{const value=Number(weeklyPrices[Math.min(index,19)]??rates?.weeklyPrice);return Number.isFinite(value)&&value>0?value:Number(tariffs[0]||0);};
-  const dailyAt=index=>{const value=Number(dailyPrices[Math.min(index,19)]??rates?.dailyPrice);return Number.isFinite(value)&&value>0?value:Number(dailyRate||0);};
-  if(p.status==="discharged")due=Math.max(weeklyAt(0),Array.from({length:completed},(_,i)=>weeklyAt(i)).reduce((sum,value)=>sum+value,0)+partial*dailyAt(completed));
-  else due=Array.from({length:weeks},(_,i)=>weeklyAt(i)).reduce((sum,value)=>sum+value,0);
- }
+ const billing=calculateResidenceCharge(p,end,p.status==="discharged"?"settlement":"running");
+ const due=billing.days? (p.status==="discharged"?billing.settlement:billing.running):0;
  const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
  set("financeStayDue",fmt(due));set("financeStayPaid",fmt(paid));set("financeStayRemaining",fmt(Math.max(0,due-paid)));
  set("financeCanteenDeposited",fmt(deposited));set("financeCanteenSpent",fmt(withdrawn));set("financeCanteenBalance",fmt(deposited-withdrawn));
