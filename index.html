@@ -1300,10 +1300,12 @@ logoutButton.addEventListener("click", async () => { await signOut(auth); });
 document.getElementById("authPassword").addEventListener("keydown",e=>{if(e.key==="Enter")loginButton.click();});
 
 function showApp(isSignedIn){
-  gate.style.display = isSignedIn ? "none" : "flex";
-  document.querySelector("header").style.display = isSignedIn ? "flex" : "none";
-  document.querySelector("main").style.display = isSignedIn ? "block" : "none";
-  logoutButton.style.display = isSignedIn ? "inline-block" : "nasync function initializeResidenceDemoScenario(){
+ gate.style.display = isSignedIn ? "none" : "flex";
+ document.querySelector("header").style.display = isSignedIn ? "flex" : "none";
+ document.querySelector("main").style.display = isSignedIn ? "block" : "none";
+ logoutButton.style.display = isSignedIn ? "inline-block" : "none";
+}
+async function initializeResidenceDemoScenario(){
  const markerId="residence-scenario-2027-01-01-v1";
  const markerRef=doc(db,"demo_test_batches",markerId);
  const markerSnap=await getDoc(markerRef);
@@ -1311,8 +1313,9 @@ function showApp(isSignedIn){
   await loadResidencePatients();
   return {alreadyCurrent:true};
  }
- const names=demoCollectionNames.slice();
- for(const name of names){
+ // All current records in this project are demo records. The user authorized replacing them.
+ // Delete only the demo_ collections; leave non-demo collections untouched.
+ for(const name of demoCollectionNames){
   const snap=await getDocs(collection(db,name));
   for(let offset=0;offset<snap.docs.length;offset+=400){
    const batch=writeBatch(db);
@@ -1325,6 +1328,7 @@ function showApp(isSignedIn){
  if(seed.patients.length!==75)throw new Error("عدد المرضى المولد غير صحيح: "+seed.patients.length);
  const residents=seed.patients.filter(p=>p.status==="admitted");
  const graduates=seed.patients.filter(p=>p.status==="discharged");
+ const dayNumber=value=>{const [year,month,day]=String(value||"").split("-").map(Number);return Date.UTC(year,month-1,day);};
  const residentCounts={
   malePsych:residents.filter(p=>p.department==="رجال"&&p.ward==="جناح نفسي").length,
   maleRehab:residents.filter(p=>p.department==="رجال"&&p.ward==="جناح تأهيل").length,
@@ -1334,9 +1338,11 @@ function showApp(isSignedIn){
  const graduateCounts={
   total:graduates.length,
   referred:graduates.filter(p=>p.referralDoctorId).length,
-  durationOver13Weeks:graduates.filter(p=>Math.ceil((dateOnly(p.dischargeDate)-dateOnly(p.admissionDate))/86400000+1)>91).length
+  durationOver13Weeks:graduates.filter(p=>(dayNumber(p.dischargeDate)-dayNumber(p.admissionDate))/86400000+1>91).length
  };
- if(residents.length!==25||graduates.length!==50||residentCounts.malePsych!==12||residentCounts.maleRehab!==10||residentCounts.women!==3||residentCounts.noReferringDoctor!==10||graduateCounts.referred!==30||graduateCounts.durationOver13Weeks!==0)throw new Error("بيانات السيناريو لا تطابق الأعداد المطلوبة: "+JSON.stringify({residentCounts,graduateCounts}));
+ if(residents.length!==25||graduates.length!==50||residentCounts.malePsych!==12||residentCounts.maleRehab!==10||residentCounts.women!==3||residentCounts.noReferringDoctor!==10||graduateCounts.referred!==30||graduateCounts.durationOver13Weeks!==0){
+  throw new Error("بيانات السيناريو لا تطابق الأعداد المطلوبة: "+JSON.stringify({residentCounts,graduateCounts}));
+ }
  const groups={
   demo_referral_doctors:seed.referralDoctors,
   demo_reception_doctors:seed.receptionDoctors,
@@ -1365,16 +1371,13 @@ function showApp(isSignedIn){
   payments:seed.payments.length,canteenDeposits:seed.canteenDeposits.length,
   canteenWithdrawals:seed.canteenTransactions.length,expenseEntries:seed.expenseEntries.length,
   canteenRegularItems:seed.canteenPrices.filter(x=>x.category==="canteen").length,
-  cigaretteItems:seed.canteenPrices.filter(x=>x.category==="cigarettes").length,
-  completedAt:new Date().toISOString()
+  cigaretteItems:seed.canteenPrices.filter(x=>x.category==="cigarettes").length
  };
  await setDoc(markerRef,{...stats,createdBy:authenticatedOwner.uid,createdAt:serverTimestamp()});
  await loadResidencePatients();
  const status=document.getElementById("seedDemoStatus");
  if(status)status.textContent="تم تجهيز 25 مريضًا مقيمًا و50 خريجًا وبيانات الحسابات تلقائيًا.";
  return stats;
-}
-gth}};
 }
 onAuthStateChanged(auth, async user => {
   if(!user){ authenticatedOwner = null; showApp(false); return; }
