@@ -2143,7 +2143,8 @@ loginButton.addEventListener("click", async () => {
   try {
     await authPersistenceReady;
     await signInWithEmailAndPassword(auth,email,password);
-    message.textContent = "تم التحقق من بيانات الدخول، جارٍ تحميل صلاحيات المالك...";
+    // onAuthStateChanged owns all post-login status messages; do not overwrite its
+    // Firestore profile-loading or error message when the sign-in promise resolves.
   }
   catch(error){
     const messages = {
