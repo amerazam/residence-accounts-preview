@@ -284,37 +284,106 @@ let dischargedReadOnly=false;
 const tariffs=[5000,4000,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500,3500];
 const dailyRate=600;
 const money=n=>new Intl.NumberFormat('ar-EG').format(n)+' ج.م';
-function confirmExit(){
+function prepareExitForm(){
+ const patient=selectedPatient||window.currentFinancialPatient;
+ const out=document.getElementById("exitValidation");
+ if(!patient){if(out)out.textContent="افتح ملف المريض أولًا.";return;}
+ if(patient.status==="discharged"){if(out)out.textContent="هذا الملف مسجل كخريج ولا يمكن تنفيذ خروج جديد له.";return;}
+ const rows=window.getPatientLedgerRows?.(patient)||{stay:[],canteen:[]};
+ const stayPaid=rows.stay.reduce((sum,row)=>sum+Number(row.amount||0),0);
+ const canteenDeposits=rows.canteen.filter(row=>row.deposit).reduce((sum,row)=>sum+Number(row.amount||0),0);
+ const canteenSpent=rows.canteen.filter(row=>!row.deposit).reduce((sum,row)=>sum+Number(row.amount||0),0);
+ const exitDate=localDateValue();
+ const cost=calculateResidenceCharge(patient,exitDate,"settlement");
+ const insurancePaid=patient.insurancePaid===true||patient.insurancePaid==="true"||Number(patient.insurancePaidAmount||0)>0;
+ const insuranceHeld=insurancePaid?Number(patient.insurancePaidAmount||patient.insuranceAmount||0):0;
+ const fmtDate=value=>value?String(value).split("-").reverse().join("/"):"—";
+ const put=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+ put("exitPatientName",patient.fullName||patient.name||"—");
+ put("exitPatientCode",patient.code||"—");
+ put("exitAdmissionDate",fmtDate(patient.admissionDate));
+ put("exitDate",fmtDate(exitDate));
+ put("exitPatientGrade",(patient.grade||"—")+" ("+(patient.gradeCode||"—")+")");
+ put("exitStayDuration",cost.days+" يومًا");
+ const set=(id,value)=>{const el=document.getElementById(id);if(el)el.value=String(value);};
+ set("exitStayTotal",cost.settlement);
+ set("exitStayPreviouslyPaid",stayPaid);
+ set("exitStayPaid",0);
+ set("exitCanteenTotal",canteenSpent);
+ set("exitCanteenPreviouslyPaid",canteenDeposits);
+ set("exitCanteenPaid",0);
+ set("exitDepositHeld",insuranceHeld);
+ set("exitDeposit",insuranceHeld);
+ ["exitStayTotal","exitStayPreviouslyPaid","exitCanteenTotal","exitCanteenPreviouslyPaid","exitDepositHeld"].forEach(id=>{const el=document.getElementById(id);if(el)el.readOnly=true;});
+ const methodIds=["exitStayMethod","exitCanteenMethod","exitInsuranceMethod","exitMedicalRefundMethod"];
+ methodIds.forEach(id=>{const el=document.getElementById(id);if(el)el.value="cash";});
+ const reason=document.getElementById("medicalExitReason");if(reason)reason.value="";
  validateExit();
- const message=document.getElementById('exitValidation').textContent;
- if(!message.startsWith('الحسابان مستوفيان'))return;
- dischargedReadOnly=true;
- const name=document.getElementById('exitPatientName').textContent;
- const code=document.getElementById('exitPatientCode').textContent;
- const admission=document.getElementById('exitAdmissionDate').textContent;
- const exit=document.getElementById('exitDate').textContent;
- const parseDate=s=>{const p=s.split('/').map(Number);return new Date(p[2],p[1]-1,p[0])};
- const start=parseDate(admission),end=parseDate(exit);
- const days=Math.max(1,Math.floor((end-start)/86400000)+1);
- const duration=Math.floor(days/7)+' أسبوع'+(days%7?' و'+(days%7)+' يوم':'');
- document.getElementById('successPatientName').textContent=name;
- document.getElementById('successPatientCode').textContent=code;
- document.getElementById('successStayDuration').textContent=duration;
- page('exitSuccess');
 }
 function validateExit(){
- const ids=['exitStayTotal','exitStayPreviouslyPaid','exitStayPaid','exitCanteenTotal','exitCanteenPreviouslyPaid','exitCanteenPaid','exitDepositHeld','exitDeposit'];
- const v=ids.map(id=>Number(document.getElementById(id).value||0));
- const out=document.getElementById('exitValidation');
- if(v.some(n=>!Number.isFinite(n)||n<0)){out.textContent='تحقق من المبالغ؛ لا تقبل قيم سالبة.';return}
- const stayDebt=Math.max(0,v[0]-v[1]),canteenDebt=Math.max(0,v[3]-v[4]);
- document.getElementById('exitStayDebt').value=stayDebt;
- document.getElementById('exitCanteenDebt').value=canteenDebt;
- const stayRemaining=Math.max(0,stayDebt-v[2]),canteenRemaining=Math.max(0,canteenDebt-v[5]);
- if(v[7]>v[6]){out.textContent='قيمة التأمين المسترد لا يجوز أن تتجاوز قيمة التأمين المسجلة.';return}
- if(stayRemaining>0||canteenRemaining>0){out.textContent='لا يمكن اعتماد الخروج العادي. المتبقي للإقامة: '+money(stayRemaining)+' — المتبقي للكانتين: '+money(canteenRemaining)+'.';return}
- out.textContent='الحسابان مستوفيان وفق القيم المدخلة تجريبيًا. يلزم تسجيل رد التأمين ثم تقرير الخروج. لا يتم اعتماد الخروج أو حفظ معاملات فعلية قبل ربط قاعدة البيانات والتحقق من الصلاحيات.';
+ const patient=selectedPatient||window.currentFinancialPatient;
+ const out=document.getElementById("exitValidation");
+ if(!patient){out.textContent="افتح ملف المريض أولًا.";return {valid:false};}
+ if(patient.status==="discharged"){out.textContent="هذا المريض مسجل كخريج بالفعل.";return {valid:false};}
+ const exitDate=localDateValue(),billing=calculateResidenceCharge(patient,exitDate,"settlement");
+ if(!billing.days){out.textContent="تاريخ الدخول غير صالح أو يسبق تاريخ الخروج.";return {valid:false};}
+ const rows=window.getPatientLedgerRows?.(patient)||{stay:[],canteen:[]};
+ const stayPaid=rows.stay.reduce((sum,row)=>sum+Number(row.amount||0),0);
+ const canteenDeposited=rows.canteen.filter(row=>row.deposit).reduce((sum,row)=>sum+Number(row.amount||0),0);
+ const canteenSpent=rows.canteen.filter(row=>!row.deposit).reduce((sum,row)=>sum+Number(row.amount||0),0);
+ const insurancePaid=patient.insurancePaid===true||patient.insurancePaid==="true"||Number(patient.insurancePaidAmount||0)>0;
+ const insuranceHeld=insurancePaid?Number(patient.insurancePaidAmount||patient.insuranceAmount||0):0;
+ const reason=document.getElementById("medicalExitReason")?.value.trim()||"";
+ const medicalException=Boolean(reason);
+ if(medicalException&&billing.days>2){out.textContent="استثناء الخروج الطبي المبكر متاح فقط في يوم الدخول أو اليوم التالي.";return {valid:false};}
+ const stayTotal=medicalException?0:billing.settlement;
+ const canteenTotal=canteenSpent;
+ const stayDebt=Math.max(0,stayTotal-stayPaid),canteenDebt=Math.max(0,canteenTotal-canteenDeposited);
+ const set=(id,value)=>{const el=document.getElementById(id);if(el)el.value=String(value);};
+ set("exitStayTotal",stayTotal);set("exitStayPreviouslyPaid",stayPaid);set("exitStayDebt",stayDebt);
+ set("exitCanteenTotal",canteenTotal);set("exitCanteenPreviouslyPaid",canteenDeposited);set("exitCanteenDebt",canteenDebt);
+ set("exitDepositHeld",insuranceHeld);
+ const stayNow=Number(document.getElementById("exitStayPaid")?.value||0);
+ const canteenNow=Number(document.getElementById("exitCanteenPaid")?.value||0);
+ const insuranceRefund=Number(document.getElementById("exitDeposit")?.value||0);
+ if([stayNow,canteenNow,insuranceRefund].some(value=>!Number.isFinite(value)||value<0)){out.textContent="تحقق من المبالغ؛ لا تقبل قيم سالبة أو غير صالحة.";return {valid:false};}
+ if(stayNow>stayDebt||canteenNow>canteenDebt){out.textContent="مبلغ التسوية لا يجوز أن يتجاوز المديونية المستحقة في الحساب نفسه.";return {valid:false};}
+ if(medicalException&&stayNow>0){out.textContent="في الخروج الطبي المبكر تُرد الدفعات السابقة كاملة ولا تُسجل دفعة إقامة جديدة.";return {valid:false};}
+ const stayRemaining=Math.max(0,stayDebt-stayNow),canteenRemaining=Math.max(0,canteenDebt-canteenNow);
+ if(stayRemaining>0||canteenRemaining>0){out.textContent="لا يمكن اعتماد الخروج العادي قبل سداد الحسابين. المتبقي للإقامة: "+money(stayRemaining)+" — المتبقي للكانتين: "+money(canteenRemaining)+".";return {valid:false};}
+ if(Math.abs(insuranceRefund-insuranceHeld)>0.001){out.textContent=insuranceHeld>0?"يجب رد كامل مبلغ التأمين المسدد: "+money(insuranceHeld)+".":"لا يوجد تأمين مسدد لرده.";return {valid:false};}
+ out.textContent=medicalException?"استثناء طبي مبكر مستوفٍ: ستُرد كامل دفعات الإقامة السابقة، ويُسوى الكانتين مستقلًا، ويُرد التأمين.":"الحسابان مستوفيان. عند التأكيد ستُحفظ دفعات التسوية ورد التأمين وإثبات الخروج في قاعدة البيانات.";
+ return {valid:true,patient,exitDate,medicalException,medicalReason:reason,stayTotal,stayPaid,stayAmount:stayNow,stayMethod:document.getElementById("exitStayMethod")?.value||"cash",residenceRefund:medicalException?stayPaid:0,medicalRefundMethod:document.getElementById("exitMedicalRefundMethod")?.value||"cash",canteenTotal,canteenDeposited,canteenSpent,canteenAmount:canteenNow,canteenMethod:document.getElementById("exitCanteenMethod")?.value||"cash",insuranceHeld,insuranceRefund,insuranceMethod:document.getElementById("exitInsuranceMethod")?.value||"cash"};
 }
+async function confirmExit(){
+ const validation=validateExit();
+ if(!validation.valid)return;
+ const button=document.querySelector("#exit .footer-actions button");
+ const oldText=button?.textContent||"تأكيد التصفية وإثبات خروج الحالة";
+ if(button){button.disabled=true;button.textContent="جارٍ حفظ التصفية وإثبات الخروج...";}
+ try{
+  if(typeof window.completeResidenceDischarge!=="function")throw new Error("خدمة تسجيل الخروج غير متاحة.");
+  const saved=await window.completeResidenceDischarge(validation.patient,validation);
+  Object.assign(validation.patient,{status:"discharged",dischargeDate:validation.exitDate,medicalExitException:validation.medicalException,medicalExitReason:validation.medicalReason,exitSettlementId:saved.settlementId});
+  dischargedReadOnly=true;
+  window.setResidencePatients?.(patientRecords);
+  window.renderManagerDischarged?.();
+  if(window.refreshPatientFinancialLedger)await window.refreshPatientFinancialLedger(validation.patient,{force:true});
+  const duration=validation.patient.admissionDate?Math.floor((dateOnly(validation.exitDate)-dateOnly(validation.patient.admissionDate))/86400000)+1:0;
+  const textDuration=Math.floor(duration/7)+" أسبوع"+(duration%7?" و"+(duration%7)+" يوم":"");
+  document.getElementById("successPatientName").textContent=validation.patient.fullName||validation.patient.name||"—";
+  document.getElementById("successPatientCode").textContent=validation.patient.code||"—";
+  document.getElementById("successStayDuration").textContent=textDuration+" ("+duration+" يومًا)";
+  page("exitSuccess");
+ }catch(error){
+  console.error("Discharge transaction failed:",error);
+  outMessage("تعذر حفظ الخروج: "+(error?.code||error?.message||"خطأ غير معروف"));
+ }finally{
+  if(button){button.disabled=false;button.textContent=oldText;}
+ }
+}
+function outMessage(message){const out=document.getElementById("exitValidation");if(out)out.textContent=message;}
+
 function renderCanteen(){
  const body=document.getElementById('canteenRows');if(!body)return;
  const qty=(id)=>'<input type="number" min="0" step="1" id="'+id+'" value="0" aria-label="الكمية">';
