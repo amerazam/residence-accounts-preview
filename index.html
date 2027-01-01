@@ -1311,7 +1311,7 @@ renderDoctors();
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, getDocs, collection, setDoc, writeBatch, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, getDocs, collection, query, where, setDoc, writeBatch, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 const firebaseConfig = {
   apiKey: "AIzaSyAPiJbeA5P1qFJ4rcFFfK8QNWcymfUY-FA",
   authDomain: "dar-alhayat-residence.firebaseapp.com",
@@ -1329,8 +1329,11 @@ window.completeResidenceDischarge=async function(patient,payload){
  if(!patient?.code||!patient?.firestoreDocId)throw new Error("تعذر تحديد مستند المريض الأصلي في قاعدة البيانات.");
  if(!payload?.dischargeDate||!/^\d{4}-\d{2}-\d{2}$/.test(payload.dischargeDate))throw new Error("تاريخ الخروج غير صالح.");
  const patientCollection=patient.storageCollection||"demo_patients";
+ const isDemo=patient.demoOnly===true||patientCollection==="demo_patients";
+ const collectionNames=isDemo?{stays:"demo_stays",payments:"demo_payments",canteenDeposits:"demo_canteen_deposits",canteenTransactions:"demo_canteen_transactions",expenses:"demo_expense_entries",insurance:"demo_insurance_transactions"}:{stays:"stays",payments:"payments",canteenDeposits:"canteen_deposits",canteenTransactions:"canteen_transactions",expenses:"patient_expense_entries",insurance:"insurance_transactions"};
  const patientRef=doc(db,patientCollection,patient.firestoreDocId);
- const stayRef=patient.stayDocumentId?doc(db,"demo_stays",patient.stayDocumentId):null;
+ const stayRef=patient.stayDocumentId?doc(db,collectionNames.stays,patient.stayDocumentId):null;
+ const ledgerQueries=[collectionNames.payments,collectionNames.canteenDeposits,collectionNames.canteenTransactions,collectionNames.expenses,collectionNames.insurance].map(name=>query(collection(db,name),where("patientCode","==",patient.code)));
  const settlementKey=encodeURIComponent(String(patient.code).trim());
  const settlementRef=doc(db,"demo_exit_settlements",settlementKey);
  const auditRef=doc(collection(db,"demo_audit_logs"));
@@ -1362,7 +1365,7 @@ window.completeResidenceDischarge=async function(patient,payload){
   insuranceHeld:payload.insuranceHeld,insuranceRefund:payload.insuranceRefund,insuranceMethod:payload.insuranceMethod,insuranceReceipt:payload.insuranceReceipt
  };
  await runTransaction(db,async tx=>{
-  const [currentSnap,settlementSnap,staySnap]=await Promise.all([tx.get(patientRef),tx.get(settlementRef),stayRef?tx.get(stayRef):Promise.resolve(null)]);
+  const [currentSnap,settlementSnap,staySnap,...ledgerSnaps]=await Promise.all([tx.get(patientRef),tx.get(settlementRef),stayRef?tx.get(stayRef):Promise.resolve(null),...ledgerQueries.map(ref=>tx.get(ref))]);
   if(!currentSnap.exists())throw new Error("ملف المريض غير موجود في قاعدة البيانات.");
   if(!staySnap?.exists())throw new Error("سجل الإقامة المرتبط بالمريض غير موجود؛ أوقفنا الخروج لحماية اتساق البيانات.");
   if(currentSnap.data().status!=="admitted")throw new Error("لا يمكن إثبات خروج إلا لملف مريض مقيم حاليًا.");
@@ -1373,6 +1376,26 @@ window.completeResidenceDischarge=async function(patient,payload){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(admissionDate)||dateParts(payload.dischargeDate)<dateParts(admissionDate))throw new Error("تاريخ الدخول أو الخروج غير صالح.");
   const stayDays=Math.floor((dateParts(payload.dischargeDate)-dateParts(admissionDate))/86400000)+1;
   if(payload.medicalException&&stayDays>2)throw new Error("استثناء الخروج الطبي متاح فقط في يوم الدخول أو اليوم التالي.");
+  const ledgerRows=ledgerSnaps.map(snap=>snap.docs.map(item=>item.data()));
+  const sum=(rows)=>rows.reduce((total,row)=>total+Number(row.amount||0),0);
+  const [stayRows,canteenDepositRows,canteenWithdrawalRows,expenseRows,insuranceRows]=ledgerRows;
+  const currentStayPaid=sum(stayRows);
+  const currentCanteenDeposited=sum(canteenDepositRows);
+  const currentCanteenSpent=sum(canteenWithdrawalRows)+sum(expenseRows);
+  if(!sameMoney(currentStayPaid,payload.stayPaid))throw new Error("تغير رصيد الإقامة منذ فتح شاشة الخروج. حدّث الحساب وأعد المراجعة.");
+  if(!sameMoney(currentCanteenDeposited,payload.canteenDeposited)||!sameMoney(currentCanteenSpent,payload.canteenSpent))throw new Error("تغير رصيد الكانتين منذ فتح شاشة الخروج. حدّث الحساب وأعد المراجعة.");
+  const insuranceDeposits=insuranceRows.filter(row=>row.transactionType==="insurance_deposit"||row.transactionType==="deposit").reduce((total,row)=>total+Math.max(0,Number(row.amount||0)),0);
+  const insuranceRefunds=insuranceRows.filter(row=>row.transactionType==="insurance_refund"||row.transactionType==="refund").reduce((total,row)=>total+Math.max(0,Number(row.amount||0)),0);
+  const patientData=currentSnap.data();
+  const insuranceFlag=patientData.insurancePaid;
+  const insuranceFlagText=String(insuranceFlag??"").trim().toLowerCase();
+  const insuranceMarkedPaid=insuranceFlag===true||["true","1","yes","paid","مدفوع"].includes(insuranceFlagText);
+  const insuranceMarkedUnpaid=insuranceFlag===false||["false","0","no","unpaid","غير مدفوع"].includes(insuranceFlagText);
+  const declaredInsurance=insuranceMarkedUnpaid?0:(insuranceMarkedPaid?Math.max(0,Number(patientData.insurancePaidAmount||patientData.insuranceAmount||0)):Math.max(0,Number(patientData.insurancePaidAmount||patientData.insuranceAmount||0)));
+  const insuranceDeposited=insuranceDeposits>0?insuranceDeposits:declaredInsurance;
+  if(insuranceRefunds>insuranceDeposited+0.001)throw new Error("حركات التأمين الحالية غير متسقة؛ إجمالي الرد يتجاوز الإيداع.");
+  const currentInsuranceBalance=Math.max(0,insuranceDeposited-insuranceRefunds);
+  if(!sameMoney(currentInsuranceBalance,payload.insuranceHeld)||!sameMoney(currentInsuranceBalance,payload.insuranceRefund))throw new Error("تغير رصيد التأمين منذ فتح شاشة الخروج. أعد تحميل الحساب قبل اعتماد الرد.");
   const update={status:"discharged",dischargeDate:payload.dischargeDate,dischargedAt:serverTimestamp(),dischargedBy:authenticatedOwner.uid,medicalExitException:Boolean(payload.medicalException),medicalExitReason:payload.medicalReason||"",insuranceRefundedAmount:payload.insuranceRefund,insuranceBalance:0,insuranceStatus:payload.insuranceRefund>0?"refunded":"not_paid",insuranceRefundedAt:payload.insuranceRefund>0?serverTimestamp():null,insuranceRefundedBy:payload.insuranceRefund>0?authenticatedOwner.uid:null,exitSettlementId:settlementRef.id,exitSettlement:{...settlementData,confirmedBy:authenticatedOwner.uid,confirmedAt:serverTimestamp()}};
   tx.set(patientRef,update,{merge:true});
   tx.set(stayRef,{status:"discharged",dischargeDate:payload.dischargeDate,exitSettlementId:settlementRef.id,dischargedAt:serverTimestamp(),dischargedBy:authenticatedOwner.uid,updatedAt:serverTimestamp()},{merge:true});
