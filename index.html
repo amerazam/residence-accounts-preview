@@ -433,7 +433,7 @@ async function saveAllCanteen(){
     if(!Number.isInteger(q)||q<0)throw new Error('كمية غير صالحة للصنف '+name+' للمريض '+p[0]+'.');
     if(q)items.push({item:name,quantity:q});
    }
-   const cigaretteItems=prices.filter(value=>value.category==="cigarettes"&&value.active!==false);
+   const cigaretteItems=prices.filter(value=>value.category==="cigarettes"&&value.active!==false).slice().sort((a,b)=>Number(a.sortOrder??0)-Number(b.sortOrder??0));
    for(const [index,prefix] of ['clm','ck','cm'].entries()){
     if(document.getElementById(prefix+i)?.checked){
      const cigarette=cigaretteItems[index];
@@ -938,7 +938,12 @@ document.getElementById("saveStayPricing")?.addEventListener("click",async event
  catch(error){console.error("Residence price save failed:",error);alert("تعذر حفظ أسعار الإقامة: "+(error?.code||error?.message||"خطأ غير معروف"));}
  finally{button.disabled=false;button.textContent=oldText;}
 });
-let serviceItems=[["tea","شاي",15],["coffee","قهوة",25],["water","مياه معدنية",10],["juice","عصير طبيعي",30],["soft-drink","مشروب غازي",22],["biscuits","بسكويت",15],["chips","شيبسي",18],["cheese","ساندوتش جبنة",35],["chicken","ساندوتش دجاج",55],["meal","وجبة خفيفة",65],["cigarettes","سجائر (حسب النوع)",45]].map(x=>({id:x[0],name:x[1],price:x[2],active:true}));
+let serviceItems=[["tea","شاي",15],["coffee","قهوة",25],["water","مياه معدنية",10],["juice","عصير طبيعي",30],["soft-drink","مشروب غازي",22],["biscuits","بسكويت",15],["chips","شيبسي",18],["cheese","ساندوتش جبنة",35],["chicken","ساندوتش دجاج",55],["meal","وجبة خفيفة",65],["cigarette-0","سجائر محلية",45],["cigarette-1","سجائر مستوردة",75],["cigarette-2","سجائر فاخرة",95]].map((x,i)=>({id:x[0],name:x[1],price:x[2],active:true,category:i<10?"canteen":"cigarettes",sortOrder:i<10?i:i-10}));
+window.applyCanteenServicePrices=function(rows){
+ if(!Array.isArray(rows)||!rows.length)return;
+ serviceItems=rows.map((row,index)=>({id:(row.category==="cigarettes"?"cigarette-":"canteen-")+String(row.sortOrder??index),name:String(row.item||""),price:Number(row.price||0),active:row.active!==false,category:row.category||"canteen",sortOrder:Number(row.sortOrder??index)}));
+ renderServicePrices();
+};
 function renderServicePrices(){
  const body=document.getElementById("servicePriceRows");if(!body)return;
  const q=(document.getElementById("serviceSearch")?.value||"").trim().toLowerCase();
@@ -959,9 +964,9 @@ document.getElementById("servicePriceRows")?.addEventListener("click",e=>{const 
 document.getElementById("addServiceItem")?.addEventListener("click",()=>{const name=prompt("اكتب اسم الصنف الجديد:");if(!name||!name.trim())return;if(serviceItems.some(x=>x.name.trim().toLowerCase()===name.trim().toLowerCase())){alert("هذا الصنف موجود بالفعل.");return;}const price=prompt("اكتب سعر الصنف بالجنيه:","");if(price===null||price.trim()===""||!Number.isFinite(Number(price))||Number(price)<0){alert("أدخل سعرًا صحيحًا.");return;}serviceItems.push({id:"new-"+Date.now(),name:name.trim(),price:Number(price),active:true});renderServicePrices();});
 document.getElementById("saveServicePrices")?.addEventListener("click",async event=>{
  const button=event.currentTarget,oldText=button.textContent;
- const rows=serviceItems.map(item=>({item:item.name,price:Number(item.price),active:item.active!==false,category:item.id.startsWith("cigarette")||item.name.includes("سجائر")?"cigarettes":"canteen"}));
+ const rows=serviceItems.map((item,index)=>({item:item.name,price:Number(item.price),active:item.active!==false,category:item.category||(item.id.startsWith("cigarette")||item.name.includes("سجائر")?"cigarettes":"canteen"),sortOrder:Number(item.sortOrder??index)}));
  button.disabled=true;button.textContent="جارٍ حفظ الأسعار...";
- try{await window.saveCanteenPriceCatalog(rows);window.residenceCanteenPrices=rows;alert("تم حفظ قائمة أسعار الكانتين والسجائر بنجاح.");}
+ try{await window.saveCanteenPriceCatalog(rows);window.residenceCanteenPrices=rows;window.applyCanteenServicePrices?.(rows);alert("تم حفظ قائمة أسعار الكانتين والسجائر بنجاح.");}
  catch(error){console.error("Canteen price save failed:",error);alert("تعذر حفظ أسعار الكانتين: "+(error?.code||error?.message||"خطأ غير معروف"));}
  finally{button.disabled=false;button.textContent=oldText;}
 });
@@ -1358,10 +1363,15 @@ window.saveCanteenPriceCatalog=async function(rows){
  if(!Array.isArray(rows)||!rows.length)throw new Error("قائمة أسعار الكانتين فارغة.");
  const snapshot=await getDocs(collection(db,"demo_canteen_prices"));
  const existing=new Map(snapshot.docs.map(item=>[String(item.data().item||""),item.ref]));
- const batch=writeBatch(db);
+ const names=rows.map(row=>String(row.item||"").trim());
+ if(new Set(names).size!==names.length)throw new Error("توجد أسماء أصناف مكررة في قائمة الأسعار.");
+ const cigaretteRows=rows.filter(row=>row.category==="cigarettes"&&row.active!==false);
+ if(cigaretteRows.length!==3)throw new Error("يجب الاحتفاظ بثلاثة أنواع سجائر مفعلة لتتوافق مع شاشة تسجيل الكانتين.");
+ const batch=writeBatch(db),keep=new Set(names);
+ snapshot.docs.forEach(item=>{if(!keep.has(String(item.data().item||"")))batch.delete(item.ref);});
  rows.forEach(row=>{
   if(!row.item||!Number.isFinite(Number(row.price))||Number(row.price)<0)throw new Error("يوجد صنف بسعر غير صالح.");
-  batch.set(existing.get(row.item)||doc(collection(db,"demo_canteen_prices")),row);
+  batch.set(existing.get(row.item)||doc(collection(db,"demo_canteen_prices")),{...row,item:String(row.item).trim(),price:Number(row.price),sortOrder:Number(row.sortOrder??0)});
  });
  batch.set(doc(collection(db,"demo_audit_logs")),{action:"canteen_prices_updated",entityType:"canteen_prices",actorUid:authenticatedOwner.uid,createdAt:serverTimestamp(),items:rows.length});
  await batch.commit();
