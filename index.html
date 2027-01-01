@@ -1773,8 +1773,14 @@ window.saveResidencePatient = async function(payload){
  const canteenDepositRef=Number(initialCanteen.amount||0)>0?doc(collection(db,"demo_canteen_deposits")):null;
  const insurancePaymentRef=Number(initialInsurance.amount||0)>0?doc(collection(db,"demo_insurance_transactions")):null;
  const auditRef=doc(collection(db,"demo_audit_logs"));
+ const insuranceReceiptQuery=Number(initialInsurance.amount||0)>0&&initialInsurance.method!=="cash"&&String(initialInsurance.receiptNumber||"").trim()
+  ?query(collection(db,"demo_insurance_transactions"),where("receiptNumber","==",String(initialInsurance.receiptNumber).trim()))
+  :null;
  return await runTransaction(db,async tx=>{
-  const [indexSnap,counterSnap]=await Promise.all([tx.get(indexRef),tx.get(counterRef)]);
+  const [indexSnap,counterSnap,insuranceReceiptSnap]=await Promise.all([
+   tx.get(indexRef),tx.get(counterRef),insuranceReceiptQuery?tx.get(insuranceReceiptQuery):Promise.resolve(null)
+  ]);
+  if(insuranceReceiptSnap?.docs?.length)throw new Error("رقم إيصال التأمين مستخدم بالفعل. راجع رقم الإيصال قبل تسجيله.");
   if(indexSnap.exists())throw new Error("يوجد ملف مسجل بالفعل بهذا الرقم القومي.");
   const nextId=counterSnap.exists()?Number(counterSnap.data().nextId):3076;
   if(!Number.isInteger(nextId)||nextId<1500)throw new Error("عداد أرقام المرضى غير صالح. أوقفنا الحفظ لحماية التسلسل.");
