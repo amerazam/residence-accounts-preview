@@ -1,45 +1,63 @@
 # Dar Alhayat Residence Accounts
 
-Static Arabic residence-account application hosted from GitHub Pages.
+A static Arabic right-to-left application for inpatient residence, canteen, personal-expense, and insurance accounts.
 
-## Current architecture
-- Frontend: `index.html` (HTML, CSS and browser JavaScript).
-- Authentication: Firebase Authentication (email/password).
-- Data: Cloud Firestore project `dar-alhayat-residence`.
-- The current project dataset is demo-only. Current application writes should stay in demo collections.
-- The application currently exposes the owner workspace only; staff roles and their least-privilege permissions are not implemented in the client.
+## Architecture
 
-## Demo data model
-Patient files and financial activity are stored in collections prefixed with `demo_`. The scenario initializer currently builds 25 residents and 50 discharged patients, together with the associated payment, canteen, expense and price records.
+- **Frontend:** `index.html` — a single-page HTML/CSS/JavaScript application.
+- **Hosting:** GitHub Pages.
+- **Authentication:** Firebase Authentication (email/password).
+- **Database:** Cloud Firestore, project `dar-alhayat-residence`.
+- **No application server:** the browser communicates directly with Firebase.
+- **Current access scope:** the deployed UI currently exposes the owner workspace. Staff-specific roles and least-privilege screens are not implemented yet.
 
-The initializer currently uses version marker `residence-scenario-2027-01-01-v10` in `demo_test_batches`. Changing the scenario requires a new marker version. Per the project owner's explicit instruction, all existing patient and financial records in this project are demo data; the initializer may replace the designated demo and legacy collections. It validates the complete replacement scenario before deleting any current records.
+Live site: https://amerazam.github.io/residence-accounts-preview/
+
+## Demo data policy
+
+All patient and financial records in this project are demo data, as explicitly confirmed by the project owner. The application writes application records to collections prefixed with `demo_`.
+
+The current initializer version is `residence-scenario-2027-01-01-v10`, stored in `demo_test_batches`. On owner sign-in, the initializer checks the version marker. When a newer version is required, it:
+
+1. Builds the full replacement data set in memory.
+2. Validates patient counts, department/ward distribution, referral allocation, stay durations, identity consistency, payment settlements, insurance deposits/refunds, canteen arithmetic, item catalog counts, and required patient expenses.
+3. Stops before deleting anything if a validation fails.
+4. Replaces the designated demo collections and legacy collections that the owner confirmed contain only demo records.
+5. Creates stable Firestore document references for patients and their stay records, national-ID indexes, and the next patient-code counter.
+
+The scenario contains 25 current residents (12 men/psychiatric, 10 men/rehabilitation, 3 women) and 50 discharged patients. It creates associated residence payments, canteen deposits/withdrawals, personal expenses, insurance transactions, doctor catalogs, and price lists.
+
+## Financial behavior
+
+- Residence billing uses the accommodation grade's weekly and daily tariffs. The configured 20-week schedule continues at week-20 rates for later weeks.
+- During an active stay, the current week is charged as a full week. At settlement, completed weeks plus actual additional days are used, subject to the minimum first-week charge.
+- Canteen deposits and canteen/personal withdrawals are separate ledger movements.
+- Insurance is a separate account. Deposits and refunds do not enter the residence or canteen balance.
+- Laundry charges are EGP 50 per week only while a laundry agreement is active. An agreement created later starts from its activation date.
+- Ordinary discharge requires both residence and canteen accounts to be settled. The patient, stay record, settlement, receipts/refunds, insurance refund, and audit entry are saved in a Firestore transaction.
+- The exceptional early organic-medical discharge path requires an explicit selection and reason, is limited to the admission day or following day, refunds all previously paid residence amounts, and settles canteen and insurance independently.
+- Discharged patient files are read-only. The application and financial write functions both enforce this restriction.
 
 ## Firestore security
-`firestore.rules` contains the owner-only staging policy used as the project rules baseline. It is version-controlled for review; **this repository does not deploy Firestore Security Rules**. Verify the active rules in Firebase Console before relying on them or deploying a rules change.
 
-## Validation
-The repository is currently a single-page static app and has no automated build/test pipeline. JavaScript syntax and scenario invariants are checked during maintenance, but browser-level and live Firestore integration tests remain separate required checks.
+`firestore.rules` is the version-controlled owner-only staging baseline. It requires an authenticated user whose `users/{uid}` profile has `role == "owner"` and `active == true`.
 
-## Important workflows
-- Residence billing uses the 20-week grade-specific weekly/daily tariff arrays; after week 20, the week-20 rates continue.
-- Ordinary discharge calculates account values from stored ledger movements, requires both the residence and canteen accounts to be settled, then atomically records new settlement receipts, insurance refund, discharged status and audit trail in Firestore.
-- Early organic-medical discharge is limited to the admission day or following day, requires a reason, refunds all previously paid residence amounts, settles canteen independently, refunds insurance independently and is recorded in the audit log.
-- Graduated patient files are read-only in the application.
+**Important:** committing `firestore.rules` to GitHub does not deploy it. The active rules must be reviewed and published separately in Firebase Console or through an explicitly configured Firebase deployment workflow. Do not assume the live project is protected by this file until that has been verified.
 
-## Hosting
-GitHub Pages site: https://amerazam.github.io/residence-accounts-preview/
+## Validation status
 
-The Pages deployment serves the root `index.html`. Updating the repository does not guarantee the live deployment is ready immediately; verify the published site and a read-only smoke test after each deployment.
+Maintenance checks performed against the repository include:
 
+- JavaScript syntax parsing for all three inline scripts.
+- Duplicate HTML ID and duplicate function checks.
+- Internal navigation target checks.
+- Demo scenario invariant tests, including 75 patient records, 199 residence payments, 150 canteen deposits, 375 canteen withdrawals, 188 personal-expense entries, and 125 insurance movements (75 deposits plus 50 graduate refunds).
+- Graduate residence and canteen settlement calculations, identity-field consistency, canteen quantity/price arithmetic, and item-catalog counts.
 
-## Latest maintenance note
-- Demo scenario v9 validates insurance deposits and refunds separately; residents retain their insurance balance and discharged patients have a zero insurance balance after refund.
-- Graduate read-only behavior is enforced in the page and financial write functions.
-- Discharge uses a Firestore transaction for the patient status, settlement record, receipts/refunds and audit event.
-- Medical early discharge requires an explicit owner-side exception selection and a reason.
-- Firestore rules remain a repository baseline only; they are not deployed automatically by GitHub Pages.
-- Demo scenario v6 uses gender-consistent names and explicit medical-discharge selection.
+The repository does not currently include an automated build/test pipeline. A live, authenticated end-to-end test against Firebase and a verification of the active Firestore rules are still required before production use.
 
-- Demo scenario v10 stores deterministic item order for the ten regular canteen items and three cigarette types.
-- Doctor catalogs and reception fees are stored in Firestore and reloaded on sign-in.
-- The canteen administration screen and daily withdrawal screen use the same Firestore price catalog.
+## Repository files
+
+- `index.html` — application.
+- `firestore.rules` — version-controlled owner-only rules baseline.
+- `README.md` — architecture, data model, business rules, and validation notes.
