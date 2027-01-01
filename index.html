@@ -272,6 +272,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 })();
 </script>
 <script>
+function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));}
 let data=[];
 let patientRecords=[];
 let selectedPatient=null;
@@ -314,7 +315,7 @@ function renderCanteen(){
  const body=document.getElementById('canteenRows');if(!body)return;
  const qty=(id)=>'<input type="number" min="0" step="1" id="'+id+'" value="0" aria-label="الكمية">';
  const cig=(id)=>'<input type="checkbox" id="'+id+'" aria-label="اختيار نوع السجائر">';
- body.innerHTML=data.map((p,i)=>'<tr><td class="code-cell">'+p[0]+'</td><td class="patient-cell">'+p[1]+'</td><td>'+qty('ctea'+i)+'</td><td>'+qty('ccoffee'+i)+'</td><td>'+cig('clm'+i)+'</td><td>'+cig('ck'+i)+'</td><td>'+cig('cm'+i)+'</td><td>'+qty('cchips'+i)+'</td><td>'+qty('cjuice'+i)+'</td><td>'+qty('csmall'+i)+'</td><td>'+qty('cfamily'+i)+'</td><td>'+qty('cwaterS'+i)+'</td><td>'+qty('cwaterL'+i)+'</td><td><input type="number" min="0" id="cotherAmount'+i+'" placeholder="-" /></td><td><input type="text" id="cotherNote'+i+'" placeholder="البيان / الملاحظات"></td></tr>').join('');
+ body.innerHTML=data.map((p,i)=>'<tr><td class="code-cell">'+escapeHtml(p[0])+'</td><td class="patient-cell">'+escapeHtml(p[1])+'</td><td>'+qty('ctea'+i)+'</td><td>'+qty('ccoffee'+i)+'</td><td>'+cig('clm'+i)+'</td><td>'+cig('ck'+i)+'</td><td>'+cig('cm'+i)+'</td><td>'+qty('cchips'+i)+'</td><td>'+qty('cjuice'+i)+'</td><td>'+qty('csmall'+i)+'</td><td>'+qty('cfamily'+i)+'</td><td>'+qty('cwaterS'+i)+'</td><td>'+qty('cwaterL'+i)+'</td><td><input type="number" min="0" id="cotherAmount'+i+'" placeholder="-" /></td><td><input type="text" id="cotherNote'+i+'" placeholder="البيان / الملاحظات"></td></tr>').join('');
 }
 async function saveAllCanteen(){
  const date=document.getElementById('canteenDate').value||localDateValue(),prices=window.residenceCanteenPrices||[];
@@ -415,7 +416,7 @@ function exportCanteenPdf(){
 }
 function renderWeekly(){
  const body=document.getElementById('weeklyRows');if(!body)return;
- body.innerHTML=data.map((p,i)=>'<tr><td>'+p[1]+'<br><small>'+p[0]+'</small></td><td><input id="wm'+i+'" placeholder="وصف الوجبة"></td><td><input id="wa'+i+'" type="number" min="0" placeholder="المبلغ"></td><td>'+(p[2].includes('حريم')?'غير مطبق':'<input id="wh'+i+'" type="number" min="0" placeholder="مبلغ الحلاقة">')+'</td><td><button onclick="saveWeekly('+i+')">حفظ</button></td></tr>').join('');
+ body.innerHTML=data.map((p,i)=>'<tr><td>'+escapeHtml(p[1])+'<br><small>'+escapeHtml(p[0])+'</small></td><td><input id="wm'+i+'" placeholder="وصف الوجبة"></td><td><input id="wa'+i+'" type="number" min="0" placeholder="المبلغ"></td><td>'+(p[2].includes('حريم')?'غير مطبق':'<input id="wh'+i+'" type="number" min="0" placeholder="مبلغ الحلاقة">')+'</td><td><button onclick="saveWeekly('+i+')">حفظ</button></td></tr>').join('');
 }
 async function saveWeekly(i){
  const meal=document.getElementById('wm'+i).value.trim(),amount=Number(document.getElementById('wa'+i).value||0),hair=document.getElementById('wh'+i),hairAmount=hair?Number(hair.value||0):0,patient=patientRecords.find(x=>x.code===data[i]?.[0]);
@@ -439,7 +440,7 @@ async function saveAllWeekly(){
  for(const i of indexes)await saveWeekly(i);
 }
 function draw(a=data){
- document.getElementById('rows').innerHTML=a.map(x=>'<tr><td>'+x[1]+'</td><td>'+x[0]+'</td><td>'+x[5]+'</td><td><button data-code="'+x[0]+'" onclick="openPatientByCode(this.dataset.code)">فتح الملف</button></td></tr>').join('');
+ document.getElementById('rows').innerHTML=a.map(x=>'<tr><td>'+escapeHtml(x[1])+'</td><td>'+escapeHtml(x[0])+'</td><td>'+escapeHtml(x[5])+'</td><td><button data-code="'+escapeHtml(x[0])+'" onclick="openPatientByCode(this.dataset.code)">فتح الملف</button></td></tr>').join('');
  const count=document.getElementById('patientCount');if(count)count.textContent=a.length+' حالات';
 }
 async function openPatientByCode(code){
