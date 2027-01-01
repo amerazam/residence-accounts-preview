@@ -1080,7 +1080,7 @@ let authenticatedOwner = null;
 window.completeResidenceDischarge=async function(patient,payload){
  if(!authenticatedOwner)throw new Error("يلزم تسجيل الدخول بحساب المالك.");
  if(!patient?.code||!patient?.firestoreDocId)throw new Error("تعذر تحديد مستند المريض الأصلي في قاعدة البيانات.");
- if(!payload?.dischargeDate||!/^\\d{4}-\\d{2}-\\d{2}$/.test(payload.dischargeDate))throw new Error("تاريخ الخروج غير صالح.");
+ if(!payload?.dischargeDate||!/^\d{4}-\d{2}-\d{2}$/.test(payload.dischargeDate))throw new Error("تاريخ الخروج غير صالح.");
  const patientCollection=patient.storageCollection||"demo_patients";
  const patientRef=doc(db,patientCollection,patient.firestoreDocId);
  const settlementKey=encodeURIComponent(String(patient.code).trim());
