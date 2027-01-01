@@ -1313,6 +1313,7 @@ purgeDemoButton?.addEventListener("click",async()=>{
 });
 
 window._patientLedgerRefreshes=window._patientLedgerRefreshes||new Map();
+window._patientLedgerRefreshGeneration=window._patientLedgerRefreshGeneration||new Map();
 window.refreshPatientFinancialLedger = function(patient,options={}){
  if(!patient)return Promise.resolve();
  if(!options.force&&Date.now()-(window.residenceLedgerLoadedAt||0)<30000){
@@ -1324,13 +1325,15 @@ window.refreshPatientFinancialLedger = function(patient,options={}){
  const key=String(patient.id||patient.patientId||patient.code||"unknown");
  const active=window._patientLedgerRefreshes.get(key);
  if(active&&!options.force)return active;
- const request=window.refreshPatientFinancialLedgerInternal(patient).finally(()=>{
+ const generation=(window._patientLedgerRefreshGeneration.get(key)||0)+1;
+ window._patientLedgerRefreshGeneration.set(key,generation);
+ const request=window.refreshPatientFinancialLedgerInternal(patient,generation).finally(()=>{
   if(window._patientLedgerRefreshes.get(key)===request)window._patientLedgerRefreshes.delete(key);
  });
  window._patientLedgerRefreshes.set(key,request);
  return request;
 };
-window.refreshPatientFinancialLedgerInternal = async function(patient){
+window.refreshPatientFinancialLedgerInternal = async function(patient,generation){
  if(!patient)return;
  const status=document.getElementById("financeLedgerLoadStatus");
  const show=value=>{if(status)status.textContent=value;};
@@ -1341,6 +1344,8 @@ window.refreshPatientFinancialLedgerInternal = async function(patient){
   const allNames=[...demoNames,...liveNames];
   const results=await Promise.allSettled(allNames.map(name=>getDocs(collection(db,name))));
   if(window.currentFinancialPatient&&String(window.currentFinancialPatient.code||"")!==String(patient.code||""))return;
+  const refreshKey=String(patient.id||patient.patientId||patient.code||"unknown");
+  if(generation!==window._patientLedgerRefreshGeneration.get(refreshKey))return;
   const rows=results.map((result,index)=>{
    if(result.status!=="fulfilled")return [];
    const demo=index<demoNames.length;
