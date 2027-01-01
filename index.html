@@ -1381,7 +1381,8 @@ window.completeResidenceDischarge=async function(patient,payload){
   const [stayRows,canteenDepositRows,canteenWithdrawalRows,expenseRows,insuranceRows]=ledgerRows;
   const currentStayPaid=sum(stayRows);
   const currentCanteenDeposited=sum(canteenDepositRows);
-  const currentCanteenSpent=sum(canteenWithdrawalRows)+sum(expenseRows);
+  const automaticLaundry=window.getAutomaticLaundryEntries?.(patient,expenseRows)||[];
+  const currentCanteenSpent=sum(canteenWithdrawalRows)+sum(expenseRows)+sum(automaticLaundry);
   if(!sameMoney(currentStayPaid,payload.stayPaid))throw new Error("تغير رصيد الإقامة منذ فتح شاشة الخروج. حدّث الحساب وأعد المراجعة.");
   if(!sameMoney(currentCanteenDeposited,payload.canteenDeposited)||!sameMoney(currentCanteenSpent,payload.canteenSpent))throw new Error("تغير رصيد الكانتين منذ فتح شاشة الخروج. حدّث الحساب وأعد المراجعة.");
   const insuranceDeposits=insuranceRows.filter(row=>row.transactionType==="insurance_deposit"||row.transactionType==="deposit").reduce((total,row)=>total+Math.max(0,Number(row.amount||0)),0);
