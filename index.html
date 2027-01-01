@@ -1592,9 +1592,11 @@ window.getAutomaticLaundryEntries=function(p,existingExpenses=[]){
 };
 window.isPatientInsuranceMarkedPaid=function(patient){
  const value=patient?.insurancePaid;
- const marked=value===true||["true","1","yes","paid","مدفوع"].includes(String(value??"").trim().toLowerCase());
+ const normalized=String(value??"").trim().toLowerCase();
+ if(value===true||["true","1","yes","paid","مدفوع"].includes(normalized))return true;
+ if(value===false||["false","0","no","unpaid","غير مدفوع"].includes(normalized))return false;
  const amount=Number(patient?.insurancePaidAmount??patient?.insuranceAmount??0);
- return marked||Number.isFinite(amount)&&amount>0;
+ return Number.isFinite(amount)&&amount>0;
 };
 window.getPatientInsuranceAccount=function(patient){
  const matched=(window.residenceInsuranceTransactions||[]).filter(row=>window.isPatientLedgerEntryForPatient?.(row,patient)===true);
