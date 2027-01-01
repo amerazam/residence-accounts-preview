@@ -175,6 +175,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <label class="field">مديونية الإقامة المتبقية (ج.م)<input id="exitStayDebt" type="number" min="0" readonly placeholder="تحسب تلقائيًا"></label>
 <label class="field">مبلغ تسوية الإقامة الآن (ج.م)<input id="exitStayPaid" type="number" min="0" placeholder="المبلغ المسدد عند التصفية"></label>
 <label class="field">وسيلة سداد تسوية الإقامة<select id="exitStayMethod"><option value="cash">نقدي</option><option value="card">بطاقة</option><option value="bank_transfer">تحويل بنكي</option><option value="other">أخرى</option></select></label>
+<label class="field">رقم إيصال / معاملة الإقامة<input id="exitStayReceipt" placeholder="يُطلب للدفع غير النقدي"></label>
 </div>
 <p class="muted">تُحسب تكلفة الإقامة وفق درجة المريض وجدول أسعار المالك، والأسبوع الأول حد أدنى كامل؛ وعند التصفية تُحسب الأسابيع المكتملة والأيام الفعلية من الأسبوع الأخير بسعر اليوم المستقل.</p>
 </div>
@@ -186,6 +187,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <label class="field">مديونية الكانتين المتبقية (ج.م)<input id="exitCanteenDebt" type="number" min="0" readonly placeholder="تحسب تلقائيًا"></label>
 <label class="field">مبلغ تسوية الكانتين الآن (ج.م)<input id="exitCanteenPaid" type="number" min="0" placeholder="المبلغ المسدد عند التصفية"></label>
 <label class="field">وسيلة شحن / سداد الكانتين<select id="exitCanteenMethod"><option value="cash">نقدي</option><option value="card">بطاقة</option><option value="bank_transfer">تحويل بنكي</option><option value="other">أخرى</option></select></label>
+<label class="field">رقم إيصال / معاملة الكانتين<input id="exitCanteenReceipt" placeholder="يُطلب للدفع غير النقدي"></label>
 </div>
 <p class="muted">حساب الكانتين مستقل عن حساب الإقامة؛ إذا كان الرصيد دائنًا فلا يُعامل كمديونية، ولا يُنقل إلى حساب الإقامة.</p>
 </div>
@@ -195,6 +197,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <label class="field">قيمة التأمين المسجلة (ج.م)<input id="exitDepositHeld" type="number" min="0" placeholder="قيمة التأمين المسجلة"></label>
 <label class="field">قيمة التأمين المسترد (ج.م)<input id="exitDeposit" type="number" min="0" placeholder="المبلغ الذي سيُرد"></label>
 <label class="field">وسيلة رد التأمين<select id="exitInsuranceMethod"><option value="cash">نقدي</option><option value="card">بطاقة</option><option value="bank_transfer">تحويل بنكي</option><option value="other">أخرى</option></select></label>
+<label class="field">رقم إيصال / معاملة رد التأمين<input id="exitInsuranceReceipt" placeholder="يُطلب لرد غير نقدي"></label>
 </div>
 <div class="notice">التأمين مبلغ ضمان مستقل، لا يدخل في حساب الإقامة أو الكانتين، ولا يُستخدم تلقائيًا لسداد أي مديونية. يُسجل ردّه بعد تسوية الحسابين بالكامل.</div>
 </div>
@@ -208,6 +211,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <p>يُتاح فقط إذا دخل المريض وخرج في نفس اليوم أو اليوم التالي بأمر من المستشفى بسبب طبي عضوي يمنع الإقامة. في هذه الحالة تُرد كامل المبالغ المدفوعة في حساب الإقامة مع تجاوز الحد الأدنى لأسبوع الإقامة، بينما يُسوى حساب الكانتين مستقلًا ويظل التأمين خاضعًا لقواعده المستقلة.</p>
 <label class="field">سبب الخروج الطبي العضوي (إلزامي للاستثناء)<input id="medicalExitReason" placeholder="اكتب سبب الخروج الطبي"></label>
 <label class="field">وسيلة رد دفعات الإقامة<select id="exitMedicalRefundMethod"><option value="cash">نقدي</option><option value="card">بطاقة</option><option value="bank_transfer">تحويل بنكي</option><option value="other">أخرى</option></select></label>
+<label class="field">رقم إيصال / معاملة رد الإقامة<input id="exitMedicalRefundReceipt" placeholder="يُطلب لرد غير نقدي"></label>
 <p class="muted">يُقبل الاستثناء فقط خلال يوم الدخول أو اليوم التالي، ويتطلب سببًا طبيًا عضويًا. يُعاد كامل ما دُفع للإقامة، ويُسجل القرار والمبالغ واسم المالك وتوقيته في سجل المراجعة.</p>
 </div>
 <div class="card" style="margin-top:14px">
@@ -353,7 +357,11 @@ function validateExit(){
  if(stayRemaining>0||canteenRemaining>0){out.textContent="لا يمكن اعتماد الخروج العادي قبل سداد الحسابين. المتبقي للإقامة: "+money(stayRemaining)+" — المتبقي للكانتين: "+money(canteenRemaining)+".";return {valid:false};}
  if(Math.abs(insuranceRefund-insuranceHeld)>0.001){out.textContent=insuranceHeld>0?"يجب رد كامل مبلغ التأمين المسدد: "+money(insuranceHeld)+".":"لا يوجد تأمين مسدد لرده.";return {valid:false};}
  out.textContent=medicalException?"استثناء طبي مبكر مستوفٍ: ستُرد كامل دفعات الإقامة السابقة، ويُسوى الكانتين مستقلًا، ويُرد التأمين.":"الحسابان مستوفيان. عند التأكيد ستُحفظ دفعات التسوية ورد التأمين وإثبات الخروج في قاعدة البيانات.";
- return {valid:true,patient,exitDate,dischargeDate:exitDate,medicalException,medicalReason:reason,stayTotal,stayPaid,stayAmount:stayNow,stayMethod:document.getElementById("exitStayMethod")?.value||"cash",residenceRefund:medicalException?stayPaid:0,medicalRefundMethod:document.getElementById("exitMedicalRefundMethod")?.value||"cash",canteenTotal,canteenDeposited,canteenSpent,canteenAmount:canteenNow,canteenMethod:document.getElementById("exitCanteenMethod")?.value||"cash",insuranceHeld,insuranceRefund,insuranceMethod:document.getElementById("exitInsuranceMethod")?.value||"cash"};
+ const stayMethod=document.getElementById("exitStayMethod")?.value||"cash",canteenMethod=document.getElementById("exitCanteenMethod")?.value||"cash",insuranceMethod=document.getElementById("exitInsuranceMethod")?.value||"cash",medicalRefundMethod=document.getElementById("exitMedicalRefundMethod")?.value||"cash";
+ const stayReceipt=document.getElementById("exitStayReceipt")?.value.trim()||"",canteenReceipt=document.getElementById("exitCanteenReceipt")?.value.trim()||"",insuranceReceipt=document.getElementById("exitInsuranceReceipt")?.value.trim()||"",medicalRefundReceipt=document.getElementById("exitMedicalRefundReceipt")?.value.trim()||"";
+ const electronic=(method,amount,receipt)=>amount>0&&method!=="cash"&&!receipt;
+ if(electronic(stayMethod,stayNow,stayReceipt)||electronic(canteenMethod,canteenNow,canteenReceipt)||electronic(insuranceMethod,insuranceRefund,insuranceReceipt)||electronic(medicalRefundMethod,medicalException?stayPaid:0,medicalRefundReceipt)){out.textContent="أدخل رقم الإيصال أو المعاملة لكل عملية غير نقدية.";return {valid:false};}
+ return {valid:true,patient,exitDate,dischargeDate:exitDate,medicalException,medicalReason:reason,stayTotal,stayPaid,stayAmount:stayNow,stayMethod,stayReceipt,residenceRefund:medicalException?stayPaid:0,medicalRefundMethod,medicalRefundReceipt,canteenTotal,canteenDeposited,canteenSpent,canteenAmount:canteenNow,canteenMethod,canteenReceipt,insuranceHeld,insuranceRefund,insuranceMethod,insuranceReceipt};
 }
 async function confirmExit(){
  const validation=validateExit();
