@@ -616,8 +616,9 @@ function calculate(){
  document.getElementById('runningDetail').textContent=detailRun;
  document.getElementById('settlementCost').textContent=money(settlement);
  document.getElementById('settlementDetail').textContent=detailSet;
- document.getElementById('exitCost').textContent=money(settlement);
- document.getElementById('exitDetail').textContent=detailSet;
+ const exitCost=document.getElementById('exitCost'),exitDetail=document.getElementById('exitDetail');
+ if(exitCost)exitCost.textContent=money(settlement);
+ if(exitDetail)exitDetail.textContent=detailSet;
 }
 function localDateValue(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 const newAdmissionInput=document.getElementById('newAdmission');
