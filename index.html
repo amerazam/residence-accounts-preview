@@ -1457,19 +1457,28 @@ window.savePayments = async function(){
  if(a>0&&sd&&!document.getElementById("stayReceipt").value.trim()){alert("أدخل رقم معاملة دفع الإقامة");return;}
  if(b>0&&cd&&!document.getElementById("canteenReceipt").value.trim()){alert("أدخل رقم معاملة دفع الكانتين");return;}
  if(a===0&&b===0){alert("أدخل مبلغًا واحدًا على الأقل");return;}
- const date=localDateValue(),batch=writeBatch(db),auditName=p.demoOnly?"demo_audit_logs":"audit_logs";
- const patientFields={patientId:p.id,patientDocumentId:p.id,patientCode:p.code,patientName:p.fullName||p.name||"",demoOnly:!!p.demoOnly};
+ const patientDocId=p.firestoreDocId||p.id;
+ if(!patientDocId){alert("تعذر تحديد مستند المريض في قاعدة البيانات.");return;}
+ const patientRef=doc(db,p.storageCollection||(p.demoOnly?"demo_patients":"patients"),patientDocId);
+ const date=localDateValue(),auditName=p.demoOnly?"demo_audit_logs":"audit_logs";
+ const patientFields={patientId:patientDocId,patientDocumentId:patientDocId,patientCode:p.code,patientName:p.fullName||p.name||"",demoOnly:!!p.demoOnly};
+ const movements=[];
  const addMovement=(amount,collectionName,dateField,method,receipt,description)=>{
   if(amount<=0)return;
-  const ref=doc(collection(db,collectionName));
-  batch.set(ref,{...patientFields,amount,[dateField]:date,method,receiptNumber:receipt||"",note:description,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
-  const auditRef=doc(collection(db,auditName));
-  batch.set(auditRef,{action:collectionName==="demo_payments"||collectionName==="payments"?"residence_payment_added":"canteen_deposit_added",entityType:collectionName==="demo_payments"||collectionName==="payments"?"residence_payment":"canteen_deposit",entityId:ref.id,patientId:p.id,patientCode:p.code,amount,method,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()});
+  const ref=doc(collection(db,collectionName)),auditRef=doc(collection(db,auditName));
+  const entityType=collectionName==="demo_payments"||collectionName==="payments"?"residence_payment":"canteen_deposit";
+  const action=entityType==="residence_payment"?"residence_payment_added":"canteen_deposit_added";
+  movements.push({ref,auditRef,row:{...patientFields,amount,[dateField]:date,method,receiptNumber:receipt||"",note:description,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid},audit:{action,entityType,entityId:ref.id,patientId:patientDocId,patientCode:p.code,amount,method,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()}});
  };
  addMovement(a,p.demoOnly?"demo_payments":"payments","paymentDate",sc?"cash":"digital",document.getElementById("stayReceipt").value.trim(),"دفعة إقامة");
  addMovement(b,p.demoOnly?"demo_canteen_deposits":"canteen_deposits","depositDate",cc?"cash":"digital",document.getElementById("canteenReceipt").value.trim(),"شحن رصيد الكانتين");
  try{
-  await batch.commit();
+  await runTransaction(db,async tx=>{
+   const snapshot=await tx.get(patientRef);
+   if(!snapshot.exists()||snapshot.data().code!==p.code)throw new Error("تعذر مطابقة ملف المريض مع قاعدة البيانات.");
+   if(snapshot.data().status!=="admitted")throw new Error("لا يمكن تسجيل دفعات جديدة لملف غير مقيم.");
+   movements.forEach(item=>{tx.set(item.ref,item.row);tx.set(item.auditRef,item.audit);});
+  });
   await window.refreshPatientFinancialLedger?.(p,{force:true});
   alert("تم حفظ الدفعات في الحسابات المستقلة وتسجيلها في سجل المراجعة.");
   ["stayPay","stayReceipt","canteenPay","canteenReceipt"].forEach(id=>document.getElementById(id).value="");
@@ -1560,22 +1569,37 @@ window.saveDailyCanteenEntries=async function(entries){
  if(!authenticatedOwner)throw new Error("انتهت جلسة المالك.");
  if(!Array.isArray(entries)||!entries.length)throw new Error("لا توجد حركات كانتين للحفظ.");
  if(entries.length>200)throw new Error("عدد الحركات أكبر من الحد المسموح في عملية حفظ واحدة.");
- const batch=writeBatch(db),saved=[];
+ const prepared=[],patients=new Map(),saved=[];
  for(const entry of entries){
   window.assertResidencePatientEditable?.(entry.patientCode);
-  const amount=Number(entry.amount),date=String(entry.transactionDate||"");
-  if(!entry.patientCode||!(entry.patientId||entry.patientDocumentId)||!Number.isFinite(amount)||amount<=0||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("بيانات إحدى حركات الكانتين غير مكتملة أو غير صالحة.");
-  const demo=Boolean(entry.demoOnly),name=demo?"demo_canteen_transactions":"canteen_transactions";
-  const rowRef=doc(collection(db,name)),auditRef=doc(collection(db,demo?"demo_audit_logs":"audit_logs"));
-  const row={...entry,patientId:entry.patientId||entry.patientDocumentId||"",patientDocumentId:entry.patientDocumentId||entry.patientId||"",demoOnly:demo,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid};
-  batch.set(rowRef,row);
-  batch.set(auditRef,{action:"daily_canteen_withdrawal_added",entityType:"canteen_transaction",entityId:rowRef.id,patientId:row.patientId,patientCode:row.patientCode,transactionDate:row.transactionDate,amount:row.amount,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()});
+  const amount=Number(entry.amount),date=String(entry.transactionDate||""),patientDocId=String(entry.patientDocumentId||entry.patientId||"");
+  if(!entry.patientCode||!patientDocId||!Number.isFinite(amount)||amount<=0||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("بيانات إحدى حركات الكانتين غير مكتملة أو غير صالحة.");
+  const demo=Boolean(entry.demoOnly),patientCollection=demo?"demo_patients":"patients";
+  const patientRef=doc(db,patientCollection,patientDocId),patientKey=patientCollection+"/"+patientDocId;
+  patients.set(patientKey,patientRef);
+  const collectionName=demo?"demo_canteen_transactions":"canteen_transactions";
+  const rowRef=doc(collection(db,collectionName)),auditRef=doc(collection(db,demo?"demo_audit_logs":"audit_logs"));
+  const row={...entry,patientId:patientDocId,patientDocumentId:patientDocId,demoOnly:demo,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid};
+  const audit={action:"daily_canteen_withdrawal_added",entityType:"canteen_transaction",entityId:rowRef.id,patientId:patientDocId,patientCode:row.patientCode,transactionDate:row.transactionDate,amount:row.amount,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()};
+  prepared.push({rowRef,auditRef,row,audit,patientDocId,patientCode:entry.patientCode});
   saved.push(row);
  }
- await batch.commit();
+ await runTransaction(db,async tx=>{
+  const refs=[...patients.entries()];
+  const snapshots=await Promise.all(refs.map(([,ref])=>tx.get(ref)));
+  snapshots.forEach((snapshot,index)=>{
+   const [key]=refs[index],parts=key.split("/"),patientCollection=parts[0],patientDocId=parts.slice(1).join("/");
+   const expectedCode=prepared.find(item=>item.patientDocId===patientDocId)?.patientCode;
+   if(!snapshot.exists()||snapshot.data().code!==expectedCode)throw new Error("تعذر مطابقة أحد ملفات المرضى قبل تسجيل مسحوبات الكانتين.");
+   if(snapshot.data().status!=="admitted")throw new Error("لا يمكن تسجيل مسحوبات جديدة لملف غير مقيم.");
+  });
+  prepared.forEach(item=>{tx.set(item.rowRef,item.row);tx.set(item.auditRef,item.audit);});
+ });
  window.residenceCanteenTransactions=(window.residenceCanteenTransactions||[]).concat(saved);
  const current=window.currentFinancialPatient;
- if(current&&saved.some(x=>window.isPatientLedgerEntryForPatient?.(x,current)))await window.refreshPatientFinancialLedger?.(current);
+ if(current&&saved.some(item=>window.isPatientLedgerEntryForPatient?.(item,current)))await window.refreshPatientFinancialLedger?.(current,{force:true});
+};
+window.isPatientLedgerEntryForPatient?.(x,current)))await window.refreshPatientFinancialLedger?.(current);
 };
 window.isPatientLedgerEntryForPatient=function(x,p){
  if(!x||!p)return false;
@@ -1675,15 +1699,19 @@ window.renderPatientFinancialLedger=function(p){
 window.savePatientExpenseEntry=async function(entry){
  if(!authenticatedOwner)throw new Error("انتهت جلسة المالك.");
  window.assertResidencePatientEditable?.(entry?.patientCode);
- const openPatient=window.currentFinancialPatient;
- if(openPatient&&String(openPatient.code||"")===String(entry?.patientCode||"")&&openPatient.status==="discharged")throw new Error("ملف الخريج للمعاينة فقط ولا يقبل إضافة مصروفات.");
  if(!entry?.patientCode||!(entry.patientId||entry.patientDocumentId)||!entry?.type||!Number.isFinite(Number(entry.amount))||Number(entry.amount)<=0)throw new Error("بيانات المصروف غير مكتملة أو المبلغ غير صالح.");
- const demo=Boolean(entry.demoOnly),name=demo?"demo_expense_entries":"patient_expense_entries",auditName=demo?"demo_audit_logs":"audit_logs";
- const batch=writeBatch(db),ref=doc(collection(db,name)),auditRef=doc(collection(db,auditName));
- const row={...entry,patientId:entry.patientId||entry.patientDocumentId||"",patientDocumentId:entry.patientDocumentId||entry.patientId||"",demoOnly:demo,amount:Number(entry.amount),createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid};
- batch.set(ref,row);
- batch.set(auditRef,{action:"expense_added",entityType:"patient_expense",entityId:ref.id,patientId:row.patientId,patientCode:entry.patientCode,amount:row.amount,description:entry.type==="أدوية"?"دواء":entry.description,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()});
- await batch.commit();
+ const demo=Boolean(entry.demoOnly),patientDocId=String(entry.patientDocumentId||entry.patientId||"");
+ const patientRef=doc(db,demo?"demo_patients":"patients",patientDocId);
+ const collectionName=demo?"demo_expense_entries":"patient_expense_entries",auditName=demo?"demo_audit_logs":"audit_logs";
+ const ref=doc(collection(db,collectionName)),auditRef=doc(collection(db,auditName));
+ const row={...entry,patientId:patientDocId,patientDocumentId:patientDocId,demoOnly:demo,amount:Number(entry.amount),createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid};
+ const audit={action:"expense_added",entityType:"patient_expense",entityId:ref.id,patientId:patientDocId,patientCode:entry.patientCode,amount:row.amount,description:entry.type==="أدوية"?"دواء":entry.description,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()};
+ await runTransaction(db,async tx=>{
+  const snapshot=await tx.get(patientRef);
+  if(!snapshot.exists()||snapshot.data().code!==entry.patientCode)throw new Error("تعذر مطابقة ملف المريض قبل تسجيل المصروف.");
+  if(snapshot.data().status!=="admitted")throw new Error("لا يمكن تسجيل مصروفات جديدة لملف غير مقيم.");
+  tx.set(ref,row);tx.set(auditRef,audit);
+ });
  return ref.id;
 };
 window.updateResidencePatientProfile=async function(patient,payload){
