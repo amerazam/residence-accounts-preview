@@ -1617,8 +1617,8 @@ window.refreshPatientFinancialLedgerInternal = async function(patient,generation
  const show=value=>{if(status)status.textContent=value;};
  show("جارٍ تحميل الحركات المالية من قاعدة البيانات...");
  try{
-  const demoNames=["demo_payments","demo_canteen_deposits","demo_canteen_transactions","demo_expense_entries"];
-  const liveNames=["payments","canteen_deposits","canteen_transactions","patient_expense_entries"];
+  const demoNames=["demo_payments","demo_canteen_deposits","demo_canteen_transactions","demo_expense_entries","demo_insurance_transactions"];
+  const liveNames=["payments","canteen_deposits","canteen_transactions","patient_expense_entries","insurance_transactions"];
   const allNames=[...demoNames,...liveNames];
   const results=await Promise.allSettled(allNames.map(name=>getDocs(collection(db,name))));
   if(window.currentFinancialPatient&&String(window.currentFinancialPatient.code||"")!==String(patient.code||""))return;
@@ -1633,7 +1633,8 @@ window.refreshPatientFinancialLedgerInternal = async function(patient,generation
   window.residencePaymentEntries=[...rows[0],...rows[4]];
   window.residenceCanteenDeposits=[...rows[1],...rows[5]];
   window.residenceCanteenTransactions=[...rows[2],...rows[6]];
-  window.residenceExpenseEntries=[...rows[3],...rows[7]];
+  window.residenceExpenseEntries=[...rows[3],...rows[8]];
+  window.residenceInsuranceTransactions=[...rows[4],...rows[9]];
   window.residenceLedgerLoadedAt=Date.now();
   if(typeof window.renderPatientFinancialLedger!=="function")throw new Error("دالة عرض الحساب المالي غير متاحة.");
   const ledger=window.getPatientLedgerRows(patient);
@@ -1648,6 +1649,7 @@ window.refreshPatientFinancialLedgerInternal = async function(patient,generation
    rawDeposits:window.residenceCanteenDeposits.length,
    rawWithdrawals:window.residenceCanteenTransactions.length,
    rawExpenses:window.residenceExpenseEntries.length,
+   rawInsurance:window.residenceInsuranceTransactions.length,
    matchedPayments:window.residencePaymentEntries.filter(x=>window.isPatientLedgerEntryForPatient(x,patient)).length,
    matchedDeposits:window.residenceCanteenDeposits.filter(x=>window.isPatientLedgerEntryForPatient(x,patient)).length,
    matchedWithdrawals:window.residenceCanteenTransactions.filter(x=>window.isPatientLedgerEntryForPatient(x,patient)).length,
