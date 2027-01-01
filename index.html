@@ -209,6 +209,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <div class="card" style="margin-top:14px">
 <h3>استثناء الخروج الطبي المبكر — للمالك فقط</h3>
 <p>يُتاح فقط إذا دخل المريض وخرج في نفس اليوم أو اليوم التالي بأمر من المستشفى بسبب طبي عضوي يمنع الإقامة. في هذه الحالة تُرد كامل المبالغ المدفوعة في حساب الإقامة مع تجاوز الحد الأدنى لأسبوع الإقامة، بينما يُسوى حساب الكانتين مستقلًا ويظل التأمين خاضعًا لقواعده المستقلة.</p>
+<label class="field" style="display:flex;align-items:center;gap:8px"><input id="medicalExitException" type="checkbox" style="width:auto"> تفعيل استثناء الخروج الطبي العضوي المبكر (للمالك فقط)</label>
 <label class="field">سبب الخروج الطبي العضوي (إلزامي للاستثناء)<input id="medicalExitReason" placeholder="اكتب سبب الخروج الطبي"></label>
 <label class="field">وسيلة رد دفعات الإقامة<select id="exitMedicalRefundMethod"><option value="cash">نقدي</option><option value="card">بطاقة</option><option value="bank_transfer">تحويل بنكي</option><option value="other">أخرى</option></select></label>
 <label class="field">رقم إيصال / معاملة رد الإقامة<input id="exitMedicalRefundReceipt" placeholder="يُطلب لرد غير نقدي"></label>
@@ -323,6 +324,7 @@ function prepareExitForm(){
  methodIds.forEach(id=>{const el=document.getElementById(id);if(el)el.value="cash";});
  ["exitStayReceipt","exitCanteenReceipt","exitInsuranceReceipt","exitMedicalRefundReceipt"].forEach(id=>{const el=document.getElementById(id);if(el)el.value="";});
  const reason=document.getElementById("medicalExitReason");if(reason)reason.value="";
+ const exception=document.getElementById("medicalExitException");if(exception)exception.checked=false;
  validateExit();
 }
 function validateExit(){
@@ -339,7 +341,9 @@ function validateExit(){
  const insurancePaid=patient.insurancePaid===true||patient.insurancePaid==="true"||Number(patient.insurancePaidAmount||0)>0;
  const insuranceHeld=insurancePaid?Number(patient.insurancePaidAmount||patient.insuranceAmount||0):0;
  const reason=document.getElementById("medicalExitReason")?.value.trim()||"";
- const medicalException=Boolean(reason);
+ const medicalException=Boolean(document.getElementById("medicalExitException")?.checked);
+ if(medicalException&&!reason){out.textContent="اكتب السبب الطبي العضوي لتفعيل الاستثناء.";return {valid:false};}
+ if(!medicalException&&reason){out.textContent="للاحتفاظ بالسبب كملاحظة، أزل النص أو فعّل استثناء الخروج الطبي صراحةً.";return {valid:false};}
  if(medicalException&&billing.days>2){out.textContent="استثناء الخروج الطبي المبكر متاح فقط في يوم الدخول أو اليوم التالي.";return {valid:false};}
  const stayTotal=medicalException?0:billing.settlement;
  const canteenTotal=canteenSpent;
@@ -365,13 +369,18 @@ function validateExit(){
  return {valid:true,patient,exitDate,dischargeDate:exitDate,medicalException,medicalReason:reason,stayTotal,stayPaid,stayAmount:stayNow,stayMethod,stayReceipt,residenceRefund:medicalException?stayPaid:0,medicalRefundMethod,medicalRefundReceipt,canteenTotal,canteenDeposited,canteenSpent,canteenAmount:canteenNow,canteenMethod,canteenReceipt,insuranceHeld,insuranceRefund,insuranceMethod,insuranceReceipt};
 }
 async function confirmExit(){
- const validation=validateExit();
- if(!validation.valid)return;
  const button=document.querySelector("#exit .footer-actions button");
  const oldText=button?.textContent||"تأكيد التصفية وإثبات خروج الحالة";
- if(button){button.disabled=true;button.textContent="جارٍ حفظ التصفية وإثبات الخروج...";}
+ if(button){button.disabled=true;button.textContent="جارٍ تحديث الحسابات ومراجعة التصفية...";}
  let dischargeSaved=false;
  try{
+  const patient=selectedPatient||window.currentFinancialPatient;
+  if(!patient)throw new Error("افتح ملف المريض أولًا.");
+  if(typeof window.refreshPatientFinancialLedger!=="function")throw new Error("خدمة تحديث الحساب المالي غير متاحة.");
+  await window.refreshPatientFinancialLedger(patient,{force:true});
+  const validation=validateExit();
+  if(!validation.valid){outMessage(document.getElementById("exitValidation")?.textContent||"التصفية غير مستوفاة.");return;}
+  if(button)button.textContent="جارٍ حفظ التصفية وإثبات الخروج...";
   if(typeof window.completeResidenceDischarge!=="function")throw new Error("خدمة تسجيل الخروج غير متاحة.");
   const saved=await window.completeResidenceDischarge(validation.patient,validation);
   dischargeSaved=true;
@@ -397,7 +406,7 @@ async function confirmExit(){
 }
 function outMessage(message){const out=document.getElementById("exitValidation");if(out)out.textContent=message;}
 
-["exitStayPaid","exitCanteenPaid","exitDeposit","medicalExitReason","exitStayReceipt","exitCanteenReceipt","exitInsuranceReceipt","exitMedicalRefundReceipt","exitStayMethod","exitCanteenMethod","exitInsuranceMethod","exitMedicalRefundMethod"].forEach(id=>{
+["exitStayPaid","exitCanteenPaid","exitDeposit","medicalExitReason","medicalExitException","exitStayReceipt","exitCanteenReceipt","exitInsuranceReceipt","exitMedicalRefundReceipt","medicalExitException","exitStayMethod","exitCanteenMethod","exitInsuranceMethod","exitMedicalRefundMethod","medicalExitException"].forEach(id=>{
  const field=document.getElementById(id);
  if(field){field.addEventListener("input",validateExit);field.addEventListener("change",validateExit);}
 });
