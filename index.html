@@ -1309,6 +1309,7 @@ window.completeResidenceDischarge=async function(patient,payload){
  const collectionNames=isDemo?{stays:"demo_stays",payments:"demo_payments",canteenDeposits:"demo_canteen_deposits",canteenTransactions:"demo_canteen_transactions",expenses:"demo_expense_entries",insurance:"demo_insurance_transactions",insuranceReceiptIndex:"demo_insurance_receipt_index",settlements:"demo_exit_settlements",audit:"demo_audit_logs"}:{stays:"stays",payments:"payments",canteenDeposits:"canteen_deposits",canteenTransactions:"canteen_transactions",expenses:"patient_expense_entries",insurance:"insurance_transactions",insuranceReceiptIndex:"insurance_receipt_index",settlements:"exit_settlements",audit:"audit_logs"};
  const patientRef=doc(db,patientCollection,patient.firestoreDocId);
  const stayRef=patient.stayDocumentId?doc(db,collectionNames.stays,patient.stayDocumentId):null;
+ const stayLookupQuery=stayRef?null:query(collection(db,collectionNames.stays),where("patientCode","==",patient.code));
  const ledgerQueries=[collectionNames.payments,collectionNames.canteenDeposits,collectionNames.canteenTransactions,collectionNames.expenses].map(name=>query(collection(db,name),where("patientCode","==",patient.code)));
  const insuranceIdentityFilters=[["patientCode",patient.code],["code",patient.code],["patientDocumentId",patient.firestoreDocId],["patientRef",patient.firestoreDocId],["patientDbId",patient.firestoreDocId],["patientId",patient.firestoreDocId]];
  if(patient.patientId!==undefined&&patient.patientId!==null&&String(patient.patientId)!==String(patient.firestoreDocId))insuranceIdentityFilters.push(["patientId",patient.patientId]);
@@ -1357,10 +1358,13 @@ window.completeResidenceDischarge=async function(patient,payload){
   const insuranceReceiptReads=[...(insuranceReceiptRegistryRef?[insuranceReceiptRegistryRef]:[]),...(insuranceReceiptLegacyScan?[insuranceReceiptLegacyScan]:[]),...insuranceReceiptQueries];
   const readRefs=[...ledgerQueries,...insuranceIdentityQueries,...insuranceReceiptReads];
   const primaryReads=await Promise.all([
-   tx.get(patientRef),tx.get(settlementRef),stayRef?tx.get(stayRef):Promise.resolve(null),
+   tx.get(patientRef),tx.get(settlementRef),stayRef?tx.get(stayRef):tx.get(stayLookupQuery),
    ...readRefs.map(ref=>tx.get(ref))
   ]);
-  const currentSnap=primaryReads[0],settlementSnap=primaryReads[1],staySnap=primaryReads[2];
+  const currentSnap=primaryReads[0],settlementSnap=primaryReads[1];
+  const stayLookupSnap=primaryReads[2];
+  const resolvedStayRef=stayRef||(stayLookupSnap?.docs?.length===1?stayLookupSnap.docs[0].ref:null);
+  const staySnap=stayRef?stayLookupSnap:(stayLookupSnap?.docs?.length===1?stayLookupSnap.docs[0]:null);
   const readSnaps=primaryReads.slice(3);
   const ledgerSnaps=readSnaps.slice(0,ledgerQueries.length);
   const insuranceSnaps=readSnaps.slice(ledgerQueries.length,ledgerQueries.length+insuranceIdentityQueries.length);
@@ -1373,7 +1377,8 @@ window.completeResidenceDischarge=async function(patient,payload){
   const patientData=currentSnap.data();
   const gradePriceQuery=query(collection(db,isDemo?"demo_grade_prices":"grade_prices"),where("grade","==",String(patientData.grade||"")));
   const gradePriceSnapshot=await tx.get(gradePriceQuery);
-  if(!staySnap?.exists())throw new Error("سجل الإقامة المرتبط بالمريض غير موجود؛ أوقفنا الخروج لحماية اتساق البيانات.");
+  if(!staySnap?.exists()||!resolvedStayRef)throw new Error("تعذر العثور على سجل إقامة واحد مطابق للمريض؛ لم يتم حفظ الخروج.");
+  if(!stayRef&&stayLookupSnap.docs.length>1)throw new Error("توجد سجلات إقامة متعددة مرتبطة بالمريض؛ يلزم مراجعتها قبل الخروج.");
   if(currentSnap.data().status!=="admitted")throw new Error("لا يمكن إثبات خروج إلا لملف مريض مقيم حاليًا.");
   const currentLedgerVersion=Number(currentSnap.data().financialLedgerVersion||0);
   if(currentLedgerVersion!==Number(payload.ledgerVersion||0))throw new Error("تم تسجيل حركة مالية أو تعديل بعد تحديث الحسابات. أعد تحديث الملف وراجع التصفية من جديد.");
@@ -1451,7 +1456,7 @@ window.completeResidenceDischarge=async function(patient,payload){
   if(!sameMoney(currentInsuranceBalance,payload.insuranceHeld)||!sameMoney(currentInsuranceBalance,payload.insuranceRefund))throw new Error("تغير رصيد التأمين منذ فتح شاشة الخروج. أعد تحميل الحساب قبل اعتماد الرد.");
   const update={status:"discharged",dischargeDate:payload.dischargeDate,financialLedgerVersion:currentLedgerVersion+1,financialLedgerUpdatedAt:serverTimestamp(),dischargedAt:serverTimestamp(),dischargedBy:authenticatedOwner.uid,medicalExitException:Boolean(payload.medicalException),medicalExitReason:payload.medicalReason||"",insuranceRefundedAmount:payload.insuranceRefund,insuranceBalance:0,insuranceStatus:payload.insuranceRefund>0?"refunded":"not_paid",insuranceRefundedAt:payload.insuranceRefund>0?serverTimestamp():null,insuranceRefundedBy:payload.insuranceRefund>0?authenticatedOwner.uid:null,exitSettlementId:settlementRef.id,exitSettlement:{...settlementData,confirmedBy:authenticatedOwner.uid,confirmedAt:serverTimestamp()}};
   tx.set(patientRef,update,{merge:true});
-  tx.set(stayRef,{status:"discharged",dischargeDate:payload.dischargeDate,exitSettlementId:settlementRef.id,dischargedAt:serverTimestamp(),dischargedBy:authenticatedOwner.uid,updatedAt:serverTimestamp()},{merge:true});
+  tx.set(resolvedStayRef,{status:"discharged",dischargeDate:payload.dischargeDate,exitSettlementId:settlementRef.id,dischargedAt:serverTimestamp(),dischargedBy:authenticatedOwner.uid,updatedAt:serverTimestamp()},{merge:true});
   if(stayReceipt)tx.set(stayReceipt,{...common,amount:payload.stayAmount,paymentDate:payload.dischargeDate,method:payload.stayMethod,receiptNumber:payload.stayReceipt||"",note:"دفعة تسوية إقامة عند الخروج",transactionType:"settlement",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
   if(canteenReceipt)tx.set(canteenReceipt,{...common,amount:payload.canteenAmount,depositDate:payload.dischargeDate,method:payload.canteenMethod,receiptNumber:payload.canteenReceipt||"",note:"تسوية / شحن رصيد الكانتين عند الخروج",transactionType:"settlement",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
   if(medicalRefund)tx.set(medicalRefund,{...common,amount:-payload.residenceRefund,paymentDate:payload.dischargeDate,method:payload.medicalRefundMethod,receiptNumber:payload.medicalRefundReceipt||"",note:"رد كامل دفعات الإقامة — استثناء خروج طبي عضوي",transactionType:"refund",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
