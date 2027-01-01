@@ -955,7 +955,7 @@ window.buildResidenceDemoBundle=()=>{
    ward=department==="حريم"?"جناح الحريم":(residentIndex%2===0?"جناح نفسي":"جناح تأهيل");
   }
   const gradeOptions=department==="حريم"?[grades[0],grades[1],grades[3]]:grades;
-  const g=gradeOptions[(index*3+Math.floor(index/2)+(isGraduate?1:0))%gradeOptions.length];
+  const g=gradeOptions[(index+(isGraduate?1:0))%gradeOptions.length];
   return {department,ward,grade:g};
  };
  const buildPatient=(globalIndex,isGraduate)=>{
