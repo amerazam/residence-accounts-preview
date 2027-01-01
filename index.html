@@ -738,7 +738,7 @@ async function register(){
  button.disabled=true;button.textContent='جارٍ حفظ الملف...';
  try{
   const saved=await window.saveResidencePatient(payload);
-  const savedRecord={...payload,...saved,status:'admitted',demoOnly:true};
+  const savedRecord={...payload,...saved,firestoreDocId:saved.id,storageCollection:"demo_patients",status:'admitted',demoOnly:true};
   patientRecords.push(savedRecord);
   data.push([saved.code,saved.fullName,saved.department+' / '+saved.ward,saved.grade,saved.phone,saved.admissionDate.split('-').reverse().join('/')]);
   draw();renderWeekly();renderCanteen();renderManagerPatients();document.getElementById('patientCount').textContent=data.length+' حالات';
@@ -1075,8 +1075,8 @@ async function loadResidencePatients(){
     getDocs(collection(db,"patients")),
     getDocs(collection(db,"demo_patients"))
   ]);
-  const liveRecords=liveSnapshot.docs.map(snap=>({id:snap.id,...snap.data()}));
-  const demoRecords=demoSnapshot.docs.map(snap=>({id:snap.id,...snap.data(),demoOnly:true}));
+  const liveRecords=liveSnapshot.docs.map(snap=>({...snap.data(),firestoreDocId:snap.id,storageCollection:"patients",demoOnly:true}));
+  const demoRecords=demoSnapshot.docs.map(snap=>({...snap.data(),firestoreDocId:snap.id,storageCollection:"demo_patients",demoOnly:true}));
   const records=[...liveRecords,...demoRecords].map(p=>p.status==="graduated"?{...p,status:"discharged"}:p);
   if(typeof window.setResidencePatients !== "function") throw new Error("واجهة المرضى غير جاهزة.");
   window.setResidencePatients(records);
