@@ -1022,7 +1022,7 @@ window.buildResidenceDemoBundle=()=>{
   const laundryWeeks=String(p.canteenAgreement?.laundry||"")==="غسيل"?Math.ceil(built.stayDays/7):0;
   const laundryTotal=laundryWeeks*50;
   const totalDueForCanteen=canteenWithdrawTotal+expenses.reduce((sum,x)=>sum+x.amount,0)+laundryTotal;
-  const depositTotal=built.isGraduate?totalDueForCanteen+250:(i%2===0?totalDueForCanteen+100:Math.max(300,Math.round(totalDueForCanteen*.55)));
+  const depositTotal=built.isGraduate?totalDueForCanteen:(i%2===0?totalDueForCanteen+100:Math.max(300,Math.round(totalDueForCanteen*.55)));
   const depositParts=1+(i%3);
   let depositLeft=depositTotal;
   for(let part=0;part<depositParts;part++){
@@ -1554,7 +1554,7 @@ function showApp(isSignedIn){
  logoutButton.style.display = isSignedIn ? "inline-block" : "none";
 }
 async function initializeResidenceDemoScenario(){
- const markerId="residence-scenario-2027-01-01-v1";
+ const markerId="residence-scenario-2027-01-01-v2";
  const markerRef=doc(db,"demo_test_batches",markerId);
  const markerSnap=await getDoc(markerRef);
  if(markerSnap.exists()&&markerSnap.data().status==="completed"){
