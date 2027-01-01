@@ -1328,6 +1328,8 @@ window.renderPatientFinancialLedger=function(p){
 };
 window.savePatientExpenseEntry=async function(entry){
  if(!authenticatedOwner)throw new Error("انتهت جلسة المالك.");
+ const openPatient=window.currentFinancialPatient;
+ if(openPatient&&String(openPatient.code||"")===String(entry?.patientCode||"")&&openPatient.status==="discharged")throw new Error("ملف الخريج للمعاينة فقط ولا يقبل إضافة مصروفات.");
  if(!entry?.patientCode||!(entry.patientId||entry.patientDocumentId)||!entry?.type||!Number.isFinite(Number(entry.amount))||Number(entry.amount)<=0)throw new Error("بيانات المصروف غير مكتملة أو المبلغ غير صالح.");
  const demo=Boolean(entry.demoOnly),name=demo?"demo_expense_entries":"patient_expense_entries",auditName=demo?"demo_audit_logs":"audit_logs";
  const batch=writeBatch(db),ref=doc(collection(db,name)),auditRef=doc(collection(db,auditName));
