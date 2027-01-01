@@ -514,6 +514,19 @@ function page(id){
  target.classList.add('active');
  if(id==='finance'){
   target.classList.toggle('readonly-view',dischargedReadOnly);
+  // Every route into the finance screen must trigger a fresh ledger load.
+  // Some patient-opening paths call page('finance') directly and bypass openPatientByCode.
+  const financePatient=window.currentFinancialPatient||selectedPatient;
+  if(financePatient&&typeof window.refreshPatientFinancialLedger==="function"){
+   const statusText=document.getElementById('financeLedgerLoadStatus');
+   if(statusText)statusText.textContent='جارٍ تحديث حسابات الإقامة والكانتين تلقائيًا...';
+   window.refreshPatientFinancialLedger(financePatient).then(()=>{
+    if(window.currentFinancialPatient&&String(window.currentFinancialPatient.code||"")===String(financePatient.code||""))calculate();
+   }).catch(error=>{
+    console.error("Automatic finance page refresh failed:",error);
+    if(statusText)statusText.textContent='تعذر تحديث الحسابات تلقائيًا: '+(error?.code||error?.message||'خطأ غير معروف');
+   });
+  }
   const status=document.getElementById('financeStatus'),note=document.getElementById('financeStatusNote');
   if(status)status.textContent=dischargedReadOnly?'خرجت':'نشط';
   if(note){note.textContent=dischargedReadOnly?'● تم إثبات الخروج — معاينة فقط':'● مقيم حاليًا';note.style.color=dischargedReadOnly?'#a34c4c':'#39815e';}
