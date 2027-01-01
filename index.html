@@ -624,14 +624,10 @@ function localDateValue(){const d=new Date();return d.getFullYear()+'-'+String(d
 const newAdmissionInput=document.getElementById('newAdmission');
 if(newAdmissionInput)newAdmissionInput.value=localDateValue();
 const asOfInput=document.getElementById('asOfDate');
-if(asOfInput)asOfInput.value=new Date().toISOString().slice(0,10);
+if(asOfInput)asOfInput.value=localDateValue();
 const admissionInput=document.getElementById('admissionDate');
 if(admissionInput)admissionInput.addEventListener('change',calculate);
 if(asOfInput)asOfInput.addEventListener('change',calculate);
-
-async function savePayments(){
- alert("يتم تهيئة خدمة الحفظ. حدّث الصفحة وحاول مرة أخرى.");
-}
 
 const savePaymentsButton=document.getElementById("savePaymentsButton");
 if(savePaymentsButton){
@@ -670,7 +666,7 @@ async function quickExpense(type,amountId,descId,extraId){
  if(amount<=0||!desc){alert('أدخل المبلغ والبيان');return}
  const nurse=extraId?document.getElementById(extraId).value.trim():'';
  if(extraId&&!nurse){alert('أدخل اسم الممرض');return}
- const entry={patientId:p.id,patientCode:p.code,patientName:p.fullName||p.name||'',type,description:desc,amount,transactionDate:new Date().toISOString().slice(0,10),nurseName:nurse||'',demoOnly:!!p.demoOnly};
+ const entry={patientId:p.id,patientCode:p.code,patientName:p.fullName||p.name||'',type,description:desc,amount,transactionDate:localDateValue(),nurseName:nurse||'',demoOnly:!!p.demoOnly};
  try{await window.savePatientExpenseEntry(entry);window.residenceExpenseEntries=(window.residenceExpenseEntries||[]).concat(entry);window.renderPatientFinancialLedger?.(p);alert('تم تسجيل المصروف.');[amountId,descId].concat(extraId?[extraId]:[]).forEach(id=>document.getElementById(id).value='');}
  catch(err){alert('تعذر حفظ المصروف: '+(err.message||'خطأ غير معروف'));}
 }
@@ -722,7 +718,7 @@ if(exitDateField)exitDateField.textContent=new Date().toLocaleDateString('en-GB'
 const exitDurationField=document.getElementById('exitStayDuration');
 if(exitDurationField)exitDurationField.textContent='يُحسب من تاريخ الدخول وتاريخ الخروج عند ربط بيانات الحالة';
 const admissionDateField=document.getElementById('newAdmission');
-if(admissionDateField)admissionDateField.value=new Date().toISOString().slice(0,10);
+if(admissionDateField)admissionDateField.value=localDateValue();
 draw();renderWeekly();renderCanteen();calculate();
 const privateWeekly=[10500,7500,5000,3500,8000,5500,7100,8500,9500,10500,10500,7500,5000,3500,8000,5500,7100,8500,9500,10500];
 const stayPrices={private:{weekly:privateWeekly.slice(),daily:Array(20).fill(1500)},single:{weekly:Array(20).fill(""),daily:Array(20).fill("")},double:{weekly:Array(20).fill(""),daily:Array(20).fill("")},shared:{weekly:Array(20).fill(""),daily:Array(20).fill("")}};
@@ -1251,8 +1247,10 @@ window.refreshPatientFinancialLedger = function(patient,options={}){
  }
  const key=String(patient.id||patient.patientId||patient.code||"unknown");
  const active=window._patientLedgerRefreshes.get(key);
- if(active)return active;
- const request=window.refreshPatientFinancialLedgerInternal(patient).finally(()=>window._patientLedgerRefreshes.delete(key));
+ if(active&&!options.force)return active;
+ const request=window.refreshPatientFinancialLedgerInternal(patient).finally(()=>{
+  if(window._patientLedgerRefreshes.get(key)===request)window._patientLedgerRefreshes.delete(key);
+ });
  window._patientLedgerRefreshes.set(key,request);
  return request;
 };
