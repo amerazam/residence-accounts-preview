@@ -950,7 +950,7 @@ window.savePayments = async function(){
  addMovement(b,p.demoOnly?"demo_canteen_deposits":"canteen_deposits","depositDate",cc?"cash":"digital",document.getElementById("canteenReceipt").value.trim(),"شحن رصيد الكانتين");
  try{
   await batch.commit();
-  await window.refreshPatientFinancialLedger?.(p);
+  await window.refreshPatientFinancialLedger?.(p,{force:true});
   alert("تم حفظ الدفعات في الحسابات المستقلة وتسجيلها في سجل المراجعة.");
   ["stayPay","stayReceipt","canteenPay","canteenReceipt"].forEach(id=>document.getElementById(id).value="");
   ["stayCash","stayDigital","canteenCash","canteenDigital"].forEach(id=>document.getElementById(id).checked=false);
@@ -996,6 +996,7 @@ async function loadResidencePatients(){
   window.residenceCanteenTransactions=[...markRows(withdrawalSnap.docs,true),...markRows(liveDocs[2],false)];
   window.residenceCanteenPrices=canteenPriceSnap.docs.map(x=>x.data());
   window.residenceExpenseEntries=[...markRows(expenseSnap.docs,true),...markRows(liveDocs[3],false)];
+  window.residenceLedgerLoadedAt=Date.now();
   // The patient list is rendered before finance collections finish loading.
   // Refresh the currently opened file after all financial snapshots are ready.
   const currentPatient=window.currentFinancialPatient;
@@ -1240,7 +1241,13 @@ purgeDemoButton?.addEventListener("click",async()=>{
 });
 
 window._patientLedgerRefreshes=window._patientLedgerRefreshes||new Map();
-window.refreshPatientFinancialLedger = function(patient){
+window.refreshPatientFinancialLedger = function(patient,options={}){
+ if(!options.force&&Date.now()-(window.residenceLedgerLoadedAt||0)<30000){
+  window.renderPatientFinancialLedger?.(patient);
+  const status=document.getElementById("financeLedgerLoadStatus");
+  if(status)status.textContent="الحسابات المالية محمّلة تلقائيًا ومحدّثة.";
+  return Promise.resolve();
+ }
  if(!patient)return Promise.resolve();
  const key=String(patient.id||patient.patientId||patient.code||"unknown");
  const active=window._patientLedgerRefreshes.get(key);
@@ -1299,7 +1306,7 @@ window.refreshPatientFinancialLedgerInternal = async function(patient){
 document.getElementById("refreshPatientLedgerButton")?.addEventListener("click",async()=>{
  const patient=window.currentFinancialPatient||selectedPatient;
  if(!patient){const s=document.getElementById("financeLedgerLoadStatus");if(s)s.textContent="افتح ملف مريض أولًا.";return;}
- await window.refreshPatientFinancialLedger?.(patient);
+ await window.refreshPatientFinancialLedger?.(patient,{force:true});
 });
 const gate = document.getElementById("authGate");
 const loginButton = document.getElementById("authLogin");
