@@ -1565,12 +1565,81 @@ async function initializeResidenceDemoScenario(){
   await loadResidencePatients();
   return {alreadyCurrent:true};
  }
- // All current records in this project are demo records. The user authorized replacing them.
- // All records are currently demo data. Replace both legacy and current demo financial/patient collections.
+
+ // Build and validate the complete replacement dataset BEFORE deleting any current demo data.
+ const seed=window.getResidenceDemoSeed?.();
+ if(!seed)throw new Error("مولّد بيانات السيناريو التجريبي غير متاح.");
+ const residents=seed.patients.filter(p=>p.status==="admitted");
+ const graduates=seed.patients.filter(p=>p.status==="discharged");
+ const dayNumber=value=>{const [year,month,day]=String(value||"").split("-").map(Number);return Date.UTC(year,month-1,day);};
+ const durationDays=p=>p.status==="discharged"?(dayNumber(p.dischargeDate)-dayNumber(p.admissionDate))/86400000+1:(dayNumber("2027-01-01")-dayNumber(p.admissionDate))/86400000+1;
+ const gradePrices=new Map(seed.gradePrices.map(row=>[row.grade,{weekly:Number(row.weeklyPrice),daily:Number(row.dailyPrice)}]));
+ const paidByPatient=new Map(),depositsByPatient=new Map(),spendByPatient=new Map();
+ seed.payments.forEach(row=>paidByPatient.set(row.patientCode,(paidByPatient.get(row.patientCode)||0)+Number(row.amount||0)));
+ seed.canteenDeposits.forEach(row=>depositsByPatient.set(row.patientCode,(depositsByPatient.get(row.patientCode)||0)+Number(row.amount||0)));
+ [...seed.canteenTransactions,...seed.expenseEntries].forEach(row=>spendByPatient.set(row.patientCode,(spendByPatient.get(row.patientCode)||0)+Number(row.amount||0)));
+ const residentCounts={
+  malePsych:residents.filter(p=>p.department==="رجال"&&p.ward==="جناح نفسي").length,
+  maleRehab:residents.filter(p=>p.department==="رجال"&&p.ward==="جناح تأهيل").length,
+  women:residents.filter(p=>p.department==="حريم").length,
+  noReferringDoctor:residents.filter(p=>!p.referralDoctorId).length,
+  withReceptionDoctor:residents.filter(p=>Boolean(p.receptionDoctorId)).length
+ };
+ const graduateCounts={
+  total:graduates.length,
+  referred:graduates.filter(p=>p.referralDoctorId).length,
+  durationOver13Weeks:graduates.filter(p=>durationDays(p)>91).length,
+  residencePaymentMismatches:graduates.filter(p=>{
+   const price=gradePrices.get(p.grade);if(!price)return true;
+   const days=durationDays(p),expected=Math.max(price.weekly,Math.floor(days/7)*price.weekly+(days%7)*price.daily);
+   return Math.abs(Number(p.stayTotal||0)-expected)>0.01||Math.abs((paidByPatient.get(p.code)||0)-expected)>0.01;
+  }).length,
+  canteenShortfalls:graduates.filter(p=>{
+   const laundry=String(p.canteenAgreement?.laundry||"")==="غسيل"?Math.ceil(durationDays(p)/7)*50:0;
+   return (depositsByPatient.get(p.code)||0)+0.01<(spendByPatient.get(p.code)||0)+laundry;
+  }).length,
+  canteenBalanceMismatches:graduates.filter(p=>{
+   const laundry=String(p.canteenAgreement?.laundry||"")==="غسيل"?Math.ceil(durationDays(p)/7)*50:0;
+   return Math.abs((depositsByPatient.get(p.code)||0)-(spendByPatient.get(p.code)||0)-laundry)>0.01;
+  }).length
+ };
+ const nationalIds=new Set(),codes=new Set();
+ const identityMismatches=seed.patients.filter(p=>{
+  const id=String(p.nationalId||""),birth=String(p.birthDate||"");
+  if(id.length!==14||!/^\d{14}$/.test(id)||!birth||!p.phone||String(p.phone).length!==11||!p.guarantorName||!p.relationship||!p.receivingDoctorId)return true;
+  if(nationalIds.has(id)||codes.has(String(p.code||"")))return true;
+  nationalIds.add(id);codes.add(String(p.code||""));
+  const year=(id[0]==="3"?2000:1900)+Number(id.slice(1,3));
+  const month=Number(id.slice(3,5)),day=Number(id.slice(5,7));
+  const parsedBirth=year+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0");
+  const expectedAge=2027-year-(month>1||day>1?1:0);
+  const parsedGender=Number(id[12])%2?"ذكر":"أنثى";
+  return parsedBirth!==birth||expectedAge!==Number(p.age)||parsedGender!==p.gender;
+ });
+ const badTransactionMath=seed.canteenTransactions.some(row=>{
+  const sum=(row.items||[]).reduce((total,item)=>total+Number(item.quantity||0)*Number(item.unitPrice||0),0);
+  return Math.abs(sum-Number(row.amount||0))>0.01;
+ });
+ const allHaveMedicine=seed.patients.every(p=>seed.expenseEntries.some(x=>x.patientCode===p.code&&x.type==="أدوية"));
+ const allHaveOtherExpense=seed.patients.every(p=>seed.expenseEntries.some(x=>x.patientCode===p.code&&x.type!=="أدوية"));
+ const allHaveCigarettes=seed.patients.every(p=>seed.canteenTransactions.some(x=>x.patientCode===p.code&&String(x.item||"").startsWith("سجائر")));
+ const errors=[];
+ if(seed.patients.length!==75)errors.push("عدد الملفات يجب أن يكون 75");
+ if(residents.length!==25||residentCounts.malePsych!==12||residentCounts.maleRehab!==10||residentCounts.women!==3)errors.push("توزيع المقيمين لا يطابق 12 نفسي + 10 تأهيل + 3 حريم");
+ if(Math.max(...residents.map(durationDays))>84)errors.push("مدة أحد المقيمين تتجاوز 12 أسبوعًا");
+ if(graduates.length!==50||graduateCounts.referred!==30||graduateCounts.durationOver13Weeks!==0)errors.push("عدد الخريجين أو مددهم أو أطباء التحويل غير مطابق");
+ if(residentCounts.noReferringDoctor!==10||residentCounts.withReceptionDoctor!==25)errors.push("توزيع أطباء التحويل والاستقبال غير مطابق");
+ if(graduateCounts.residencePaymentMismatches||graduateCounts.canteenShortfalls||graduateCounts.canteenBalanceMismatches)errors.push("يوجد عدم تطابق في تسويات الخريجين");
+ if(identityMismatches.length)errors.push("بيانات الرقم القومي أو الميلاد أو السن أو النوع أو الضامن غير متطابقة");
+ if(badTransactionMath)errors.push("قيمة بعض مسحوبات الكانتين لا تساوي الكمية × سعر الوحدة");
+ if(!allHaveMedicine||!allHaveOtherExpense||!allHaveCigarettes)errors.push("بعض الملفات ينقصها دواء أو سجائر أو مصروف آخر");
+ if(seed.canteenPrices.filter(x=>x.category==="canteen").length!==10||seed.canteenPrices.filter(x=>x.category==="cigarettes").length!==3)errors.push("قائمة أسعار الكانتين يجب أن تحتوي 10 أصناف و3 أنواع سجائر");
+ if(errors.length)throw new Error("تم إيقاف إعادة التهيئة قبل حذف أي سجل بسبب فشل فحص السيناريو: "+errors.join(" — "));
+
+ // All existing records are demo-only by the project owner's explicit instruction.
  const demoCollections=[...demoCollectionNames];
  const legacyCollections=["patients","patient_national_index","system_counters","payments","canteen_deposits","canteen_transactions","patient_expense_entries","audit_logs"];
  const snapshots=await Promise.all([...demoCollections,...legacyCollections].map(name=>getDocs(collection(db,name))));
- // All existing records, including legacy collection records, are confirmed demo-only by project owner.
  for(const [index,name] of [...demoCollections,...legacyCollections].entries()){
   const snap=snapshots[index];
   for(let offset=0;offset<snap.docs.length;offset+=400){
@@ -1578,26 +1647,6 @@ async function initializeResidenceDemoScenario(){
    snap.docs.slice(offset,offset+400).forEach(item=>batch.delete(item.ref));
    await batch.commit();
   }
- }
- const seed=window.getResidenceDemoSeed?.();
- if(!seed)throw new Error("مولّد بيانات السيناريو التجريبي غير متاح.");
- if(seed.patients.length!==75)throw new Error("عدد المرضى المولد غير صحيح: "+seed.patients.length);
- const residents=seed.patients.filter(p=>p.status==="admitted");
- const graduates=seed.patients.filter(p=>p.status==="discharged");
- const dayNumber=value=>{const [year,month,day]=String(value||"").split("-").map(Number);return Date.UTC(year,month-1,day);};
- const residentCounts={
-  malePsych:residents.filter(p=>p.department==="رجال"&&p.ward==="جناح نفسي").length,
-  maleRehab:residents.filter(p=>p.department==="رجال"&&p.ward==="جناح تأهيل").length,
-  women:residents.filter(p=>p.department==="حريم").length,
-  noReferringDoctor:residents.filter(p=>!p.referralDoctorId).length
- };
- const graduateCounts={
-  total:graduates.length,
-  referred:graduates.filter(p=>p.referralDoctorId).length,
-  durationOver13Weeks:graduates.filter(p=>(dayNumber(p.dischargeDate)-dayNumber(p.admissionDate))/86400000+1>91).length
- };
- if(residents.length!==25||graduates.length!==50||residentCounts.malePsych!==12||residentCounts.maleRehab!==10||residentCounts.women!==3||residentCounts.noReferringDoctor!==10||graduateCounts.referred!==30||graduateCounts.durationOver13Weeks!==0){
-  throw new Error("بيانات السيناريو لا تطابق الأعداد المطلوبة: "+JSON.stringify({residentCounts,graduateCounts}));
  }
  const groups={
   demo_referral_doctors:seed.referralDoctors,
@@ -1627,14 +1676,18 @@ async function initializeResidenceDemoScenario(){
   payments:seed.payments.length,canteenDeposits:seed.canteenDeposits.length,
   canteenWithdrawals:seed.canteenTransactions.length,expenseEntries:seed.expenseEntries.length,
   canteenRegularItems:seed.canteenPrices.filter(x=>x.category==="canteen").length,
-  cigaretteItems:seed.canteenPrices.filter(x=>x.category==="cigarettes").length
+  cigaretteItems:seed.canteenPrices.filter(x=>x.category==="cigarettes").length,
+  graduateResidencePaymentMismatches:graduateCounts.residencePaymentMismatches,
+  graduateCanteenShortfalls:graduateCounts.canteenShortfalls,
+  identityDataMismatches:identityMismatches.length
  };
  await setDoc(markerRef,{...stats,createdBy:authenticatedOwner.uid,createdAt:serverTimestamp()});
  await loadResidencePatients();
  const status=document.getElementById("seedDemoStatus");
- if(status)status.textContent="تم تجهيز 25 مريضًا مقيمًا و50 خريجًا وبيانات الحسابات تلقائيًا.";
+ if(status)status.textContent="تم تجهيز 25 مريضًا مقيمًا و50 خريجًا وبيانات الحسابات تلقائيًا بعد اجتياز فحوص السلامة.";
  return stats;
 }
+
 onAuthStateChanged(auth, async user => {
   if(!user){ authenticatedOwner = null; window.clearResidencePatients?.(); showApp(false); return; }
   try {
