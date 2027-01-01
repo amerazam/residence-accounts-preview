@@ -1242,13 +1242,13 @@ purgeDemoButton?.addEventListener("click",async()=>{
 
 window._patientLedgerRefreshes=window._patientLedgerRefreshes||new Map();
 window.refreshPatientFinancialLedger = function(patient,options={}){
+ if(!patient)return Promise.resolve();
  if(!options.force&&Date.now()-(window.residenceLedgerLoadedAt||0)<30000){
   window.renderPatientFinancialLedger?.(patient);
   const status=document.getElementById("financeLedgerLoadStatus");
   if(status)status.textContent="الحسابات المالية محمّلة تلقائيًا ومحدّثة.";
   return Promise.resolve();
  }
- if(!patient)return Promise.resolve();
  const key=String(patient.id||patient.patientId||patient.code||"unknown");
  const active=window._patientLedgerRefreshes.get(key);
  if(active)return active;
@@ -1277,6 +1277,7 @@ window.refreshPatientFinancialLedgerInternal = async function(patient){
   window.residenceCanteenDeposits=[...rows[1],...rows[5]];
   window.residenceCanteenTransactions=[...rows[2],...rows[6]];
   window.residenceExpenseEntries=[...rows[3],...rows[7]];
+  window.residenceLedgerLoadedAt=Date.now();
   if(typeof window.renderPatientFinancialLedger!=="function")throw new Error("دالة عرض الحساب المالي غير متاحة.");
   const ledger=window.getPatientLedgerRows(patient);
   window.renderPatientFinancialLedger(patient);
