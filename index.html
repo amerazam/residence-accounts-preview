@@ -554,37 +554,9 @@ if(admissionInput)admissionInput.addEventListener('change',calculate);
 if(asOfInput)asOfInput.addEventListener('change',calculate);
 
 async function savePayments(){
- const p=selectedPatient;
- if(!p){alert('افتح ملف المريض أولًا.');return;}
- if(!authenticatedOwner){alert('انتهت جلسة المالك. سجّل الدخول مرة أخرى.');return;}
- const a=Number(document.getElementById('stayPay').value||0), b=Number(document.getElementById('canteenPay').value||0);
- const sc=document.getElementById('stayCash').checked, sd=document.getElementById('stayDigital').checked, cc=document.getElementById('canteenCash').checked, cd=document.getElementById('canteenDigital').checked;
- if(!Number.isFinite(a)||!Number.isFinite(b)||a<0||b<0){alert('المبلغ لا يمكن أن يكون سالبًا أو غير صالح');return}
- if(a>0 && sc===sd){alert('اختر وسيلة دفع واحدة للإقامة');return}
- if(b>0 && cc===cd){alert('اختر وسيلة دفع واحدة للكانتين');return}
- if(a>0&&sd&&!document.getElementById('stayReceipt').value.trim()){alert('أدخل رقم معاملة دفع الإقامة');return}
- if(b>0&&cd&&!document.getElementById('canteenReceipt').value.trim()){alert('أدخل رقم معاملة دفع الكانتين');return}
- if(a===0&&b===0){alert('أدخل مبلغًا واحدًا على الأقل');return}
- const date=localDateValue(),batch=writeBatch(db),auditName=p.demoOnly?'demo_audit_logs':'audit_logs';
- const patientFields={patientId:p.id,patientDocumentId:p.id,patientCode:p.code,patientName:p.fullName||p.name||'',demoOnly:!!p.demoOnly};
- const addMovement=(amount,collectionName,dateField,method,receipt,description)=>{
-  if(amount<=0)return;
-  const ref=doc(collection(db,collectionName));
-  batch.set(ref,{...patientFields,amount,[dateField]:date,method,receiptNumber:receipt||'',note:description,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
-  const auditRef=doc(collection(db,auditName));
-  batch.set(auditRef,{action:collectionName==='demo_payments'||collectionName==='payments'?'residence_payment_added':'canteen_deposit_added',entityType:collectionName==='demo_payments'||collectionName==='payments'?'residence_payment':'canteen_deposit',entityId:ref.id,patientId:p.id,patientCode:p.code,amount,method,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()});
- };
- addMovement(a,p.demoOnly?'demo_payments':'payments','paymentDate',sc?'cash':'digital',document.getElementById('stayReceipt').value.trim(),'دفعة إقامة');
- addMovement(b,p.demoOnly?'demo_canteen_deposits':'canteen_deposits','depositDate',cc?'cash':'digital',document.getElementById('canteenReceipt').value.trim(),'شحن رصيد الكانتين');
- try{
-  await batch.commit();
-  await window.refreshPatientFinancialLedger?.(p);
-  alert('تم حفظ الدفعات في الحسابات المستقلة وتسجيلها في سجل المراجعة.');
-  ['stayPay','stayReceipt','canteenPay','canteenReceipt'].forEach(id=>document.getElementById(id).value='');
-  ['stayCash','stayDigital','canteenCash','canteenDigital'].forEach(id=>document.getElementById(id).checked=false);
- }catch(error){console.error('Payment save failed:',error);alert('تعذر حفظ الدفعات: '+(error?.code||error?.message||'خطأ غير معروف'));}
+ alert("يتم تهيئة خدمة الحفظ. حدّث الصفحة وحاول مرة أخرى.");
 }
-window.savePayments = savePayments;
+
 const savePaymentsButton=document.getElementById("savePaymentsButton");
 if(savePaymentsButton){
  savePaymentsButton.addEventListener("click",async()=>{
@@ -594,7 +566,7 @@ if(savePaymentsButton){
   const status=document.getElementById("financeLedgerLoadStatus");
   if(status)status.textContent="جارٍ تسجيل الدفعات في قاعدة البيانات...";
   try{
-   await savePayments();
+   await window.savePayments();
   }catch(error){
    console.error("Unexpected payment handler error:",error);
    if(status)status.textContent="تعذر تسجيل الدفعات: "+(error?.code||error?.message||"خطأ غير معروف");
@@ -792,6 +764,40 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 let authenticatedOwner = null;
+window.savePayments = async function(){
+ const p=selectedPatient;
+ if(!p){alert("افتح ملف المريض أولًا.");return;}
+ if(!authenticatedOwner){alert("انتهت جلسة المالك. سجّل الدخول مرة أخرى.");return;}
+ const a=Number(document.getElementById("stayPay").value||0), b=Number(document.getElementById("canteenPay").value||0);
+ const sc=document.getElementById("stayCash").checked, sd=document.getElementById("stayDigital").checked, cc=document.getElementById("canteenCash").checked, cd=document.getElementById("canteenDigital").checked;
+ if(!Number.isFinite(a)||!Number.isFinite(b)||a<0||b<0){alert("المبلغ لا يمكن أن يكون سالبًا أو غير صالح");return;}
+ if(a>0&&sc===sd){alert("اختر وسيلة دفع واحدة للإقامة");return;}
+ if(b>0&&cc===cd){alert("اختر وسيلة دفع واحدة للكانتين");return;}
+ if(a>0&&sd&&!document.getElementById("stayReceipt").value.trim()){alert("أدخل رقم معاملة دفع الإقامة");return;}
+ if(b>0&&cd&&!document.getElementById("canteenReceipt").value.trim()){alert("أدخل رقم معاملة دفع الكانتين");return;}
+ if(a===0&&b===0){alert("أدخل مبلغًا واحدًا على الأقل");return;}
+ const date=localDateValue(),batch=writeBatch(db),auditName=p.demoOnly?"demo_audit_logs":"audit_logs";
+ const patientFields={patientId:p.id,patientDocumentId:p.id,patientCode:p.code,patientName:p.fullName||p.name||"",demoOnly:!!p.demoOnly};
+ const addMovement=(amount,collectionName,dateField,method,receipt,description)=>{
+  if(amount<=0)return;
+  const ref=doc(collection(db,collectionName));
+  batch.set(ref,{...patientFields,amount,[dateField]:date,method,receiptNumber:receipt||"",note:description,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
+  const auditRef=doc(collection(db,auditName));
+  batch.set(auditRef,{action:collectionName==="demo_payments"||collectionName==="payments"?"residence_payment_added":"canteen_deposit_added",entityType:collectionName==="demo_payments"||collectionName==="payments"?"residence_payment":"canteen_deposit",entityId:ref.id,patientId:p.id,patientCode:p.code,amount,method,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()});
+ };
+ addMovement(a,p.demoOnly?"demo_payments":"payments","paymentDate",sc?"cash":"digital",document.getElementById("stayReceipt").value.trim(),"دفعة إقامة");
+ addMovement(b,p.demoOnly?"demo_canteen_deposits":"canteen_deposits","depositDate",cc?"cash":"digital",document.getElementById("canteenReceipt").value.trim(),"شحن رصيد الكانتين");
+ try{
+  await batch.commit();
+  await window.refreshPatientFinancialLedger?.(p);
+  alert("تم حفظ الدفعات في الحسابات المستقلة وتسجيلها في سجل المراجعة.");
+  ["stayPay","stayReceipt","canteenPay","canteenReceipt"].forEach(id=>document.getElementById(id).value="");
+  ["stayCash","stayDigital","canteenCash","canteenDigital"].forEach(id=>document.getElementById(id).checked=false);
+ }catch(error){
+  console.error("Payment save failed:",error);
+  alert("تعذر حفظ الدفعات: "+(error?.code||error?.message||"خطأ غير معروف"));
+ }
+};
 async function nationalIdKey(value){
   const bytes = new TextEncoder().encode(value);
   const digest = await crypto.subtle.digest("SHA-256", bytes);
