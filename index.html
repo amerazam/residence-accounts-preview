@@ -1301,7 +1301,7 @@ window.completeResidenceDischarge=async function(patient,payload){
  const patientRef=doc(db,patientCollection,patient.firestoreDocId);
  const stayRef=patient.stayDocumentId?doc(db,collectionNames.stays,patient.stayDocumentId):null;
  const ledgerQueries=[collectionNames.payments,collectionNames.canteenDeposits,collectionNames.canteenTransactions,collectionNames.expenses].map(name=>query(collection(db,name),where("patientCode","==",patient.code)));
- const insuranceIdentityFilters=[["patientCode",patient.code],["patientDocumentId",patient.firestoreDocId],["patientRef",patient.firestoreDocId],["patientDbId",patient.firestoreDocId],["patientId",patient.firestoreDocId]];
+ const insuranceIdentityFilters=[["patientCode",patient.code],["code",patient.code],["patientDocumentId",patient.firestoreDocId],["patientRef",patient.firestoreDocId],["patientDbId",patient.firestoreDocId],["patientId",patient.firestoreDocId]];
  if(patient.patientId!==undefined&&patient.patientId!==null&&String(patient.patientId)!==String(patient.firestoreDocId))insuranceIdentityFilters.push(["patientId",patient.patientId]);
  const insuranceIdentityQueries=insuranceIdentityFilters.map(([field,value])=>query(collection(db,collectionNames.insurance),where(field,"==",value)));
  const settlementKey=encodeURIComponent(String(patient.code).trim());
@@ -2263,7 +2263,7 @@ async function initializeResidenceDemoScenario(){
 
  // All existing records are demo-only by the project owner's explicit instruction.
  const demoCollections=[...demoCollectionNames];
- const legacyCollections=["patients","patient_national_index","system_counters","stays","payments","canteen_deposits","canteen_transactions","patient_expense_entries","insurance_transactions","audit_logs"];
+ const legacyCollections=["patients","patient_national_index","system_counters","stays","payments","canteen_deposits","canteen_transactions","patient_expense_entries","insurance_transactions","insurance_receipt_index","audit_logs"];
  const snapshots=await Promise.all([...demoCollections,...legacyCollections].map(name=>getDocs(collection(db,name))));
  for(const [index,name] of [...demoCollections,...legacyCollections].entries()){
   const snap=snapshots[index];
