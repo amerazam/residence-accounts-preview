@@ -1256,6 +1256,20 @@ function showApp(isSignedIn){
   document.querySelector("main").style.display = isSignedIn ? "block" : "none";
   logoutButton.style.display = isSignedIn ? "inline-block" : "none";
 }
+async function restoreDemoDataIfEntirelyEmpty(){
+ const names=["demo_referral_doctors","demo_reception_doctors","demo_patients","demo_stays","demo_payments","demo_discounts","demo_referral_commissions","demo_reception_commissions","demo_canteen_transactions","demo_canteen_deposits","demo_grade_prices","demo_canteen_prices","demo_expense_entries","demo_audit_logs"];
+ const snapshots=await Promise.all(names.map(name=>getDocs(collection(db,name))));
+ const counts=Object.fromEntries(names.map((name,index)=>[name,snapshots[index].size]));
+ const total=Object.values(counts).reduce((sum,n)=>sum+n,0);
+ if(total>0){console.info("Demo data recovery skipped; existing demo records were preserved.",counts);return {restored:false,counts,total};}
+ const seed=window.getResidenceDemoSeed?.();
+ if(!seed)throw new Error("مولّد بيانات الاختبار غير متاح.");
+ const groups={demo_referral_doctors:seed.referralDoctors,demo_reception_doctors:seed.receptionDoctors,demo_patients:seed.patients,demo_stays:seed.stays,demo_payments:seed.payments,demo_discounts:seed.discounts,demo_referral_commissions:seed.referralCommissions,demo_reception_commissions:seed.receptionCommissions,demo_canteen_transactions:seed.canteenTransactions,demo_canteen_deposits:seed.canteenDeposits,demo_grade_prices:seed.gradePrices,demo_canteen_prices:seed.canteenPrices};
+ const writes=Object.entries(groups).flatMap(([name,rows])=>(rows||[]).map(row=>({name,row})));
+ for(let offset=0;offset<writes.length;offset+=400){const batch=writeBatch(db);writes.slice(offset,offset+400).forEach(({name,row})=>batch.set(doc(collection(db,name)),{...row,demoOnly:true,recoveryBatch:"automatic-empty-demo-recovery",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid}));await batch.commit();}
+ console.info("Restored demo data into empty demo collections only.",{patients:seed.patients.length,payments:seed.payments.length,stays:seed.stays.length,canteenTransactions:seed.canteenTransactions.length,canteenDeposits:seed.canteenDeposits.length});
+ return {restored:true,counts:{patients:seed.patients.length,payments:seed.payments.length,stays:seed.stays.length,canteenTransactions:seed.canteenTransactions.length,canteenDeposits:seed.canteenDeposits.length}};
+}
 onAuthStateChanged(auth, async user => {
   if(!user){ authenticatedOwner = null; showApp(false); return; }
   try {
@@ -1269,7 +1283,11 @@ onAuthStateChanged(auth, async user => {
       const managerHome = document.getElementById("managerStayPrices");
       if (managerHome) managerHome.classList.add("active");
       window.scrollTo(0,0);
-      try { await loadResidencePatients(); }
+      try {
+        const recovery=await restoreDemoDataIfEntirelyEmpty();
+        if(recovery.restored) message.textContent="تمت استعادة بيانات الاختبار التجريبية تلقائيًا.";
+        await loadResidencePatients();
+      }
       catch(loadError) {
         if(typeof window.clearResidencePatients === "function") window.clearResidencePatients();
         message.textContent = "تم تسجيل الدخول، لكن تعذر تحميل ملفات المرضى من قاعدة البيانات: " + (loadError?.message || "خطأ غير معروف");
