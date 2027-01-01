@@ -979,6 +979,34 @@ function populateRegistrationDoctors(){
  }
 }
 populateRegistrationDoctors();
+window.applyResidenceDoctorCatalog=function(refRows,receptionRows,receptionFee){
+ if(Array.isArray(refRows)&&refRows.length)referralDoctors=refRows.map(x=>({id:String(x.doctorId||x.id||""),name:String(x.name||""),rate:Number(x.commissionRate??x.rate??0)})).filter(x=>x.id&&x.name);
+ if(Array.isArray(receptionRows)&&receptionRows.length)receptionDoctors=receptionRows.map(x=>({id:String(x.doctorId||x.id||""),name:String(x.name||"")})).filter(x=>x.id&&x.name);
+ const fee=Number(receptionFee);
+ if(Number.isFinite(fee)&&fee>=0)unifiedReceptionFee=fee;
+ populateRegistrationDoctors();
+ renderDoctors();
+};
+async function persistDoctorCatalog(before){
+ try{
+  if(typeof window.saveDoctorCatalog!=="function")throw new Error("خدمة حفظ قوائم الأطباء غير متاحة.");
+  await window.saveDoctorCatalog(referralDoctors,receptionDoctors,unifiedReceptionFee);
+  populateRegistrationDoctors();renderDoctors();
+  return true;
+ }catch(error){
+  if(before){
+   referralDoctors=before.referralDoctors;
+   receptionDoctors=before.receptionDoctors;
+   unifiedReceptionFee=before.receptionFee;
+   populateRegistrationDoctors();renderDoctors();
+  }
+  alert("تعذر حفظ تعديلات الأطباء: "+(error?.code||error?.message||"خطأ غير معروف"));
+  return false;
+ }
+}
+function doctorCatalogSnapshot(){
+ return {referralDoctors:referralDoctors.map(x=>({...x})),receptionDoctors:receptionDoctors.map(x=>({...x})),receptionFee:unifiedReceptionFee};
+}
 const doctorMoney=n=>Number(n||0).toLocaleString("en-US")+" ج.م";
 const dateText=x=>x?x.split("-").reverse().join("/"): "—";
 function doctorCases(id,kind){return doctorDemoPatients.filter(p=>p[kind]===id)}
@@ -987,9 +1015,54 @@ function renderDoctors(){const rr=document.getElementById("refDoctorRows"),cr=do
 function openDoctorModal(title,summary,headers,rows,foot){document.getElementById("doctorModalTitle").textContent=title;document.getElementById("doctorModalSummary").innerHTML=summary.map(x=>"<div class=\"notice\">"+x+"</div>").join("");document.getElementById("doctorModalHead").innerHTML="<tr>"+headers.map(x=>"<th>"+x+"</th>").join("")+"</tr>";document.getElementById("doctorModalRows").innerHTML=rows.join("");document.getElementById("doctorModalFoot").innerHTML=foot||"";document.getElementById("doctorModal").classList.add("open");document.getElementById("doctorModal").setAttribute("aria-hidden","false")}
 function showDoctorCases(id,kind){const doc=kind==="reception"?receptionDoctors.find(x=>x.id===id):referralDoctors.find(x=>x.id===id);const all=doctorCases(id,kind==="reception"?"rec":"ref");let rows=[],sumPaid=0,sumDiscount=0,sumNet=0;if(kind==="reception"){rows=all.map(p=>"<tr><td>"+p.name+"</td><td>"+p.code+"</td><td>"+dateText(p.admission)+"</td><td>"+p.grade+"</td></tr>");openDoctorModal("الحالات المستقبلة - "+doc.name+" | عمولة الحالة الموحدة: "+doctorMoney(unifiedReceptionFee),["عدد الحالات: "+all.length,"عمولة الحالة الواحدة: "+doctorMoney(unifiedReceptionFee),"إجمالي عمولة الطبيب: "+doctorMoney(all.length*unifiedReceptionFee)],["اسم الحالة","الكود","تاريخ الدخول","درجة الإقامة"],rows,"<tr><td colspan=\"4\">الإجمالي ("+all.length+" حالة) — "+doctorMoney(all.length*unifiedReceptionFee)+"</td></tr>");return}
 const chosen=kind==="resident"?all.filter(p=>!p.discharge):all.filter(p=>p.discharge);rows=chosen.map(p=>{const commission=p.paid*doc.rate/100,discount=p.stay*p.discountPct/100,net=commission-discount;sumPaid+=p.paid;sumDiscount+=discount;sumNet+=net;return "<tr><td>"+p.name+"</td><td>"+p.code+"</td><td>"+dateText(p.admission)+"</td><td>"+(kind==="graduate"?dateText(p.discharge):"—")+"</td><td>"+doctorMoney(p.paid)+"</td><td>"+p.discountPct+"% / "+doctorMoney(discount)+"</td><td>"+doctorMoney(commission)+"</td><td>"+doctorMoney(net)+"</td></tr>"});openDoctorModal((kind==="resident"?"الحالات المقيمة المحولة":"خريجو الطبيب المحول")+" - "+doc.name+" | النسبة الأساسية "+doc.rate+"%",["عدد الحالات: "+chosen.length,"إجمالي مدفوعات الإقامة: "+doctorMoney(sumPaid),"إجمالي خصم المرضى: "+doctorMoney(sumDiscount),"صافي عمولة الطبيب: "+doctorMoney(sumNet)],["اسم الحالة","الكود","تاريخ الدخول","تاريخ الخروج","مدفوعات الإقامة","خصم المريض","العمولة قبل الخصم","صافي عمولة الطبيب"],rows,"<tr><td colspan=\"8\">الإجمالي: "+doctorMoney(sumNet)+"</td></tr>")}
-document.getElementById("managerDoctors")?.addEventListener("click",e=>{const link=e.target.closest("[data-doctor-kind]");if(link){showDoctorCases(link.dataset.doctorId,link.dataset.doctorKind);return}const edit=e.target.closest("[data-edit-doctor]");if(edit){const d=referralDoctors.find(x=>x.id===edit.dataset.editDoctor);const name=prompt("اسم الطبيب:",d.name);if(name===null)return;const rate=prompt("نسبة مستحقات الطبيب (%):",d.rate);if(rate===null)return;if(!name.trim()||!Number.isFinite(Number(rate))||Number(rate)<0||Number(rate)>100){alert("بيانات غير صحيحة.");return}d.name=name.trim();d.rate=Number(rate);renderDoctors();return}const rec=e.target.closest("[data-edit-reception]");if(rec){const d=receptionDoctors.find(x=>x.id===rec.dataset.editReception);const name=prompt("اسم الطبيب:",d.name);if(name!==null&&name.trim()){d.name=name.trim();renderDoctors()}return}const del=e.target.closest("[data-delete-doctor]");if(del&&confirm("حذف طبيب التحويل من بيانات المعاينة؟")){referralDoctors=referralDoctors.filter(x=>x.id!==del.dataset.deleteDoctor);renderDoctors();return}const delr=e.target.closest("[data-delete-reception]");if(delr&&confirm("حذف طبيب الاستقبال من بيانات المعاينة؟")){receptionDoctors=receptionDoctors.filter(x=>x.id!==delr.dataset.deleteReception);renderDoctors()}});
-document.getElementById("saveReceptionFee")?.addEventListener("click",()=>{const v=Number(document.getElementById("receptionFeeInput").value);if(!Number.isFinite(v)||v<0){alert("أدخل قيمة صحيحة.");return}unifiedReceptionFee=v;renderDoctors()});
-document.getElementById("addDemoDoctor")?.addEventListener("click",()=>{const kind=prompt("نوع الطبيب: اكتب تحويل أو استقبال");if(kind!=="تحويل"&&kind!=="استقبال")return;const name=prompt("اسم الطبيب الجديد:");if(!name||!name.trim())return;if(kind==="تحويل"){const rate=Number(prompt("نسبة مستحقات الطبيب (%):","10"));if(!Number.isFinite(rate)||rate<0||rate>100)return;referralDoctors.push({id:"r"+Date.now(),name:name.trim(),rate})}else receptionDoctors.push({id:"c"+Date.now(),name:name.trim()});renderDoctors()});
+document.getElementById("managerDoctors")?.addEventListener("click",async e=>{
+ const link=e.target.closest("[data-doctor-kind]");
+ if(link){showDoctorCases(link.dataset.doctorId,link.dataset.doctorKind);return;}
+ const edit=e.target.closest("[data-edit-doctor]");
+ if(edit){
+  const doctor=referralDoctors.find(x=>x.id===edit.dataset.editDoctor);if(!doctor)return;
+  const name=prompt("اسم الطبيب:",doctor.name);if(name===null)return;
+  const rate=prompt("نسبة مستحقات الطبيب (%):",doctor.rate);if(rate===null)return;
+  if(!name.trim()||!Number.isFinite(Number(rate))||Number(rate)<0||Number(rate)>100){alert("بيانات غير صحيحة.");return;}
+  const before=doctorCatalogSnapshot();doctor.name=name.trim();doctor.rate=Number(rate);renderDoctors();await persistDoctorCatalog(before);return;
+ }
+ const rec=e.target.closest("[data-edit-reception]");
+ if(rec){
+  const doctor=receptionDoctors.find(x=>x.id===rec.dataset.editReception);if(!doctor)return;
+  const name=prompt("اسم الطبيب:",doctor.name);if(name===null||!name.trim())return;
+  const before=doctorCatalogSnapshot();doctor.name=name.trim();renderDoctors();await persistDoctorCatalog(before);return;
+ }
+ const del=e.target.closest("[data-delete-doctor]");
+ if(del){
+  const id=del.dataset.deleteDoctor;
+  if(doctorCases(id,"ref").length){alert("لا يمكن حذف طبيب مرتبط بملفات مرضى. غيّر الربط أولًا للحفاظ على تاريخ الحالات.");return;}
+  if(!confirm("حذف طبيب التحويل من قائمة النظام؟"))return;
+  const before=doctorCatalogSnapshot();referralDoctors=referralDoctors.filter(x=>x.id!==id);renderDoctors();await persistDoctorCatalog(before);return;
+ }
+ const delr=e.target.closest("[data-delete-reception]");
+ if(delr){
+  const id=delr.dataset.deleteReception;
+  if(doctorCases(id,"rec").length){alert("لا يمكن حذف طبيب استقبال مرتبط بملفات مرضى. غيّر الربط أولًا للحفاظ على تاريخ الحالات.");return;}
+  if(!confirm("حذف طبيب الاستقبال من قائمة النظام؟"))return;
+  const before=doctorCatalogSnapshot();receptionDoctors=receptionDoctors.filter(x=>x.id!==id);renderDoctors();await persistDoctorCatalog(before);
+ }
+});
+document.getElementById("saveReceptionFee")?.addEventListener("click",async()=>{
+ const value=Number(document.getElementById("receptionFeeInput").value);
+ if(!Number.isFinite(value)||value<0){alert("أدخل قيمة صحيحة.");return;}
+ const before=doctorCatalogSnapshot();unifiedReceptionFee=value;renderDoctors();await persistDoctorCatalog(before);
+});
+document.getElementById("addDemoDoctor")?.addEventListener("click",async()=>{
+ const kind=prompt("نوع الطبيب: اكتب تحويل أو استقبال");if(kind!=="تحويل"&&kind!=="استقبال")return;
+ const name=prompt("اسم الطبيب الجديد:");if(!name||!name.trim())return;
+ const before=doctorCatalogSnapshot(),id=(kind==="تحويل"?"r":"c")+Date.now();
+ if(kind==="تحويل"){
+  const rate=Number(prompt("نسبة مستحقات الطبيب (%):","10"));
+  if(!Number.isFinite(rate)||rate<0||rate>100){alert("نسبة غير صحيحة.");return;}
+  referralDoctors.push({id,name:name.trim(),rate});
+ }else receptionDoctors.push({id,name:name.trim()});
+ renderDoctors();await persistDoctorCatalog(before);
+});
 document.getElementById("closeDoctorModal")?.addEventListener("click",()=>document.getElementById("doctorModal").classList.remove("open"));
 document.getElementById("doctorModal")?.addEventListener("click",e=>{if(e.target.id==="doctorModal")document.getElementById("doctorModal").classList.remove("open")});
 document.getElementById("doctorModalPrint")?.addEventListener("click",()=>{const panel=document.querySelector(".doctor-modal-panel");const w=window.open("","_blank");if(!w)return;w.document.write("<html dir=\"rtl\"><head><title>كشف الطبيب</title></head><body>"+panel.innerHTML+"</body></html>");w.document.close();w.print()});
