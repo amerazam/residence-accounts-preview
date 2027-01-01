@@ -146,7 +146,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <label class="field">المبلغ المدفوع للكانتين (ج.م)<input id="canteenPay" type="number" min="0" placeholder="أدخل المبلغ"></label>
 <div class="field">وسيلة الدفع <div style="display:flex;gap:12px;align-items:center;height:36px"><label><input type="checkbox" id="canteenCash" style="width:auto;height:auto"> نقدي</label><label><input type="checkbox" id="canteenDigital" style="width:auto;height:auto"> رقمي</label></div></div>
 <label class="field">رقم الإيصال / المعاملة<input id="canteenReceipt" placeholder="أدخل رقم الإيصال"></label></div></div>
-<div class="actions"><button onclick="savePayments()">✓ حفظ وتسجيل الدفعات</button><button class="danger" onclick="page('exit')">⇥ تصفية وخروج الحالة</button></div></div>
+<div class="actions"><button id="savePaymentsButton" type="button">✓ حفظ وتسجيل الدفعات</button><button class="danger" onclick="page('exit')">⇥ تصفية وخروج الحالة</button></div></div>
 <div class="card"><h3>⚒ إضافات سريعة ومصاريف</h3>
 <div class="quick-row"><label>وجبة</label><input id="mealAmount" type="number" placeholder="المبلغ (ج.م)"><input id="mealDesc" placeholder="وصف الوجبة"><button onclick="quickExpense('وجبة','mealAmount','mealDesc')">إضافة</button></div>
 <div class="quick-row medicine-row"><label>أدوية</label><input id="medAmount" type="number" min="0" placeholder="المبلغ (ج.م)"><input id="medName" placeholder="وصف الدواء"><input id="medNurse" placeholder="اسم الممرض"><button onclick="quickExpense('أدوية','medAmount','medName','medNurse')">إضافة</button></div>
@@ -585,6 +585,26 @@ async function savePayments(){
  }catch(error){console.error('Payment save failed:',error);alert('تعذر حفظ الدفعات: '+(error?.code||error?.message||'خطأ غير معروف'));}
 }
 window.savePayments = savePayments;
+const savePaymentsButton=document.getElementById("savePaymentsButton");
+if(savePaymentsButton){
+ savePaymentsButton.addEventListener("click",async()=>{
+  savePaymentsButton.disabled=true;
+  const oldText=savePaymentsButton.textContent;
+  savePaymentsButton.textContent="جارٍ حفظ الدفعات...";
+  const status=document.getElementById("financeLedgerLoadStatus");
+  if(status)status.textContent="جارٍ تسجيل الدفعات في قاعدة البيانات...";
+  try{
+   await savePayments();
+  }catch(error){
+   console.error("Unexpected payment handler error:",error);
+   if(status)status.textContent="تعذر تسجيل الدفعات: "+(error?.code||error?.message||"خطأ غير معروف");
+   alert("تعذر تسجيل الدفعات: "+(error?.code||error?.message||"خطأ غير معروف"));
+  }finally{
+   savePaymentsButton.disabled=false;
+   savePaymentsButton.textContent=oldText;
+  }
+ });
+}
 function printAccountStatement(){
  const p=selectedPatient;if(!p){alert('اختر ملف مريض أولًا.');return;}
  const rows=window.getPatientLedgerRows?window.getPatientLedgerRows(p):{stay:[],canteen:[]};
