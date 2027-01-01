@@ -357,7 +357,12 @@ async function confirmExit(){
   await window.refreshPatientFinancialLedger(patient,{force:true});
   if(window.financialLedgerFresh!==true)throw new Error("تعذر تحديث كل الحسابات المالية من قاعدة البيانات؛ لم نعتمد الخروج حتى لا نستخدم أرصدة قديمة.");
   const validation=validateExit();
-  if(!validation.valid){outMessage(document.getElementById("exitValidation")?.textContent||"التصفية غير مستوفاة.");return;}
+  if(!validation.valid){
+   const reason=document.getElementById("exitValidation")?.textContent||"التصفية غير مستوفاة.";
+   outMessage(reason);
+   alert(reason);
+   return;
+  }
   if(button)button.textContent="جارٍ حفظ التصفية وإثبات الخروج...";
   if(typeof window.completeResidenceDischarge!=="function")throw new Error("خدمة تسجيل الخروج غير متاحة.");
   const saved=await window.completeResidenceDischarge(validation.patient,validation);
@@ -377,7 +382,11 @@ async function confirmExit(){
  }catch(error){
   console.error("Discharge transaction failed:",error);
   if(dischargeSaved){page("exitSuccess");outMessage("تم حفظ الخروج؛ تعذر تحديث عرض الحسابات فقط. أعد فتح الملف لتحديث المعاينة.");}
-  else outMessage("تعذر حفظ الخروج: "+(error?.code||error?.message||"خطأ غير معروف"));
+  else {
+   const reason="تعذر حفظ الخروج: "+(error?.code||error?.message||"خطأ غير معروف");
+   outMessage(reason);
+   alert(reason);
+  }
  }finally{
   if(button){button.disabled=false;button.textContent=oldText;}
  }
