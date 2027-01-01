@@ -1303,6 +1303,34 @@ window.saveResidencePriceSchedules=async function(rows){
  batch.set(doc(collection(db,"demo_audit_logs")),{action:"residence_prices_updated",entityType:"grade_prices",actorUid:authenticatedOwner.uid,createdAt:serverTimestamp(),grades:rows.map(x=>x.grade)});
  await batch.commit();
 };
+window.saveDoctorCatalog=async function(refs,recs,receptionFee){
+ if(!authenticatedOwner)throw new Error("يلزم تسجيل الدخول بحساب المالك.");
+ if(!Array.isArray(refs)||!Array.isArray(recs)||!recs.length)throw new Error("قوائم الأطباء غير مكتملة.");
+ if(!Number.isFinite(Number(receptionFee))||Number(receptionFee)<0)throw new Error("قيمة عمولة الاستقبال غير صالحة.");
+ const uniqueIds=rows=>new Set(rows.map(row=>String(row.id||""))).size===rows.length&&rows.every(row=>row.id&&row.name&&String(row.name).trim());
+ if(!uniqueIds(refs)||!uniqueIds(recs))throw new Error("يوجد طبيب دون اسم أو بمعرف مكرر.");
+ if(refs.some(row=>!Number.isFinite(Number(row.rate))||Number(row.rate)<0||Number(row.rate)>100))throw new Error("نسبة أحد أطباء التحويل غير صالحة.");
+ const [refSnap,recSnap,patientsSnap]=await Promise.all([
+  getDocs(collection(db,"demo_referral_doctors")),
+  getDocs(collection(db,"demo_reception_doctors")),
+  getDocs(collection(db,"demo_patients"))
+ ]);
+ const refIds=new Set(refs.map(row=>String(row.id))),recIds=new Set(recs.map(row=>String(row.id)));
+ const removedRefIds=new Set(refSnap.docs.map(x=>String(x.data().doctorId||x.data().id||"")).filter(id=>id&&!refIds.has(id)));
+ const removedRecIds=new Set(recSnap.docs.map(x=>String(x.data().doctorId||x.data().id||"")).filter(id=>id&&!recIds.has(id)));
+ const linked=patientsSnap.docs.map(x=>x.data()).filter(p=>removedRefIds.has(String(p.referralDoctorId||p.ref||""))||removedRecIds.has(String(p.receptionDoctorId||p.rec||"")));
+ if(linked.length)throw new Error("لا يمكن حذف طبيب مرتبط بملف مريض. انقل الحالات إلى طبيب آخر أولًا.");
+ const existingRefs=new Map(refSnap.docs.map(x=>[String(x.data().doctorId||x.data().id||""),x.ref]));
+ const existingRecs=new Map(recSnap.docs.map(x=>[String(x.data().doctorId||x.data().id||""),x.ref]));
+ const batch=writeBatch(db);
+ refSnap.docs.forEach(x=>{const id=String(x.data().doctorId||x.data().id||"");if(!refIds.has(id))batch.delete(x.ref);});
+ recSnap.docs.forEach(x=>{const id=String(x.data().doctorId||x.data().id||"");if(!recIds.has(id))batch.delete(x.ref);});
+ refs.forEach(row=>batch.set(existingRefs.get(String(row.id))||doc(collection(db,"demo_referral_doctors")),{doctorId:String(row.id),name:String(row.name).trim(),commissionRate:Number(row.rate),active:true,updatedAt:serverTimestamp(),updatedBy:authenticatedOwner.uid}));
+ recs.forEach(row=>batch.set(existingRecs.get(String(row.id))||doc(collection(db,"demo_reception_doctors")),{doctorId:String(row.id),name:String(row.name).trim(),caseFee:Number(receptionFee),active:true,updatedAt:serverTimestamp(),updatedBy:authenticatedOwner.uid}));
+ batch.set(doc(db,"demo_settings","reception_fee"),{key:"reception_fee",value:Number(receptionFee),updatedAt:serverTimestamp(),updatedBy:authenticatedOwner.uid});
+ batch.set(doc(collection(db,"demo_audit_logs")),{action:"doctor_catalog_updated",entityType:"doctor_catalog",referralDoctorCount:refs.length,receptionDoctorCount:recs.length,receptionFee:Number(receptionFee),actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()});
+ await batch.commit();
+};
 window.saveCanteenPriceCatalog=async function(rows){
  if(!authenticatedOwner)throw new Error("يلزم تسجيل الدخول بحساب المالك.");
  if(!Array.isArray(rows)||!rows.length)throw new Error("قائمة أسعار الكانتين فارغة.");
@@ -1367,11 +1395,18 @@ async function loadResidencePatients(){
   if(typeof window.setResidencePatients !== "function") throw new Error("واجهة المرضى غير جاهزة.");
   window.setResidencePatients(records);
   if(typeof window.syncDemoDoctorPatients === "function") window.syncDemoDoctorPatients(demoRecords);
-  const [gradeSnap,canteenPriceSnap]=await Promise.all([
+  const [gradeSnap,canteenPriceSnap,referralDoctorSnap,receptionDoctorSnap,receptionFeeSnap]=await Promise.all([
     getDocs(collection(db,"demo_grade_prices")),
-    getDocs(collection(db,"demo_canteen_prices"))
+    getDocs(collection(db,"demo_canteen_prices")),
+    getDocs(collection(db,"demo_referral_doctors")),
+    getDocs(collection(db,"demo_reception_doctors")),
+    getDoc(doc(db,"demo_settings","reception_fee"))
   ]);
   if(typeof window.applyResidenceDemoPrices==="function") window.applyResidenceDemoPrices(gradeSnap.docs.map(x=>x.data()),canteenPriceSnap.docs.map(x=>x.data()));
+  window.residenceCanteenPrices=canteenPriceSnap.docs.map(x=>x.data());
+  window.applyCanteenServicePrices?.(window.residenceCanteenPrices);
+  const savedFee=Number(receptionFeeSnap.exists()?receptionFeeSnap.data().value:receptionDoctorSnap.docs[0]?.data()?.caseFee??500);
+  window.applyResidenceDoctorCatalog?.(referralDoctorSnap.docs.map(x=>x.data()),receptionDoctorSnap.docs.map(x=>x.data()),savedFee);
   const [paymentSnap,depositSnap,withdrawalSnap,expenseSnap,insuranceSnap]=await Promise.all([
     getDocs(collection(db,"demo_payments")),getDocs(collection(db,"demo_canteen_deposits")),
     getDocs(collection(db,"demo_canteen_transactions")),getDocs(collection(db,"demo_expense_entries")),
@@ -1581,7 +1616,7 @@ window.saveResidencePatient = async function(payload){
  });
 };
 
-const demoCollectionNames=["demo_insurance_transactions","demo_exit_settlements","demo_test_batches","demo_expense_entries","demo_audit_logs","demo_referral_doctors","demo_reception_doctors","demo_patients","demo_stays","demo_payments","demo_canteen_transactions","demo_canteen_deposits","demo_grade_prices","demo_canteen_prices","demo_discounts","demo_referral_commissions","demo_reception_commissions","demo_patient_national_index","demo_system_counters"];
+const demoCollectionNames=["demo_settings","demo_insurance_transactions","demo_exit_settlements","demo_test_batches","demo_expense_entries","demo_audit_logs","demo_referral_doctors","demo_reception_doctors","demo_patients","demo_stays","demo_payments","demo_canteen_transactions","demo_canteen_deposits","demo_grade_prices","demo_canteen_prices","demo_discounts","demo_referral_commissions","demo_reception_commissions","demo_patient_national_index","demo_system_counters"];
 const purgeDemoButton=document.getElementById("purgeDemoFirestore");
 
 const diagnoseDemoFinanceButton=document.getElementById("diagnoseDemoFinance");
@@ -1941,6 +1976,7 @@ async function initializeResidenceDemoScenario(){
  }
  const nextPatientId=Math.max(...seed.patients.map(patient=>Number(patient.patientId)||0))+1;
  await setDoc(doc(db,"demo_system_counters","patient_sequence"),{nextId:nextPatientId,updatedAt:serverTimestamp(),scenarioVersion:markerId});
+ await setDoc(doc(db,"demo_settings","reception_fee"),{key:"reception_fee",value:Number(seed.receptionDoctors[0]?.caseFee||500),scenarioVersion:markerId,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
  const stats={
   scenarioVersion:markerId,status:"completed",residents:residents.length,graduates:graduates.length,
   malePsych:residentCounts.malePsych,maleRehab:residentCounts.maleRehab,women:residentCounts.women,
