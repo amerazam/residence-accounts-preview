@@ -101,7 +101,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <section id="managerDoctors">
 <div class="fin-title"><div><h2>لوحة المدير</h2><div class="meta">إدارة حسابات الإقامة الداخلية</div></div><button class="secondary" data-nav-page="home">شاشة الاستقبال والكانتين</button></div>
 <div class="manager-tabs"><button class="manager-tab" data-nav-page="managerStayPrices">أسعار الإقامة الداخلية</button><button class="manager-tab" data-nav-page="managerServices">أسعار الخدمات والكانتين</button><button class="manager-tab" data-nav-page="managerPatients">بيانات المرضى المقيمين</button><button class="manager-tab" data-nav-page="managerDischarged">بيانات الخريجين</button><button class="manager-tab" data-nav-page="managerDoctors">أطباء التحويل والاستقبال</button><button class="manager-tab active" data-nav-page="managerDoctors">أطباء التحويل والاستقبال</button></div>
-<div class="fin-title"><div><h2>إدارة أطباء التحويل والاستقبال</h2><div class="meta">متابعة أطباء التحويل (النسب المتغيرة والحالات) وأطباء الاستقبال (عمولة موحدة)</div></div><div><button id="seedDemoFirestore">تحميل بيانات الاختبار إلى Firestore</button> <button class="secondary" id="diagnoseDemoFinance">فحص سجلات الحركات</button> <button class="secondary" id="addPaginationDemoMovements">إضافة حركات اختبار لـ20 مريضًا</button> <button class="secondary" id="purgeDemoFirestore">مسح بيانات الاختبار</button> <button id="addDemoDoctor">＋ إضافة طبيب جديد</button></div></div><p class="muted">بيانات Firestore التجريبية تحفظ داخل مجموعات demo_ منفصلة ولا تلمس ملفات المرضى الفعلية.</p>
+<div class="fin-title"><div><h2>إدارة أطباء التحويل والاستقبال</h2><div class="meta">متابعة أطباء التحويل (النسب المتغيرة والحالات) وأطباء الاستقبال (عمولة موحدة)</div></div><div><span id="seedDemoStatus" class="notice" style="display:inline-block;margin:0">بيانات التجربة تُجهّز وتُحدّث تلقائيًا عند دخول المالك</span> <button class="secondary" id="diagnoseDemoFinance">فحص سجلات الحركات</button> <button class="secondary" id="addPaginationDemoMovements">إضافة حركات اختبار لـ20 مريضًا</button> <button class="secondary" id="purgeDemoFirestore">مسح بيانات الاختبار</button> <button id="addDemoDoctor">＋ إضافة طبيب جديد</button></div></div><p class="muted">بيانات Firestore التجريبية تحفظ داخل مجموعات demo_ منفصلة ولا تلمس ملفات المرضى الفعلية.</p>
 <div class="doctor-summary"><div class="notice">إجمالي أطباء التحويل: <b id="refDoctorCount">0</b></div><div class="notice">إجمالي أطباء الاستقبال: <b id="recDoctorCount">0</b></div><div class="notice">إجمالي العمولات المستحقة: <b id="doctorCommissionTotal">0 ج.م</b></div></div>
 <div class="doctor-tables">
 <div class="card"><div class="card-head"><h3>أطباء التحويل (النسب المتغيرة)</h3></div><p class="muted">جدول أطباء التحويل (نسب متغيرة لكل طبيب)</p><div class="table-scroll"><table class="doctor-table"><thead><tr><th>اسم الطبيب</th><th>نسبة الطبيب (%)</th><th>عدد الحالات المقيمة</th><th>عدد الحالات الخريجة</th><th>مستحقات الطبيب (من القيمة فقط)</th><th>الإجراءات</th></tr></thead><tbody id="refDoctorRows"></tbody></table></div></div>
@@ -712,7 +712,7 @@ window.toggleStayWeek = toggleStayWeek;
 function toggleStayWeek(index,button){const row=button.closest("tr");if(!row)return;const weekly=row.querySelector("[data-week]");const daily=row.querySelector("[data-day]");if(!weekly||!daily)return;if(!editingStayWeeks.has(index)){editingStayWeeks.add(index);weekly.disabled=false;daily.disabled=false;weekly.removeAttribute("disabled");daily.removeAttribute("disabled");button.textContent="حفظ";button.classList.remove("secondary");weekly.focus();}else{const w=weekly.value.trim(),d=daily.value.trim();if(w===""||d===""||Number(w)<0||Number(d)<0||!Number.isFinite(Number(w))||!Number.isFinite(Number(d))){alert("من فضلك أدخل سعر الأسبوع وسعر اليوم بشكل صحيح قبل الحفظ.");return;}stayPrices[activeStayGrade].weekly[index]=w;stayPrices[activeStayGrade].daily[index]=d;editingStayWeeks.delete(index);weekly.disabled=true;daily.disabled=true;button.textContent="تعديل";button.classList.add("secondary");}}
 document.getElementById("stayGradeButtons")?.addEventListener("click",e=>{const btn=e.target.closest("[data-grade]");if(!btn)return;activeStayGrade=btn.dataset.grade;renderStayPrices();});
 document.getElementById("saveStayPricing")?.addEventListener("click",()=>alert("تم الاحتفاظ بالتعديلات التي حفظتها لكل أسبوع داخل هذه المعاينة فقط. لم يتم حفظ الأسعار في قاعدة البيانات بعد."));
-let serviceItems=[["tea","شاي",15],["coffee","قهوة",25],["water","مياه معدنية",10],["cola","بيبسي / كولا",20],["juice","عصير طبيعي",30],["biscuits","بسكويت / كيك",15],["chips","شيبسي / مقرمشات",15],["chocolate","شوكولاتة",25],["cheese","ساندوتش جبنة",35],["chicken","ساندوتش دجاج / لحوم",55],["meal","وجبة خفيفة",45],["laundry","غسيل كي ملابس",40]].map(x=>({id:x[0],name:x[1],price:x[2],active:true}));
+let serviceItems=[["tea","شاي",15],["coffee","قهوة",25],["water","مياه معدنية",10],["juice","عصير طبيعي",30],["soft-drink","مشروب غازي",22],["biscuits","بسكويت",15],["chips","شيبسي",18],["cheese","ساندوتش جبنة",35],["chicken","ساندوتش دجاج",55],["meal","وجبة خفيفة",65],["cigarettes","سجائر (حسب النوع)",45]].map(x=>({id:x[0],name:x[1],price:x[2],active:true}));
 function renderServicePrices(){const body=document.getElementById("servicePriceRows");if(!body)return;const q=(document.getElementById("serviceSearch")?.value||"").trim().toLowerCase();body.innerHTML=serviceItems.filter(x=>x.name.toLowerCase().includes(q)).map(x=>"<tr class=\""+(x.active?"":"archived-row")+"\"><td>"+x.name+"</td><td><input type=\"number\" min=\"0\" data-service-price=\""+x.id+"\" value=\""+x.price+"\" "+(x.active?"":"disabled")+"></td><td><button class=\"secondary\" data-service-toggle=\""+x.id+"\">"+(x.active?"إيقاف الصنف":"إعادة تفعيل")+"</button></td></tr>").join("")||"<tr><td colspan=\"3\">لا توجد أصناف مطابقة.</td></tr>";}
 document.getElementById("serviceSearch")?.addEventListener("input",renderServicePrices);
 document.getElementById("servicePriceRows")?.addEventListener("change",e=>{const id=e.target.dataset.servicePrice;if(id){const item=serviceItems.find(x=>x.id===id);if(item)item.price=Math.max(0,Number(e.target.value)||0);}});
@@ -890,7 +890,7 @@ renderDoctors();
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, getDocs, collection, addDoc, writeBatch, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, getDocs, collection, addDoc, setDoc, writeBatch, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 const firebaseConfig = {
   apiKey: "AIzaSyAPiJbeA5P1qFJ4rcFFfK8QNWcymfUY-FA",
   authDomain: "dar-alhayat-residence.firebaseapp.com",
@@ -1198,40 +1198,6 @@ addPaginationDemoButton?.addEventListener("click",async()=>{
  finally{addPaginationDemoButton.disabled=false;}
 });
 
-seedDemoButton?.addEventListener("click",async()=>{
- if(!authenticatedOwner){alert("سجّل الدخول بحساب المالك أولًا.");return;}
- if(!confirm("سيتم إضافة بيانات اختبار منفصلة داخل مجموعات demo_ فقط. لن يتم تعديل المرضى أو العدادات الفعلية. متابعة؟"))return;
- seedDemoButton.disabled=true;
- try{
-  const seed=window.getResidenceDemoSeed?.();
-  if(!seed)throw new Error("بيانات الاختبار غير متاحة.");
-  const existing=await Promise.all(demoCollectionNames.map(n=>getDocs(collection(db,n))));
-  if(existing.some(x=>!x.empty))throw new Error("توجد بيانات demo_ بالفعل. استخدم مسح بيانات الاختبار قبل إعادة التحميل.");
-  const batchId="demo-"+Date.now();
-  const writes=[];
-  const add=(name,rows)=>rows.forEach(row=>writes.push({name,row}));
-
-  add("demo_referral_doctors",seed.referralDoctors);
-  add("demo_reception_doctors",seed.receptionDoctors);
-  add("demo_patients",seed.patients);
-  add("demo_stays",seed.stays);
-  add("demo_payments",seed.payments);
-  add("demo_discounts",seed.discounts);
-  add("demo_referral_commissions",seed.referralCommissions);
-  add("demo_reception_commissions",seed.receptionCommissions);
-  add("demo_canteen_transactions",seed.canteenTransactions);
-  add("demo_canteen_deposits",seed.canteenDeposits);
-  add("demo_grade_prices",seed.gradePrices);
-  add("demo_canteen_prices",seed.canteenPrices);
-  for(let offset=0;offset<writes.length;offset+=400){
-   const batch=writeBatch(db);
-   writes.slice(offset,offset+400).forEach(item=>batch.set(doc(collection(db,item.name)),{...item.row,demoOnly:true,batchId,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid}));
-   await batch.commit();
-  }
-  alert("تم تحميل بيانات الاختبار: مرضى مقيمون وخريجون، دفعات إقامة، مسحوبات كانتين، وأسعار تجريبية. حدّث الصفحة لعرض البيانات.");
- }catch(err){alert("تعذر تحميل بيانات الاختبار: "+(err.message||"خطأ غير معروف"));}
- finally{seedDemoButton.disabled=false;}
-});
 purgeDemoButton?.addEventListener("click",async()=>{
  if(!authenticatedOwner){alert("سجّل الدخول بحساب المالك أولًا.");return;}
  if(!confirm("تأكيد مسح كل المستندات الموجودة داخل مجموعات demo_ الاثنتي عشرة المحددة فقط؟ لن يتم حذف أي مستند من المجموعات الفعلية."))return;
@@ -1337,21 +1303,78 @@ function showApp(isSignedIn){
   gate.style.display = isSignedIn ? "none" : "flex";
   document.querySelector("header").style.display = isSignedIn ? "flex" : "none";
   document.querySelector("main").style.display = isSignedIn ? "block" : "none";
-  logoutButton.style.display = isSignedIn ? "inline-block" : "none";
-}
-async function restoreDemoDataIfEntirelyEmpty(){
- const names=["demo_referral_doctors","demo_reception_doctors","demo_patients","demo_stays","demo_payments","demo_discounts","demo_referral_commissions","demo_reception_commissions","demo_canteen_transactions","demo_canteen_deposits","demo_grade_prices","demo_canteen_prices","demo_expense_entries","demo_audit_logs"];
- const snapshots=await Promise.all(names.map(name=>getDocs(collection(db,name))));
- const counts=Object.fromEntries(names.map((name,index)=>[name,snapshots[index].size]));
- const total=Object.values(counts).reduce((sum,n)=>sum+n,0);
- if(total>0){console.info("Demo data recovery skipped; existing demo records were preserved.",counts);return {restored:false,counts,total};}
+  logoutButton.style.display = isSignedIn ? "inline-block" : "nasync function initializeResidenceDemoScenario(){
+ const markerId="residence-scenario-2027-01-01-v1";
+ const markerRef=doc(db,"demo_test_batches",markerId);
+ const markerSnap=await getDoc(markerRef);
+ if(markerSnap.exists()&&markerSnap.data().status==="completed"){
+  await loadResidencePatients();
+  return {alreadyCurrent:true};
+ }
+ const names=demoCollectionNames.slice();
+ for(const name of names){
+  const snap=await getDocs(collection(db,name));
+  for(let offset=0;offset<snap.docs.length;offset+=400){
+   const batch=writeBatch(db);
+   snap.docs.slice(offset,offset+400).forEach(item=>batch.delete(item.ref));
+   await batch.commit();
+  }
+ }
  const seed=window.getResidenceDemoSeed?.();
- if(!seed)throw new Error("مولّد بيانات الاختبار غير متاح.");
- const groups={demo_referral_doctors:seed.referralDoctors,demo_reception_doctors:seed.receptionDoctors,demo_patients:seed.patients,demo_stays:seed.stays,demo_payments:seed.payments,demo_discounts:seed.discounts,demo_referral_commissions:seed.referralCommissions,demo_reception_commissions:seed.receptionCommissions,demo_canteen_transactions:seed.canteenTransactions,demo_canteen_deposits:seed.canteenDeposits,demo_grade_prices:seed.gradePrices,demo_canteen_prices:seed.canteenPrices};
+ if(!seed)throw new Error("مولّد بيانات السيناريو التجريبي غير متاح.");
+ if(seed.patients.length!==75)throw new Error("عدد المرضى المولد غير صحيح: "+seed.patients.length);
+ const residents=seed.patients.filter(p=>p.status==="admitted");
+ const graduates=seed.patients.filter(p=>p.status==="discharged");
+ const residentCounts={
+  malePsych:residents.filter(p=>p.department==="رجال"&&p.ward==="جناح نفسي").length,
+  maleRehab:residents.filter(p=>p.department==="رجال"&&p.ward==="جناح تأهيل").length,
+  women:residents.filter(p=>p.department==="حريم").length,
+  noReferringDoctor:residents.filter(p=>!p.referralDoctorId).length
+ };
+ const graduateCounts={
+  total:graduates.length,
+  referred:graduates.filter(p=>p.referralDoctorId).length,
+  durationOver13Weeks:graduates.filter(p=>Math.ceil((dateOnly(p.dischargeDate)-dateOnly(p.admissionDate))/86400000+1>91).length
+ };
+ if(residents.length!==25||graduates.length!==50||residentCounts.malePsych!==12||residentCounts.maleRehab!==10||residentCounts.women!==3||residentCounts.noReferringDoctor!==10||graduateCounts.referred!==30||graduateCounts.durationOver13Weeks!==0)throw new Error("بيانات السيناريو لا تطابق الأعداد المطلوبة: "+JSON.stringify({residentCounts,graduateCounts}));
+ const groups={
+  demo_referral_doctors:seed.referralDoctors,
+  demo_reception_doctors:seed.receptionDoctors,
+  demo_patients:seed.patients,
+  demo_stays:seed.stays,
+  demo_payments:seed.payments,
+  demo_discounts:seed.discounts,
+  demo_referral_commissions:seed.referralCommissions,
+  demo_reception_commissions:seed.receptionCommissions,
+  demo_canteen_transactions:seed.canteenTransactions,
+  demo_canteen_deposits:seed.canteenDeposits,
+  demo_expense_entries:seed.expenseEntries,
+  demo_grade_prices:seed.gradePrices,
+  demo_canteen_prices:seed.canteenPrices
+ };
  const writes=Object.entries(groups).flatMap(([name,rows])=>(rows||[]).map(row=>({name,row})));
- for(let offset=0;offset<writes.length;offset+=400){const batch=writeBatch(db);writes.slice(offset,offset+400).forEach(({name,row})=>batch.set(doc(collection(db,name)),{...row,demoOnly:true,recoveryBatch:"automatic-empty-demo-recovery",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid}));await batch.commit();}
- console.info("Restored demo data into empty demo collections only.",{patients:seed.patients.length,payments:seed.payments.length,stays:seed.stays.length,canteenTransactions:seed.canteenTransactions.length,canteenDeposits:seed.canteenDeposits.length});
- return {restored:true,counts:{patients:seed.patients.length,payments:seed.payments.length,stays:seed.stays.length,canteenTransactions:seed.canteenTransactions.length,canteenDeposits:seed.canteenDeposits.length}};
+ for(let offset=0;offset<writes.length;offset+=400){
+  const batch=writeBatch(db);
+  writes.slice(offset,offset+400).forEach(({name,row})=>batch.set(doc(collection(db,name)),{...row,demoOnly:true,scenarioVersion:markerId,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid}));
+  await batch.commit();
+ }
+ const stats={
+  scenarioVersion:markerId,status:"completed",residents:residents.length,graduates:graduates.length,
+  malePsych:residentCounts.malePsych,maleRehab:residentCounts.maleRehab,women:residentCounts.women,
+  residentsWithoutReferringDoctor:residentCounts.noReferringDoctor,graduatesWithExternalReferral:graduateCounts.referred,
+  payments:seed.payments.length,canteenDeposits:seed.canteenDeposits.length,
+  canteenWithdrawals:seed.canteenTransactions.length,expenseEntries:seed.expenseEntries.length,
+  canteenRegularItems:seed.canteenPrices.filter(x=>x.category==="canteen").length,
+  cigaretteItems:seed.canteenPrices.filter(x=>x.category==="cigarettes").length,
+  completedAt:new Date().toISOString()
+ };
+ await setDoc(markerRef,{...stats,createdBy:authenticatedOwner.uid,createdAt:serverTimestamp()});
+ await loadResidencePatients();
+ const status=document.getElementById("seedDemoStatus");
+ if(status)status.textContent="تم تجهيز 25 مريضًا مقيمًا و50 خريجًا وبيانات الحسابات تلقائيًا.";
+ return stats;
+}
+gth}};
 }
 onAuthStateChanged(auth, async user => {
   if(!user){ authenticatedOwner = null; showApp(false); return; }
@@ -1367,9 +1390,10 @@ onAuthStateChanged(auth, async user => {
       if (managerHome) managerHome.classList.add("active");
       window.scrollTo(0,0);
       try {
-        const recovery=await restoreDemoDataIfEntirelyEmpty();
-        if(recovery.restored) message.textContent="تمت استعادة بيانات الاختبار التجريبية تلقائيًا.";
-        await loadResidencePatients();
+        const scenario=await initializeResidenceDemoScenario();
+        if(scenario.alreadyCurrent) message.textContent="بيانات السيناريو التجريبي محدثة وتم تحميلها.";
+        else message.textContent="تم تجهيز السيناريو التجريبي الجديد بنجاح.";
+
       }
       catch(loadError) {
         if(typeof window.clearResidencePatients === "function") window.clearResidencePatients();
