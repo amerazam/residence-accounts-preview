@@ -1311,7 +1311,7 @@ window.completeResidenceDischarge=async function(patient,payload){
  const canteenReceipt=payload.canteenAmount>0?doc(collection(db,collectionNames.canteenDeposits)):null;
  const insuranceReceipt=payload.insuranceRefund>0?doc(collection(db,collectionNames.insurance)):null;
  const medicalRefund=payload.medicalException&&payload.residenceRefund>0?doc(collection(db,collectionNames.payments)):null;
- const amount=value=>Number(value||0);
+ const amount=value=>value===undefined||value===null||value===""?0:Number(value);
  const moneyFields=["stayTotal","stayPaid","stayAmount","residenceRefund","canteenTotal","canteenDeposited","canteenSpent","canteenAmount","insuranceHeld","insuranceRefund"];
  if(moneyFields.some(key=>!Number.isFinite(amount(payload[key]))||amount(payload[key])<0))throw new Error("قيم التصفية يجب أن تكون أرقامًا صحيحة غير سالبة.");
  const sameMoney=(a,b)=>Math.abs(amount(a)-amount(b))<0.01;
@@ -1417,6 +1417,10 @@ window.completeResidenceDischarge=async function(patient,payload){
   });
   const insuranceFlag=patientData.insurancePaid,insuranceFlagText=String(insuranceFlag??"").trim().toLowerCase();
   const insuranceMarkedPaid=insuranceFlag===true||["true","1","yes","paid","مدفوع"].includes(insuranceFlagText);
+  const insuranceMarkedUnpaid=insuranceFlag===false||["false","0","no","unpaid","غير مدفوع"].includes(insuranceFlagText);
+  const declaredPaidAmount=Number(patientData.insurancePaidAmount??0);
+  if(!Number.isFinite(declaredPaidAmount)||declaredPaidAmount<0)throw new Error("قيمة التأمين المسدد في ملف المريض غير صالحة.");
+  if(insuranceMarkedUnpaid&&(declaredPaidAmount>0||insuranceDeposits>0||insuranceRefunds>0))throw new Error("حالة التأمين غير مدفوع لكنها تتعارض مع حركات أو مبلغ مسجل.");
   const declaredRaw=Number(patientData.insurancePaidAmount??patientData.insuranceAmount??0);
   if(!Number.isFinite(declaredRaw)||declaredRaw<0)throw new Error("قيمة التأمين المعلنة في ملف المريض غير صالحة.");
   if(insuranceMarkedPaid&&declaredRaw<=0)throw new Error("حالة التأمين مدفوع لكن المبلغ المعلن غير صالح.");
@@ -1735,6 +1739,10 @@ window.getPatientInsuranceAccount=function(patient){
  const markedPaid=window.isPatientInsuranceMarkedPaid(patient);
  if(!Number.isFinite(rawDeclared)||rawDeclared<0)errors.push("قيمة التأمين المعلنة في ملف المريض غير صالحة.");
  if(markedPaid&&rawDeclared<=0)errors.push("حالة التأمين مدفوع لكن قيمة المبلغ غير صالحة.");
+ const insuranceFlag=patient?.insurancePaid,insuranceFlagText=String(insuranceFlag??"").trim().toLowerCase();
+ const markedUnpaid=insuranceFlag===false||["false","0","no","unpaid","غير مدفوع"].includes(insuranceFlagText);
+ const declaredPaidAmount=Number(patient?.insurancePaidAmount??0);
+ if(markedUnpaid&&(!Number.isFinite(declaredPaidAmount)||declaredPaidAmount<0||declaredPaidAmount>0||deposits>0||refunds>0))errors.push("حالة التأمين غير مدفوع لكنها تتعارض مع مبلغ أو حركات مسجلة.");
  const declared=markedPaid&&Number.isFinite(rawDeclared)&&rawDeclared>0?rawDeclared:0;
  const deposited=deposits>0?deposits:declared;
  if(refunds>deposited+0.001)errors.push("إجمالي رد التأمين يتجاوز إجمالي التأمين المسدد.");
