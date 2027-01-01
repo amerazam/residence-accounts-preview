@@ -1231,7 +1231,7 @@ window.buildResidenceDemoBundle=()=>{
    paidResidence,stayTotal,stayDuration:Math.floor(stayDays/7)+" أسبوع و"+(stayDays%7)+" يوم",
    paid:paidResidence,stay:stayTotal,discountPct:0,
    insuranceAmount:3000,insurancePaid:true,insurancePaidAmount:3000,
-   canteenAgreement:{cigarettes:cigarettePrices[globalIndex%cigarettePrices.length][0].replace(/^سجائر\\s*/,""),extraMeals:["نعم","لا","وجبة إضافية"][globalIndex%3],dailyLimit:150+(globalIndex%4)*50,laundry:globalIndex%3===0?"غسيل":"لا",laundryStartDate:globalIndex%3===0?admissionDate:""},
+   canteenAgreement:{cigarettes:cigarettePrices[globalIndex%cigarettePrices.length][0].replace(/^سجائر\s*/,""),extraMeals:["نعم","لا","وجبة إضافية"][globalIndex%3],dailyLimit:150+(globalIndex%4)*50,laundry:globalIndex%3===0?"غسيل":"لا",laundryStartDate:globalIndex%3===0?admissionDate:""},
    demoOnly:true
   };
   return {p,stayDays,stayTotal,paidResidence,isGraduate};
@@ -2010,7 +2010,7 @@ function showApp(isSignedIn){
  logoutButton.style.display = isSignedIn ? "inline-block" : "none";
 }
 async function initializeResidenceDemoScenario(){
- const markerId="residence-scenario-2027-01-01-v11";
+ const markerId="residence-scenario-2027-01-01-v12";
  const markerRef=doc(db,"demo_test_batches",markerId);
  const markerSnap=await getDoc(markerRef);
  if(markerSnap.exists()&&markerSnap.data().status==="completed"){
