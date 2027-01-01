@@ -361,14 +361,17 @@ async function confirmExit(){
  const button=document.querySelector("#exit .footer-actions button");
  const oldText=button?.textContent||"تأكيد التصفية وإثبات خروج الحالة";
  if(button){button.disabled=true;button.textContent="جارٍ حفظ التصفية وإثبات الخروج...";}
+ let dischargeSaved=false;
  try{
   if(typeof window.completeResidenceDischarge!=="function")throw new Error("خدمة تسجيل الخروج غير متاحة.");
   const saved=await window.completeResidenceDischarge(validation.patient,validation);
+  dischargeSaved=true;
   Object.assign(validation.patient,{status:"discharged",dischargeDate:validation.exitDate,medicalExitException:validation.medicalException,medicalExitReason:validation.medicalReason,exitSettlementId:saved.settlementId});
   dischargedReadOnly=true;
   window.setResidencePatients?.(patientRecords);
   window.renderManagerDischarged?.();
-  if(window.refreshPatientFinancialLedger)await window.refreshPatientFinancialLedger(validation.patient,{force:true});
+  try{if(window.refreshPatientFinancialLedger)await window.refreshPatientFinancialLedger(validation.patient,{force:true});}
+  catch(refreshError){console.warn("Discharge was saved, but the optional screen refresh failed:",refreshError);}
   const duration=validation.patient.admissionDate?Math.floor((dateOnly(validation.exitDate)-dateOnly(validation.patient.admissionDate))/86400000)+1:0;
   const textDuration=Math.floor(duration/7)+" أسبوع"+(duration%7?" و"+(duration%7)+" يوم":"");
   document.getElementById("successPatientName").textContent=validation.patient.fullName||validation.patient.name||"—";
@@ -377,13 +380,18 @@ async function confirmExit(){
   page("exitSuccess");
  }catch(error){
   console.error("Discharge transaction failed:",error);
-  outMessage("تعذر حفظ الخروج: "+(error?.code||error?.message||"خطأ غير معروف"));
+  if(dischargeSaved){page("exitSuccess");outMessage("تم حفظ الخروج؛ تعذر تحديث عرض الحسابات فقط. أعد فتح الملف لتحديث المعاينة.");}
+  else outMessage("تعذر حفظ الخروج: "+(error?.code||error?.message||"خطأ غير معروف"));
  }finally{
   if(button){button.disabled=false;button.textContent=oldText;}
  }
 }
 function outMessage(message){const out=document.getElementById("exitValidation");if(out)out.textContent=message;}
 
+["exitStayPaid","exitCanteenPaid","exitDeposit","medicalExitReason"].forEach(id=>{
+ const field=document.getElementById(id);
+ if(field){field.addEventListener("input",validateExit);field.addEventListener("change",validateExit);}
+});
 function renderCanteen(){
  const body=document.getElementById('canteenRows');if(!body)return;
  const qty=(id)=>'<input type="number" min="0" step="1" id="'+id+'" value="0" aria-label="الكمية">';
