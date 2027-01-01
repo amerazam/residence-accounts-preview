@@ -1616,16 +1616,25 @@ window.isPatientLedgerEntryForPatient=function(x,p){
   const n=clean(v);if(!n)return[];
   return [n,n.replace(/^([A-Z]+)(\d+)$/,"$2$1"),n.replace(/^(\d+)([A-Z]+)$/,"$2$1")];
  };
- const patientCodes=new Set(variants(p.code||p.patientCode));
- const entryCodes=variants(x.patientCode||x.code);
+ const patientCode=String(p.code||p.patientCode||"").trim();
+ const entryCode=String(x.patientCode||x.code||"").trim();
+ const patientCodes=new Set(variants(patientCode));
+ const entryCodes=variants(entryCode);
  const sameCode=entryCodes.some(code=>patientCodes.has(code));
- const entryIds=[x.patientId,x.patientRef,x.patientDocumentId,x.patientDbId].filter(v=>v!==undefined&&v!==null&&String(v)!=="").map(String);
- const patientIds=[p.id,p.patientId,p.documentId].filter(v=>v!==undefined&&v!==null&&String(v)!=="").map(String);
- const sameId=entryIds.some(id=>patientIds.includes(id));
- if(!(sameCode||sameId))return false;
- // All current records are approved demo data; retain provenance for reporting, but do not hide
- // a matching movement solely because an older record lacks or has a different demoOnly flag.
- return true;
+ // Explicitly different patient codes must never be overridden by a coincidental ID match.
+ if(patientCode&&entryCode&&!sameCode)return false;
+ const patientIsDemo=p.demoOnly===true||p.storageCollection==="demo_patients";
+ if(typeof x.demoOnly==="boolean"&&x.demoOnly!==patientIsDemo)return false;
+ const entryDocumentIds=[x.patientDocumentId,x.patientDbId,x.patientRef].filter(v=>v!==undefined&&v!==null&&String(v)!=="").map(String);
+ const patientDocumentIds=[p.firestoreDocId,p.documentId,p.storageDocumentId].filter(v=>v!==undefined&&v!==null&&String(v)!=="").map(String);
+ const hasEntryDocumentId=entryDocumentIds.length>0;
+ const hasPatientDocumentId=patientDocumentIds.length>0;
+ if(hasEntryDocumentId&&hasPatientDocumentId&&!entryDocumentIds.some(id=>patientDocumentIds.includes(id)))return false;
+ const entryIds=[x.patientId].filter(v=>v!==undefined&&v!==null&&String(v)!=="").map(String);
+ const patientIds=[p.patientId].filter(v=>v!==undefined&&v!==null&&String(v)!=="").map(String);
+ const sameId=entryIds.some(id=>patientIds.includes(id))||
+  (hasEntryDocumentId&&hasPatientDocumentId&&entryDocumentIds.some(id=>patientDocumentIds.includes(id)));
+ return sameCode||sameId;
 };
 window.getAutomaticLaundryEntries=function(p,existingExpenses=[]){
  const agreement=String(p?.canteenAgreement?.laundry||"").trim();
