@@ -625,9 +625,9 @@ async function savePatientProfileEdits(){
  finally{if(button){button.disabled=false;button.textContent="حفظ التعديلات";}}
 }
 async function openPatientByCode(code){
- dischargedReadOnly=false;
  const patient=patientRecords.find(p=>p.code===code);
  if(!patient){alert('تعذر العثور على بيانات هذا المريض في قاعدة البيانات. حدّث الصفحة وحاول مرة أخرى.');return;}
+ dischargedReadOnly=patient.status==="discharged";
  selectedPatient=patient;
  window.currentFinancialPatient=patient;
  document.getElementById('patientName').textContent=patient.fullName||'—';
