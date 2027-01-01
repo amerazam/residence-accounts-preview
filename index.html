@@ -988,10 +988,10 @@ document.getElementById("saveStayPricing")?.addEventListener("click",async event
  catch(error){console.error("Residence price save failed:",error);alert("تعذر حفظ أسعار الإقامة: "+(error?.code||error?.message||"خطأ غير معروف"));}
  finally{button.disabled=false;button.textContent=oldText;}
 });
-let serviceItems=[["tea","شاي",15],["coffee","قهوة",25],["water","مياه معدنية",10],["juice","عصير طبيعي",30],["soft-drink","مشروب غازي",22],["biscuits","بسكويت",15],["chips","شيبسي",18],["cheese","ساندوتش جبنة",35],["chicken","ساندوتش دجاج",55],["meal","وجبة خفيفة",65],["cigarette-0","سجائر محلية",45],["cigarette-1","سجائر مستوردة",75],["cigarette-2","سجائر فاخرة",95]].map((x,i)=>({id:x[0],name:x[1],price:x[2],active:true,category:i<10?"canteen":"cigarettes",sortOrder:i<10?i:i-10}));
+let serviceItems=[["tea","شاي",15],["coffee","قهوة",25],["water","مياه معدنية",10],["juice","عصير طبيعي",30],["soft-drink","مشروب غازي",22],["biscuits","بسكويت",15],["chips","شيبسي",18],["cheese","ساندوتش جبنة",35],["chicken","ساندوتش دجاج",55],["meal","وجبة خفيفة",65],["cigarette-0","سجائر L&M",45],["cigarette-1","سجائر K",75],["cigarette-2","سجائر M",95]].map((x,i)=>({id:x[0],name:x[1],price:x[2],active:true,category:i<10?"canteen":"cigarettes",sortOrder:i<10?i:i-10}));
 window.applyCanteenServicePrices=function(rows){
  if(!Array.isArray(rows)||!rows.length)return;
- serviceItems=rows.map((row,index)=>({id:(row.category==="cigarettes"?"cigarette-":"canteen-")+String(row.sortOrder??index),name:String(row.item||""),price:Number(row.price||0),active:row.active!==false,category:row.category||"canteen",sortOrder:Number(row.sortOrder??index)}));
+ serviceItems=rows.slice().sort((a,b)=>String(a.category||"canteen").localeCompare(String(b.category||"canteen"))||Number(a.sortOrder??0)-Number(b.sortOrder??0)).map((row,index)=>({id:(row.category==="cigarettes"?"cigarette-":"canteen-")+String(row.sortOrder??index),name:String(row.item||""),price:Number(row.price||0),active:row.active!==false,category:row.category||"canteen",sortOrder:Number(row.sortOrder??index)}));
  renderServicePrices();
 };
 function renderServicePrices(){
@@ -1171,7 +1171,7 @@ window.buildResidenceDemoBundle=()=>{
  const grades=[["فردي","A","single",12500,1800],["زوجي","B","double",9000,1300],["جماعي","C","shared",6500,950],["VIP","S","private",16000,2300]];
  const referralIds=referralDoctors.map(x=>x.id),receptionIds=receptionDoctors.map(x=>x.id);
  const productPrices=[["شاي",15],["قهوة",25],["مياه معدنية",10],["عصير",30],["مشروب غازي",22],["بسكويت",15],["شيبسي",18],["ساندوتش جبنة",35],["ساندوتش دجاج",55],["وجبة خفيفة",65]];
- const cigarettePrices=[["سجائر محلية",45],["سجائر مستوردة",75],["سجائر فاخرة",95]];
+ const cigarettePrices=[["سجائر L&M",45],["سجائر K",75],["سجائر M",95]];
  const dateValue=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
  const addDays=(value,days)=>{const d=new Date(value+"T12:00:00");d.setDate(d.getDate()+days);return dateValue(d);};
  const today="2027-01-01";
@@ -1231,7 +1231,7 @@ window.buildResidenceDemoBundle=()=>{
    paidResidence,stayTotal,stayDuration:Math.floor(stayDays/7)+" أسبوع و"+(stayDays%7)+" يوم",
    paid:paidResidence,stay:stayTotal,discountPct:0,
    insuranceAmount:3000,insurancePaid:true,insurancePaidAmount:3000,
-   canteenAgreement:{cigarettes:cigarettePrices[globalIndex%cigarettePrices.length][0],extraMeals:["نعم","لا","وجبة إضافية"][globalIndex%3],dailyLimit:150+(globalIndex%4)*50,laundry:globalIndex%3===0?"غسيل":"لا",laundryStartDate:globalIndex%3===0?admissionDate:""},
+   canteenAgreement:{cigarettes:cigarettePrices[globalIndex%cigarettePrices.length][0].replace(/^سجائر\\s*/,""),extraMeals:["نعم","لا","وجبة إضافية"][globalIndex%3],dailyLimit:150+(globalIndex%4)*50,laundry:globalIndex%3===0?"غسيل":"لا",laundryStartDate:globalIndex%3===0?admissionDate:""},
    demoOnly:true
   };
   return {p,stayDays,stayTotal,paidResidence,isGraduate};
@@ -1961,7 +1961,7 @@ function showApp(isSignedIn){
  logoutButton.style.display = isSignedIn ? "inline-block" : "none";
 }
 async function initializeResidenceDemoScenario(){
- const markerId="residence-scenario-2027-01-01-v10";
+ const markerId="residence-scenario-2027-01-01-v11";
  const markerRef=doc(db,"demo_test_batches",markerId);
  const markerSnap=await getDoc(markerRef);
  if(markerSnap.exists()&&markerSnap.data().status==="completed"){
