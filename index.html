@@ -1314,8 +1314,9 @@ async function initializeResidenceDemoScenario(){
   return {alreadyCurrent:true};
  }
  // All current records in this project are demo records. The user authorized replacing them.
- // Delete only the demo_ collections; leave non-demo collections untouched.
- for(const name of demoCollectionNames){
+ // All records are currently demo data. Replace both legacy and current demo financial/patient collections.
+ const collectionsToReplace=[...demoCollectionNames,"patients","patient_national_index","system_counters","payments","canteen_deposits","canteen_transactions","patient_expense_entries","audit_logs"];
+ for(const name of collectionsToReplace){
   const snap=await getDocs(collection(db,name));
   for(let offset=0;offset<snap.docs.length;offset+=400){
    const batch=writeBatch(db);
