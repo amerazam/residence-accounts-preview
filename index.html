@@ -473,9 +473,23 @@ async function openPatientByCode(code){
  if(dateInput)dateInput.value=patient.admissionDate||'';
  page('finance');calculate();
  const ledgerStatus=document.getElementById('financeLedgerLoadStatus');
- if(ledgerStatus)ledgerStatus.textContent='جارٍ تحميل الحركات المالية من قاعدة البيانات...';
- if(typeof window.refreshPatientFinancialLedger==="function")await window.refreshPatientFinancialLedger(patient);
- else window.renderPatientFinancialLedger?.(patient);
+ if(ledgerStatus)ledgerStatus.textContent='جارٍ تحديث حسابات الإقامة والكانتين تلقائيًا...';
+ // The module that connects Firestore may finish initializing just after the classic UI script.
+ // Wait briefly for its ledger loader instead of rendering stale, empty in-memory arrays.
+ let attempts=0;
+ while(typeof window.refreshPatientFinancialLedger!=="function"&&attempts<40){
+  await new Promise(resolve=>setTimeout(resolve,50));
+  attempts++;
+ }
+ if(typeof window.refreshPatientFinancialLedger==="function"){
+  await window.refreshPatientFinancialLedger(patient);
+  if(window.currentFinancialPatient&&String(window.currentFinancialPatient.code||"")===String(patient.code||"")){
+   window.renderPatientFinancialLedger?.(patient);
+   calculate();
+  }
+ }else{
+  if(ledgerStatus)ledgerStatus.textContent='تعذر بدء تحميل الحسابات المالية. أعد فتح الملف بعد لحظات.';
+ }
 }
 function renderManagerPatients(){
  const q=(document.getElementById('managerSearch')?.value||'').trim().toLowerCase();
