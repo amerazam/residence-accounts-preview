@@ -1889,6 +1889,9 @@ window.refreshPatientFinancialLedgerInternal = async function(patient,generation
    return result.value.docs.map(d=>({...d.data(),firestoreDocId:d.id,demoOnly:demo}));
   });
   const failed=results.map((result,index)=>result.status==="rejected"?allNames[index]+": "+(result.reason?.code||result.reason?.message||"read failed"):null).filter(Boolean);
+  const requiredIndexes=patient.demoOnly===true||patient.storageCollection==="demo_patients"?[0,1,2,3,4]:[5,6,7,8,9];
+  const requiredFailures=requiredIndexes.map(index=>results[index].status==="rejected"?allNames[index]+": "+(results[index].reason?.code||results[index].reason?.message||"read failed"):null).filter(Boolean);
+  if(requiredFailures.length)throw new Error("تعذر التحقق الكامل من الحساب المالي؛ أوقفنا التصفية لحماية الأرصدة. "+requiredFailures.join(" | "));
   window.residencePaymentEntries=[...rows[0],...rows[5]];
   window.residenceCanteenDeposits=[...rows[1],...rows[6]];
   window.residenceCanteenTransactions=[...rows[2],...rows[7]];
