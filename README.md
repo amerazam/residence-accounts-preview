@@ -12,7 +12,7 @@ Static Arabic residence-account application hosted from GitHub Pages.
 ## Demo data model
 Patient files and financial activity are stored in collections prefixed with `demo_`. The scenario initializer currently builds 25 residents and 50 discharged patients, together with the associated payment, canteen, expense and price records.
 
-The initializer currently uses version marker `residence-scenario-2027-01-01-v6` in `demo_test_batches`. Changing the scenario requires a new marker version. The initializer replaces the designated demo and legacy demo datasets after checking that legacy records are explicitly marked `demoOnly: true`.
+The initializer currently uses version marker `residence-scenario-2027-01-01-v8` in `demo_test_batches`. Changing the scenario requires a new marker version. The initializer replaces the designated demo and legacy demo datasets after checking that legacy records are explicitly marked `demoOnly: true`.
 
 ## Firestore security
 `firestore.rules` contains the owner-only staging policy used as the project rules baseline. It is version-controlled for review; **this repository does not deploy Firestore Security Rules**. Verify the active rules in Firebase Console before relying on them or deploying a rules change.
@@ -39,3 +39,5 @@ The Pages deployment serves the root `index.html`. Updating the repository does 
 - Medical early discharge requires an explicit owner-side exception selection and a reason.
 - Firestore rules remain a repository baseline only; they are not deployed automatically by GitHub Pages.
 - Demo scenario v6 uses gender-consistent names and explicit medical-discharge selection.
+
+- Demo scenario v8 gives every patient a stable linked stay document, keeps insurance deposits/refunds as a separate ledger, and validates insurance totals before reseeding.
