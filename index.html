@@ -589,7 +589,7 @@ window.applyResidenceDemoPrices = function(gradeRows,canteenRows){
  window.residenceGradePriceMap=gradeMap;
  if(typeof stayPrices!=="undefined"){
   const map={فردي:"single",زوجي:"double",جماعي:"shared",VIP:"private"};
-  (gradeRows||[]).forEach(row=>{const key=map[row.grade];if(key&&stayPrices[key]){stayPrices[key].weekly=Array(20).fill(Number(row.weeklyPrice)||0);stayPrices[key].daily=Array(20).fill(Number(row.dailyPrice)||0);}});
+  (gradeRows||[]).forEach(row=>{const key=map[row.grade];if(key&&stayPrices[key]){stayPrices[key].weekly=Array.isArray(row.weeklyPrices)&&row.weeklyPrices.length===20?row.weeklyPrices.map(Number):Array(20).fill(Number(row.weeklyPrice)||0);stayPrices[key].daily=Array.isArray(row.dailyPrices)&&row.dailyPrices.length===20?row.dailyPrices.map(Number):Array(20).fill(Number(row.dailyPrice)||0);}});
   if(typeof renderStayPrices==="function") renderStayPrices();
  }
  if(typeof serviceItems!=="undefined"&&(canteenRows||[]).length){
