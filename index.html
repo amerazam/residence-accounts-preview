@@ -1590,12 +1590,20 @@ window.getAutomaticLaundryEntries=function(p,existingExpenses=[]){
  }
  return rows;
 };
+window.isPatientInsuranceMarkedPaid=function(patient){
+ const value=patient?.insurancePaid;
+ const marked=value===true||["true","1","yes","paid","مدفوع"].includes(String(value??"").trim().toLowerCase());
+ const amount=Number(patient?.insurancePaidAmount??patient?.insuranceAmount??0);
+ return marked||Number.isFinite(amount)&&amount>0;
+};
 window.getPatientInsuranceAccount=function(patient){
  const matched=(window.residenceInsuranceTransactions||[]).filter(row=>window.isPatientLedgerEntryForPatient?.(row,patient)===true);
  const deposits=matched.filter(row=>row.transactionType==="insurance_deposit"||row.transactionType==="deposit").reduce((sum,row)=>sum+Math.max(0,Number(row.amount||0)),0);
  const refunds=matched.filter(row=>row.transactionType==="insurance_refund"||row.transactionType==="refund").reduce((sum,row)=>sum+Math.max(0,Number(row.amount||0)),0);
- const declared=patient?.insurancePaid?Number(patient.insurancePaidAmount||patient.insuranceAmount||0):0;
- const deposited=matched.length?deposits:declared;
+ const declared=window.isPatientInsuranceMarkedPaid(patient)?Math.max(0,Number(patient?.insurancePaidAmount||patient?.insuranceAmount||0)):0;
+ // A legacy refund can exist without its original deposit movement. Preserve the declared
+ // paid amount in that case instead of displaying a zero deposit and a negative-looking ledger.
+ const deposited=deposits>0?deposits:declared;
  return {transactions:matched,deposited,refunded:refunds,balance:Math.max(0,deposited-refunds)};
 };
 window.renderPatientInsuranceAccount=function(patient){
