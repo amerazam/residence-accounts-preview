@@ -750,14 +750,55 @@ renderStayPrices();
 window.toggleStayWeek = toggleStayWeek;
 function toggleStayWeek(index,button){const row=button.closest("tr");if(!row)return;const weekly=row.querySelector("[data-week]");const daily=row.querySelector("[data-day]");if(!weekly||!daily)return;if(!editingStayWeeks.has(index)){editingStayWeeks.add(index);weekly.disabled=false;daily.disabled=false;weekly.removeAttribute("disabled");daily.removeAttribute("disabled");button.textContent="حفظ";button.classList.remove("secondary");weekly.focus();}else{const w=weekly.value.trim(),d=daily.value.trim();if(w===""||d===""||Number(w)<0||Number(d)<0||!Number.isFinite(Number(w))||!Number.isFinite(Number(d))){alert("من فضلك أدخل سعر الأسبوع وسعر اليوم بشكل صحيح قبل الحفظ.");return;}stayPrices[activeStayGrade].weekly[index]=w;stayPrices[activeStayGrade].daily[index]=d;editingStayWeeks.delete(index);weekly.disabled=true;daily.disabled=true;button.textContent="تعديل";button.classList.add("secondary");}}
 document.getElementById("stayGradeButtons")?.addEventListener("click",e=>{const btn=e.target.closest("[data-grade]");if(!btn)return;activeStayGrade=btn.dataset.grade;renderStayPrices();});
-document.getElementById("saveStayPricing")?.addEventListener("click",()=>alert("تم الاحتفاظ بالتعديلات التي حفظتها لكل أسبوع داخل هذه المعاينة فقط. لم يتم حفظ الأسعار في قاعدة البيانات بعد."));
+document.getElementById("saveStayPricing")?.addEventListener("click",async event=>{
+ const button=event.currentTarget;
+ if(!authenticatedOwner){alert("يلزم تسجيل الدخول بحساب المالك لحفظ الأسعار.");return;}
+ const oldText=button.textContent;button.disabled=true;button.textContent="جارٍ حفظ الأسعار...";
+ try{
+  const snapshot=await getDocs(collection(db,"demo_grade_prices"));
+  const existing=new Map(snapshot.docs.map(item=>[String(item.data().grade||""),item.ref]));
+  const batch=writeBatch(db);
+  const rows=[["فردي","A","single"],["زوجي","B","double"],["جماعي","C","shared"],["VIP","S","private"]].map(([grade,gradeCode,key])=>{
+   const weeklyPrices=stayPrices[key].weekly.map(Number),dailyPrices=stayPrices[key].daily.map(Number);
+   if(weeklyPrices.length!==20||dailyPrices.length!==20||weeklyPrices.some(x=>!Number.isFinite(x)||x<=0)||dailyPrices.some(x=>!Number.isFinite(x)||x<=0))throw new Error("تأكد من إدخال أسعار صحيحة للأسابيع العشرين لدرجة "+grade+".");
+   return {grade,gradeCode,weeklyPrice:weeklyPrices[0],dailyPrice:dailyPrices[0],weeklyPrices,dailyPrices,active:true};
+  });
+  rows.forEach(row=>batch.set(existing.get(row.grade)||doc(collection(db,"demo_grade_prices")),row));
+  const auditRef=doc(collection(db,"demo_audit_logs"));
+  batch.set(auditRef,{action:"residence_prices_updated",entityType:"grade_prices",actorUid:authenticatedOwner.uid,createdAt:serverTimestamp(),grades:rows.map(x=>x.grade)});
+  await batch.commit();
+  window.applyResidenceDemoPrices(rows,window.residenceCanteenPrices||[]);
+  alert("تم حفظ أسعار الإقامة العشرين أسبوعًا لكل درجة بنجاح.");
+ }catch(error){console.error("Residence price save failed:",error);alert("تعذر حفظ أسعار الإقامة: "+(error?.code||error?.message||"خطأ غير معروف"));}
+ finally{button.disabled=false;button.textContent=oldText;}
+});
 let serviceItems=[["tea","شاي",15],["coffee","قهوة",25],["water","مياه معدنية",10],["juice","عصير طبيعي",30],["soft-drink","مشروب غازي",22],["biscuits","بسكويت",15],["chips","شيبسي",18],["cheese","ساندوتش جبنة",35],["chicken","ساندوتش دجاج",55],["meal","وجبة خفيفة",65],["cigarettes","سجائر (حسب النوع)",45]].map(x=>({id:x[0],name:x[1],price:x[2],active:true}));
 function renderServicePrices(){const body=document.getElementById("servicePriceRows");if(!body)return;const q=(document.getElementById("serviceSearch")?.value||"").trim().toLowerCase();body.innerHTML=serviceItems.filter(x=>x.name.toLowerCase().includes(q)).map(x=>"<tr class=\""+(x.active?"":"archived-row")+"\"><td>"+x.name+"</td><td><input type=\"number\" min=\"0\" data-service-price=\""+x.id+"\" value=\""+x.price+"\" "+(x.active?"":"disabled")+"></td><td><button class=\"secondary\" data-service-toggle=\""+x.id+"\">"+(x.active?"إيقاف الصنف":"إعادة تفعيل")+"</button></td></tr>").join("")||"<tr><td colspan=\"3\">لا توجد أصناف مطابقة.</td></tr>";}
 document.getElementById("serviceSearch")?.addEventListener("input",renderServicePrices);
 document.getElementById("servicePriceRows")?.addEventListener("change",e=>{const id=e.target.dataset.servicePrice;if(id){const item=serviceItems.find(x=>x.id===id);if(item)item.price=Math.max(0,Number(e.target.value)||0);}});
 document.getElementById("servicePriceRows")?.addEventListener("click",e=>{const id=e.target.dataset.serviceToggle;if(id){const item=serviceItems.find(x=>x.id===id);if(item){item.active=!item.active;renderServicePrices();}}});
 document.getElementById("addServiceItem")?.addEventListener("click",()=>{const name=prompt("اكتب اسم الصنف الجديد:");if(!name||!name.trim())return;if(serviceItems.some(x=>x.name.trim().toLowerCase()===name.trim().toLowerCase())){alert("هذا الصنف موجود بالفعل.");return;}const price=prompt("اكتب سعر الصنف بالجنيه:","");if(price===null||price.trim()===""||!Number.isFinite(Number(price))||Number(price)<0){alert("أدخل سعرًا صحيحًا.");return;}serviceItems.push({id:"new-"+Date.now(),name:name.trim(),price:Number(price),active:true});renderServicePrices();});
-document.getElementById("saveServicePrices")?.addEventListener("click",()=>alert("تم الاحتفاظ بالتعديلات داخل هذه المعاينة فقط. لم يتم حفظ الأصناف أو الأسعار في قاعدة البيانات بعد."));
+document.getElementById("saveServicePrices")?.addEventListener("click",async event=>{
+ const button=event.currentTarget;
+ if(!authenticatedOwner){alert("يلزم تسجيل الدخول بحساب المالك لحفظ الأسعار.");return;}
+ const oldText=button.textContent;button.disabled=true;button.textContent="جارٍ حفظ الأسعار...";
+ try{
+  const snapshot=await getDocs(collection(db,"demo_canteen_prices"));
+  const existing=new Map(snapshot.docs.map(item=>[String(item.data().item||""),item.ref]));
+  const batch=writeBatch(db);
+  serviceItems.forEach(item=>{
+   const row={item:item.name,price:Number(item.price),active:item.active!==false,category:item.id.startsWith("cigarette")||item.name.includes("سجائر")?"cigarettes":"canteen"};
+   if(!Number.isFinite(row.price)||row.price<0)throw new Error("سعر غير صالح للصنف "+item.name+".");
+   batch.set(existing.get(item.name)||doc(collection(db,"demo_canteen_prices")),row);
+  });
+  const auditRef=doc(collection(db,"demo_audit_logs"));
+  batch.set(auditRef,{action:"canteen_prices_updated",entityType:"canteen_prices",actorUid:authenticatedOwner.uid,createdAt:serverTimestamp(),items:serviceItems.length});
+  await batch.commit();
+  window.residenceCanteenPrices=serviceItems.map(item=>({item:item.name,price:Number(item.price),active:item.active!==false,category:item.id.startsWith("cigarette")||item.name.includes("سجائر")?"cigarettes":"canteen"}));
+  alert("تم حفظ قائمة أسعار الكانتين والسجائر بنجاح.");
+ }catch(error){console.error("Canteen price save failed:",error);alert("تعذر حفظ أسعار الكانتين: "+(error?.code||error?.message||"خطأ غير معروف"));}
+ finally{button.disabled=false;button.textContent=oldText;}
+});
 renderStayPrices();renderServicePrices();
 document.getElementById('exportDischargedExcel')?.addEventListener('click',exportManagerDischargedCsv);
 document.getElementById('downloadDischargedTemplate')?.addEventListener('click',downloadDischargedTemplate);
