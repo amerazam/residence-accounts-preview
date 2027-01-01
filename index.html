@@ -1600,21 +1600,20 @@ window.saveDailyCanteenEntries=async function(entries){
   if(!entry.patientCode||!patientDocId||!Number.isFinite(amount)||amount<=0||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("بيانات إحدى حركات الكانتين غير مكتملة أو غير صالحة.");
   const demo=Boolean(entry.demoOnly),patientCollection=demo?"demo_patients":"patients";
   const patientRef=doc(db,patientCollection,patientDocId),patientKey=patientCollection+"/"+patientDocId;
-  patients.set(patientKey,patientRef);
+  patients.set(patientKey,{ref:patientRef,code:entry.patientCode});
   const collectionName=demo?"demo_canteen_transactions":"canteen_transactions";
   const rowRef=doc(collection(db,collectionName)),auditRef=doc(collection(db,demo?"demo_audit_logs":"audit_logs"));
   const row={...entry,patientId:patientDocId,patientDocumentId:patientDocId,demoOnly:demo,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid};
   const audit={action:"daily_canteen_withdrawal_added",entityType:"canteen_transaction",entityId:rowRef.id,patientId:patientDocId,patientCode:row.patientCode,transactionDate:row.transactionDate,amount:row.amount,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()};
-  prepared.push({rowRef,auditRef,row,audit,patientDocId,patientCode:entry.patientCode});
+  prepared.push({rowRef,auditRef,row,audit});
   saved.push(row);
  }
  await runTransaction(db,async tx=>{
-  const refs=[...patients.entries()];
-  const snapshots=await Promise.all(refs.map(([,ref])=>tx.get(ref)));
+  const refs=[...patients.values()];
+  const snapshots=await Promise.all(refs.map(item=>tx.get(item.ref)));
   snapshots.forEach((snapshot,index)=>{
-   const [key]=refs[index],parts=key.split("/"),patientCollection=parts[0],patientDocId=parts.slice(1).join("/");
-   const expectedCode=prepared.find(item=>item.patientDocId===patientDocId)?.patientCode;
-   if(!snapshot.exists()||snapshot.data().code!==expectedCode)throw new Error("تعذر مطابقة أحد ملفات المرضى قبل تسجيل مسحوبات الكانتين.");
+   const expected=refs[index];
+   if(!snapshot.exists()||snapshot.data().code!==expected.code)throw new Error("تعذر مطابقة أحد ملفات المرضى قبل تسجيل مسحوبات الكانتين.");
    if(snapshot.data().status!=="admitted")throw new Error("لا يمكن تسجيل مسحوبات جديدة لملف غير مقيم.");
   });
   prepared.forEach(item=>{tx.set(item.rowRef,item.row);tx.set(item.auditRef,item.audit);});
@@ -1622,8 +1621,6 @@ window.saveDailyCanteenEntries=async function(entries){
  window.residenceCanteenTransactions=(window.residenceCanteenTransactions||[]).concat(saved);
  const current=window.currentFinancialPatient;
  if(current&&saved.some(item=>window.isPatientLedgerEntryForPatient?.(item,current)))await window.refreshPatientFinancialLedger?.(current,{force:true});
-};
-window.isPatientLedgerEntryForPatient?.(x,current)))await window.refreshPatientFinancialLedger?.(current);
 };
 window.isPatientLedgerEntryForPatient=function(x,p){
  if(!x||!p)return false;
