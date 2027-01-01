@@ -966,13 +966,17 @@ window.buildResidenceDemoBundle=()=>{
   const patientId="scenario-p-"+String(globalIndex+1).padStart(3,"0");
   const code=String(isResident?3001+localIndex:4001+localIndex)+"-"+g[1];
   const age=21+(globalIndex*7)%39;
-  const birthDate=(2027-age)+"-"+String(1+(globalIndex%12)).padStart(2,"0")+"-"+String(1+(globalIndex*5)%27).padStart(2,"0");
+  const gender=info.department==="حريم"?"أنثى":"ذكر";
+  const birthMonth=1+(globalIndex%12),birthDay=1+(globalIndex*5)%27;
+  const birthYear=2027-age-(birthMonth>1||birthDay>1?1:0);
+  const birthDate=birthYear+"-"+String(birthMonth).padStart(2,"0")+"-"+String(birthDay).padStart(2,"0");
+  const nationalId=(birthYear>=2000?"3":"2")+String(birthYear%100).padStart(2,"0")+String(birthMonth).padStart(2,"0")+String(birthDay).padStart(2,"0")+"01"+String(100+globalIndex).padStart(3,"0")+(gender==="ذكر"?"1":"2")+"0";
   const paidRatio=isGraduate?1:[1,0.78,0.45,0.62,0.92][localIndex%5];
   const paidResidence=Math.round(stayTotal*paidRatio);
   const doctor=referralDoctors.find(x=>x.id===ref),receiver=receptionDoctors.find(x=>x.id===rec);
   const p={
-   id:patientId,patientId:3001+globalIndex,fullName:name,name,code,age,gender:info.department==="حريم"?"أنثى":"ذكر",
-   nationalId:"2900101"+String(1000000+globalIndex).padStart(7,"0"),birthDate,
+   id:patientId,patientId:3001+globalIndex,fullName:name,name,code,age,gender,
+   nationalId,birthDate,
    firstName:name.split(" ")[0],fatherName:name.split(" ")[1],grandfatherName:name.split(" ")[2],familyName:name.split(" ")[3],
    guarantorName:"الضامن "+fathers[(globalIndex+4)%fathers.length]+" "+families[(globalIndex+6)%families.length],
    relationship:["الأب","الأخ","الزوج","الابن","العم"][globalIndex%5],
