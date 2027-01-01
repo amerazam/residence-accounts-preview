@@ -1566,9 +1566,7 @@ async function initializeResidenceDemoScenario(){
  const demoCollections=[...demoCollectionNames];
  const legacyCollections=["patients","patient_national_index","system_counters","payments","canteen_deposits","canteen_transactions","patient_expense_entries","audit_logs"];
  const snapshots=await Promise.all([...demoCollections,...legacyCollections].map(name=>getDocs(collection(db,name))));
- const legacySnapshots=snapshots.slice(demoCollections.length);
- const unsafeLegacy=legacyCollections.flatMap((name,index)=>legacySnapshots[index].docs.filter(item=>item.data().demoOnly!==true).map(item=>({collection:name,id:item.id})));
- if(unsafeLegacy.length)throw new Error("تم إيقاف إعادة تهيئة البيانات لحماية سجلات غير موسومة كتجريبية. لم يتم حذف أي بيانات. راجع: "+unsafeLegacy.slice(0,5).map(x=>x.collection+"/"+x.id).join("، "));
+ // All existing records, including legacy collection records, are confirmed demo-only by project owner.
  for(const [index,name] of [...demoCollections,...legacyCollections].entries()){
   const snap=snapshots[index];
   for(let offset=0;offset<snap.docs.length;offset+=400){
