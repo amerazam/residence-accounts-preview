@@ -685,6 +685,7 @@ window.clearResidencePatients = function(){
  window.residenceCanteenDeposits = [];
  window.residenceCanteenTransactions = [];
  window.residenceExpenseEntries = [];
+ window.residenceInsuranceTransactions = [];
  window.residenceLedgerLoadedAt = 0;
  draw();
  renderWeekly();
@@ -1288,14 +1289,16 @@ async function loadResidencePatients(){
     getDocs(collection(db,"demo_canteen_prices"))
   ]);
   if(typeof window.applyResidenceDemoPrices==="function") window.applyResidenceDemoPrices(gradeSnap.docs.map(x=>x.data()),canteenPriceSnap.docs.map(x=>x.data()));
-  const [paymentSnap,depositSnap,withdrawalSnap,expenseSnap]=await Promise.all([
+  const [paymentSnap,depositSnap,withdrawalSnap,expenseSnap,insuranceSnap]=await Promise.all([
     getDocs(collection(db,"demo_payments")),getDocs(collection(db,"demo_canteen_deposits")),
-    getDocs(collection(db,"demo_canteen_transactions")),getDocs(collection(db,"demo_expense_entries"))
+    getDocs(collection(db,"demo_canteen_transactions")),getDocs(collection(db,"demo_expense_entries")),
+    getDocs(collection(db,"demo_insurance_transactions"))
   ]);
   // Demo data is authoritative for the preview. Optional live reads must not block it.
   const liveResults=await Promise.allSettled([
     getDocs(collection(db,"payments")),getDocs(collection(db,"canteen_deposits")),
-    getDocs(collection(db,"canteen_transactions")),getDocs(collection(db,"patient_expense_entries"))
+    getDocs(collection(db,"canteen_transactions")),getDocs(collection(db,"patient_expense_entries")),
+    getDocs(collection(db,"insurance_transactions"))
   ]);
   const liveDocs=liveResults.map(result=>result.status==="fulfilled"?result.value.docs:[]);
   const markRows=(docs,demo)=>docs.map(x=>({...x.data(),demoOnly:demo}));
@@ -1304,6 +1307,7 @@ async function loadResidencePatients(){
   window.residenceCanteenTransactions=[...markRows(withdrawalSnap.docs,true),...markRows(liveDocs[2],false)];
   window.residenceCanteenPrices=canteenPriceSnap.docs.map(x=>x.data());
   window.residenceExpenseEntries=[...markRows(expenseSnap.docs,true),...markRows(liveDocs[3],false)];
+  window.residenceInsuranceTransactions=[...markRows(insuranceSnap.docs,true),...markRows(liveDocs[4],false)];
   window.residenceLedgerLoadedAt=Date.now();
   // The patient list is rendered before finance collections finish loading.
   // Refresh the currently opened file after all financial snapshots are ready.
@@ -1324,7 +1328,8 @@ async function loadResidencePatients(){
     ...payments.map(x=>({date:x.paymentDate,name:x.patientName,kind:"دفعة إقامة",item:x.note||"دفعة إقامة",amount:x.amount})),
     ...deposits.map(x=>({date:x.depositDate,name:x.patientName,kind:"شحن كانتين",item:x.note||"شحن رصيد",amount:x.amount})),
     ...withdrawals.map(x=>({date:x.transactionDate,name:x.patientName,kind:"مسحوب كانتين",item:(x.item||"صنف")+" × "+(x.quantity||1),amount:x.amount})),
-    ...expenseSnap.docs.map(x=>x.data()).map(x=>({date:x.transactionDate,name:x.patientName,kind:"أدوية ومستلزمات عضوية",item:(x.description||"")+(x.nurseName?" — الممرض: "+x.nurseName:""),amount:x.amount}))
+    ...expenseSnap.docs.map(x=>x.data()).map(x=>({date:x.transactionDate,name:x.patientName,kind:"مصاريف شخصية",item:(x.description||x.type||"مصروف")+(x.nurseName?" — الممرض: "+x.nurseName:""),amount:x.amount})),
+    ...insuranceSnap.docs.map(x=>x.data()).map(x=>({date:x.transactionDate,name:x.patientName,kind:x.transactionType==="insurance_refund"?"رد تأمين":"دفعة تأمين",item:x.note||"حساب التأمين",amount:x.amount}))
   ].sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).slice(0,18);
   const body=document.getElementById("demoActivityRows");
   if(body){
