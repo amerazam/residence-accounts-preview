@@ -1329,6 +1329,7 @@ window.completeResidenceDischarge=async function(patient,payload){
  if(amount(payload.insuranceRefund)>0&&!["cash","card","bank_transfer","other"].includes(String(payload.insuranceMethod||"")))throw new Error("وسيلة رد التأمين غير معتمدة.");
  const insuranceReceiptValue=String(payload.insuranceReceipt||"").trim();
  const insuranceReceiptRegistryRef=amount(payload.insuranceRefund)>0&&insuranceReceiptValue?doc(db,collectionNames.insuranceReceiptIndex,encodeURIComponent(insuranceReceiptValue.toUpperCase())):null;
+ const insuranceReceiptLegacyScan=amount(payload.insuranceRefund)>0&&insuranceReceiptValue?collection(db,collectionNames.insurance):null;
  const insuranceReceiptQueries=amount(payload.insuranceRefund)>0&&insuranceReceiptValue
   ?[
     query(collection(db,collectionNames.insurance),where("receiptNumber","==",insuranceReceiptValue)),
@@ -1344,7 +1345,7 @@ window.completeResidenceDischarge=async function(patient,payload){
   insuranceHeld:payload.insuranceHeld,insuranceRefund:payload.insuranceRefund,insuranceMethod:payload.insuranceMethod,insuranceReceipt:payload.insuranceReceipt
  };
  await runTransaction(db,async tx=>{
-  const insuranceReceiptReads=[...(insuranceReceiptRegistryRef?[insuranceReceiptRegistryRef]:[]),...insuranceReceiptQueries];
+  const insuranceReceiptReads=[...(insuranceReceiptRegistryRef?[insuranceReceiptRegistryRef]:[]),...(insuranceReceiptLegacyScan?[insuranceReceiptLegacyScan]:[]),...insuranceReceiptQueries];
   const readRefs=[...ledgerQueries,...insuranceIdentityQueries,...insuranceReceiptReads];
   const primaryReads=await Promise.all([
    tx.get(patientRef),tx.get(settlementRef),stayRef?tx.get(stayRef):Promise.resolve(null),
@@ -1356,7 +1357,9 @@ window.completeResidenceDischarge=async function(patient,payload){
   const insuranceSnaps=readSnaps.slice(ledgerQueries.length,ledgerQueries.length+insuranceIdentityQueries.length);
   const insuranceReceiptSnaps=readSnaps.slice(ledgerQueries.length+insuranceIdentityQueries.length);
   const insuranceReceiptRegistrySnap=insuranceReceiptRegistryRef?insuranceReceiptSnaps[0]:null;
-  const insuranceReceiptQuerySnaps=insuranceReceiptSnaps.slice(insuranceReceiptRegistryRef?1:0);
+  const receiptScanOffset=(insuranceReceiptRegistryRef?1:0);
+  const insuranceReceiptLegacySnap=insuranceReceiptLegacyScan?insuranceReceiptSnaps[receiptScanOffset]:null;
+  const insuranceReceiptQuerySnaps=insuranceReceiptSnaps.slice(receiptScanOffset+(insuranceReceiptLegacyScan?1:0));
   if(!currentSnap.exists())throw new Error("ملف المريض غير موجود في قاعدة البيانات.");
   const patientData=currentSnap.data();
   const gradePriceQuery=query(collection(db,isDemo?"demo_grade_prices":"grade_prices"),where("grade","==",String(patientData.grade||"")));
@@ -1382,7 +1385,8 @@ window.completeResidenceDischarge=async function(patient,payload){
   if(!sameMoney(payload.stayTotal,computedStayTotal))throw new Error("تكلفة الإقامة تغيرت أو لا تطابق جدول الأسعار الحالي. أعد فتح التصفية لمراجعة المبلغ الصحيح.");
   const stayDays=Math.floor((dateParts(payload.dischargeDate)-dateParts(admissionDate))/86400000)+1;
   if(payload.medicalException&&stayDays>2)throw new Error("استثناء الخروج الطبي متاح فقط في يوم الدخول أو اليوم التالي.");
-  if(insuranceReceiptRegistrySnap?.exists()||insuranceReceiptQuerySnaps.some(snapshot=>snapshot?.docs?.length))throw new Error("رقم إيصال رد التأمين مستخدم بالفعل. راجع رقم الإيصال قبل اعتماد الخروج.");
+  const legacyReceiptAlreadyUsed=insuranceReceiptLegacySnap?.docs?.some(item=>String(item.data().receiptNumberNormalized||item.data().receiptNumber||"").trim().toUpperCase()===insuranceReceiptValue.toUpperCase());
+  if(insuranceReceiptRegistrySnap?.exists()||legacyReceiptAlreadyUsed||insuranceReceiptQuerySnaps.some(snapshot=>snapshot?.docs?.length))throw new Error("رقم إيصال رد التأمين مستخدم بالفعل. راجع رقم الإيصال قبل اعتماد الخروج.");
   const ledgerRows=ledgerSnaps.map(snap=>snap.docs.map(item=>item.data()));
   const sum=(rows)=>rows.reduce((total,row)=>total+Number(row.amount||0),0);
   const [stayRows,canteenDepositRows,canteenWithdrawalRows,expenseRows]=ledgerRows;
@@ -1861,6 +1865,7 @@ window.saveResidencePatient = async function(payload){
  const auditRef=doc(collection(db,"demo_audit_logs"));
  const insuranceReceiptValue=String(initialInsurance.receiptNumber||"").trim();
  const insuranceReceiptRegistryRef=Number(initialInsurance.amount||0)>0&&insuranceReceiptValue?doc(db,"demo_insurance_receipt_index",encodeURIComponent(insuranceReceiptValue.toUpperCase())):null;
+ const insuranceReceiptLegacyScan=Number(initialInsurance.amount||0)>0&&insuranceReceiptValue?collection(db,"demo_insurance_transactions"):null;
  const insuranceReceiptQueries=Number(initialInsurance.amount||0)>0&&insuranceReceiptValue
   ?[
     query(collection(db,"demo_insurance_transactions"),where("receiptNumber","==",insuranceReceiptValue)),
@@ -1868,10 +1873,11 @@ window.saveResidencePatient = async function(payload){
    ]
   :[];
  return await runTransaction(db,async tx=>{
-  const [indexSnap,counterSnap,insuranceReceiptRegistrySnap,...insuranceReceiptSnaps]=await Promise.all([
-   tx.get(indexRef),tx.get(counterRef),insuranceReceiptRegistryRef?tx.get(insuranceReceiptRegistryRef):Promise.resolve(null),...insuranceReceiptQueries.map(ref=>tx.get(ref))
+  const [indexSnap,counterSnap,insuranceReceiptRegistrySnap,insuranceReceiptLegacySnap,...insuranceReceiptSnaps]=await Promise.all([
+   tx.get(indexRef),tx.get(counterRef),insuranceReceiptRegistryRef?tx.get(insuranceReceiptRegistryRef):Promise.resolve(null),insuranceReceiptLegacyScan?tx.get(insuranceReceiptLegacyScan):Promise.resolve(null),...insuranceReceiptQueries.map(ref=>tx.get(ref))
   ]);
-  if(insuranceReceiptRegistrySnap?.exists()||insuranceReceiptSnaps.some(snapshot=>snapshot?.docs?.length))throw new Error("رقم إيصال التأمين مستخدم بالفعل. راجع رقم الإيصال قبل تسجيله.");
+  const legacyReceiptAlreadyUsed=insuranceReceiptLegacySnap?.docs?.some(item=>String(item.data().receiptNumberNormalized||item.data().receiptNumber||"").trim().toUpperCase()===insuranceReceiptValue.toUpperCase());
+  if(insuranceReceiptRegistrySnap?.exists()||legacyReceiptAlreadyUsed||insuranceReceiptSnaps.some(snapshot=>snapshot?.docs?.length))throw new Error("رقم إيصال التأمين مستخدم بالفعل. راجع رقم الإيصال قبل تسجيله.");
   if(indexSnap.exists())throw new Error("يوجد ملف مسجل بالفعل بهذا الرقم القومي.");
   const nextId=counterSnap.exists()?Number(counterSnap.data().nextId):3076;
   if(!Number.isInteger(nextId)||nextId<1500)throw new Error("عداد أرقام المرضى غير صالح. أوقفنا الحفظ لحماية التسلسل.");
