@@ -174,6 +174,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <label class="field">إجمالي المدفوع للإقامة (ج.م)<input id="exitStayPreviouslyPaid" type="number" min="0" placeholder="إجمالي الدفعات المسجلة"></label>
 <label class="field">مديونية الإقامة المتبقية (ج.م)<input id="exitStayDebt" type="number" min="0" readonly placeholder="تحسب تلقائيًا"></label>
 <label class="field">مبلغ تسوية الإقامة الآن (ج.م)<input id="exitStayPaid" type="number" min="0" placeholder="المبلغ المسدد عند التصفية"></label>
+<label class="field">وسيلة سداد تسوية الإقامة<select id="exitStayMethod"><option value="cash">نقدي</option><option value="card">بطاقة</option><option value="bank_transfer">تحويل بنكي</option><option value="other">أخرى</option></select></label>
 </div>
 <p class="muted">تُحسب تكلفة الإقامة وفق درجة المريض وجدول أسعار المالك، والأسبوع الأول حد أدنى كامل؛ وعند التصفية تُحسب الأسابيع المكتملة والأيام الفعلية من الأسبوع الأخير بسعر اليوم المستقل.</p>
 </div>
@@ -184,6 +185,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <label class="field">إجمالي إيداعات / دفعات الكانتين (ج.م)<input id="exitCanteenPreviouslyPaid" type="number" min="0" placeholder="إجمالي الإيداعات"></label>
 <label class="field">مديونية الكانتين المتبقية (ج.م)<input id="exitCanteenDebt" type="number" min="0" readonly placeholder="تحسب تلقائيًا"></label>
 <label class="field">مبلغ تسوية الكانتين الآن (ج.م)<input id="exitCanteenPaid" type="number" min="0" placeholder="المبلغ المسدد عند التصفية"></label>
+<label class="field">وسيلة شحن / سداد الكانتين<select id="exitCanteenMethod"><option value="cash">نقدي</option><option value="card">بطاقة</option><option value="bank_transfer">تحويل بنكي</option><option value="other">أخرى</option></select></label>
 </div>
 <p class="muted">حساب الكانتين مستقل عن حساب الإقامة؛ إذا كان الرصيد دائنًا فلا يُعامل كمديونية، ولا يُنقل إلى حساب الإقامة.</p>
 </div>
@@ -192,6 +194,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <div class="grid">
 <label class="field">قيمة التأمين المسجلة (ج.م)<input id="exitDepositHeld" type="number" min="0" placeholder="قيمة التأمين المسجلة"></label>
 <label class="field">قيمة التأمين المسترد (ج.م)<input id="exitDeposit" type="number" min="0" placeholder="المبلغ الذي سيُرد"></label>
+<label class="field">وسيلة رد التأمين<select id="exitInsuranceMethod"><option value="cash">نقدي</option><option value="card">بطاقة</option><option value="bank_transfer">تحويل بنكي</option><option value="other">أخرى</option></select></label>
 </div>
 <div class="notice">التأمين مبلغ ضمان مستقل، لا يدخل في حساب الإقامة أو الكانتين، ولا يُستخدم تلقائيًا لسداد أي مديونية. يُسجل ردّه بعد تسوية الحسابين بالكامل.</div>
 </div>
@@ -203,15 +206,16 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <div class="card" style="margin-top:14px">
 <h3>استثناء الخروج الطبي المبكر — للمالك فقط</h3>
 <p>يُتاح فقط إذا دخل المريض وخرج في نفس اليوم أو اليوم التالي بأمر من المستشفى بسبب طبي عضوي يمنع الإقامة. في هذه الحالة تُرد كامل المبالغ المدفوعة في حساب الإقامة مع تجاوز الحد الأدنى لأسبوع الإقامة، بينما يُسوى حساب الكانتين مستقلًا ويظل التأمين خاضعًا لقواعده المستقلة.</p>
-<label class="field">سبب الخروج الطبي (اختياري)<input id="medicalExitReason"></label>
-<p class="muted">تسجيل اسم المالك والتاريخ والوقت والمبالغ في سجل التدقيق إلزامي. هذا النموذج تجريبي ولا يطبق صلاحية المالك أو سجل التدقيق قبل ربط تسجيل الدخول وقاعدة البيانات.</p>
+<label class="field">سبب الخروج الطبي العضوي (إلزامي للاستثناء)<input id="medicalExitReason" placeholder="اكتب سبب الخروج الطبي"></label>
+<label class="field">وسيلة رد دفعات الإقامة<select id="exitMedicalRefundMethod"><option value="cash">نقدي</option><option value="card">بطاقة</option><option value="bank_transfer">تحويل بنكي</option><option value="other">أخرى</option></select></label>
+<p class="muted">يُقبل الاستثناء فقط خلال يوم الدخول أو اليوم التالي، ويتطلب سببًا طبيًا عضويًا. يُعاد كامل ما دُفع للإقامة، ويُسجل القرار والمبالغ واسم المالك وتوقيته في سجل المراجعة.</p>
 </div>
 <div class="card" style="margin-top:14px">
 <div class="notice">تأكيد التصفية والخروج: لا يتم إثبات خروج الحالة إلا بعد تسوية حساب الإقامة والكانتين بالكامل وتسجيل رد التأمين وفق القواعد المعتمدة.</div>
 <div class="footer-actions"><button onclick="confirmExit()">تأكيد التصفية وإثبات خروج الحالة　⇥</button><button class="secondary" data-nav-page="finance">إلغاء والعودة لملف المريض</button></div>
 </div>
 </section>
-<section id="exitSuccess"><div class="card"><h3>تم خروج الحالة بنجاح</h3><p>اسم المريض: <strong id="successPatientName">—</strong></p><p>مدة الإقامة: <strong id="successStayDuration">—</strong></p><p>كود المريض: <strong id="successPatientCode">—</strong></p><div class="actions"><button onclick="printAccountStatement()">طباعة كشف حساب الحالة</button><button class="secondary" onclick="openDischargedPatientReadOnly()">عرض الملف المالي</button><button class="secondary" data-nav-page="home">العودة للقائمة الرئيسية</button></div><p class="muted">المعاينة شكلية فقط؛ لا يتم اعتماد خروج أو حفظ معاملات فعلية.</p></div></section>
+<section id="exitSuccess"><div class="card"><h3>تم خروج الحالة بنجاح</h3><p>اسم المريض: <strong id="successPatientName">—</strong></p><p>مدة الإقامة: <strong id="successStayDuration">—</strong></p><p>كود المريض: <strong id="successPatientCode">—</strong></p><div class="actions"><button onclick="printAccountStatement()">طباعة كشف حساب الحالة</button><button class="secondary" onclick="openDischargedPatientReadOnly()">عرض الملف المالي</button><button class="secondary" data-nav-page="home">العودة للقائمة الرئيسية</button></div><p class="muted">تم حفظ الخروج والتسوية وسجل المراجعة في قاعدة البيانات.</p></div></section>
 <section id="canteen">
 <div class="fin-title"><div><div class="meta">الرئيسية　/　الاستقبال والكانتين　/　إضافة الكانتين اليومي</div><h2>إضافة الكانتين اليومي</h2><div class="meta">تسجيل الاستهلاكات والطلبات اليومية للمرضى المقيمين في الكانتين والبوفية</div></div><div class="actions" style="margin-top:0"><label class="field">تاريخ الكانتين<input id="canteenDate" type="date"></label><label class="field">الفترة<select id="canteenPeriod"><option>اليومية</option></select></label><button class="secondary" data-nav-page="home">رجوع إلى الرئيسية</button></div></div>
 <div class="card" style="padding:12px;overflow-x:auto">
@@ -544,7 +548,7 @@ function page(id){
   if(asOf){asOf.readOnly=dischargedReadOnly;asOf.disabled=dischargedReadOnly;}
   calculate();
  }
- if(id==='exit')calculate();
+ if(id==='exit'){prepareExitForm();}
  if(id==='managerPatients')renderManagerPatients(); if(id==='managerDischarged')renderManagerDischarged();
  window.scrollTo(0,0);
 }
@@ -971,6 +975,36 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 let authenticatedOwner = null;
+window.completeResidenceDischarge=async function(patient,payload){
+ if(!authenticatedOwner)throw new Error("يلزم تسجيل الدخول بحساب المالك.");
+ if(!patient?.code||!patient?.firestoreDocId)throw new Error("تعذر تحديد مستند المريض الأصلي في قاعدة البيانات.");
+ if(!payload?.dischargeDate||!/^\\d{4}-\\d{2}-\\d{2}$/.test(payload.dischargeDate))throw new Error("تاريخ الخروج غير صالح.");
+ const patientCollection=patient.storageCollection||"demo_patients";
+ const patientRef=doc(db,patientCollection,patient.firestoreDocId);
+ const settlementKey=encodeURIComponent(String(patient.code).trim());
+ const settlementRef=doc(db,"demo_exit_settlements",settlementKey);
+ const auditRef=doc(collection(db,"demo_audit_logs"));
+ const stayReceipt=payload.stayAmount>0?doc(collection(db,"demo_payments")):null;
+ const canteenReceipt=payload.canteenAmount>0?doc(collection(db,"demo_canteen_deposits")):null;
+ const insuranceReceipt=payload.insuranceRefund>0?doc(collection(db,"demo_insurance_transactions")):null;
+ const medicalRefund=payload.medicalException&&payload.residenceRefund>0?doc(collection(db,"demo_payments")):null;
+ const common={patientId:patient.id||patient.patientId||"",patientDocumentId:patient.id||patient.patientId||"",patientCode:patient.code,patientName:patient.fullName||patient.name||"",demoOnly:true,exitSettlementId:settlementRef.id};
+ await runTransaction(db,async tx=>{
+  const [currentSnap,settlementSnap]=await Promise.all([tx.get(patientRef),tx.get(settlementRef)]);
+  if(!currentSnap.exists())throw new Error("ملف المريض غير موجود في قاعدة البيانات.");
+  if(settlementSnap.exists()||currentSnap.data().status==="discharged")throw new Error("تم إثبات خروج هذا المريض من قبل.");
+  if(String(currentSnap.data().code||"")!==String(patient.code))throw new Error("كود المريض لا يطابق المستند المطلوب تحديثه.");
+  const update={status:"discharged",dischargeDate:payload.dischargeDate,dischargedAt:serverTimestamp(),dischargedBy:authenticatedOwner.uid,medicalExitException:Boolean(payload.medicalException),medicalExitReason:payload.medicalReason||"",exitSettlementId:settlementRef.id,exitSettlement:{...payload,confirmedBy:authenticatedOwner.uid,confirmedAt:serverTimestamp()}};
+  tx.set(patientRef,update,{merge:true});
+  if(stayReceipt)tx.set(stayReceipt,{...common,amount:payload.stayAmount,paymentDate:payload.dischargeDate,method:payload.stayMethod,note:"دفعة تسوية إقامة عند الخروج",transactionType:"settlement",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
+  if(canteenReceipt)tx.set(canteenReceipt,{...common,amount:payload.canteenAmount,depositDate:payload.dischargeDate,method:payload.canteenMethod,note:"تسوية / شحن رصيد الكانتين عند الخروج",transactionType:"settlement",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
+  if(medicalRefund)tx.set(medicalRefund,{...common,amount:-payload.residenceRefund,paymentDate:payload.dischargeDate,method:payload.medicalRefundMethod,note:"رد كامل دفعات الإقامة — استثناء خروج طبي عضوي",transactionType:"refund",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
+  if(insuranceReceipt)tx.set(insuranceReceipt,{...common,amount:payload.insuranceRefund,transactionDate:payload.dischargeDate,method:payload.insuranceMethod,transactionType:"insurance_refund",note:"رد التأمين عند الخروج",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
+  tx.set(settlementRef,{...common,...payload,status:"completed",patientFirestoreDocId:patient.firestoreDocId,patientCollection,confirmedBy:authenticatedOwner.uid,confirmedAt:serverTimestamp()});
+  tx.set(auditRef,{action:"patient_discharged",entityType:"patient",entityId:patient.firestoreDocId,patientCode:patient.code,patientId:common.patientId,dischargeDate:payload.dischargeDate,medicalException:Boolean(payload.medicalException),medicalReason:payload.medicalReason||"",residencePaidNow:payload.stayAmount,residenceRefund:payload.residenceRefund,canteenPaidNow:payload.canteenAmount,insuranceRefund:payload.insuranceRefund,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()});
+ });
+ return {settlementId:settlementRef.id,dischargeDate:payload.dischargeDate};
+};
 window.saveResidencePriceSchedules=async function(rows){
  if(!authenticatedOwner)throw new Error("يلزم تسجيل الدخول بحساب المالك.");
  if(!Array.isArray(rows)||rows.length!==4)throw new Error("قائمة درجات الإقامة غير مكتملة.");
@@ -1204,7 +1238,7 @@ window.saveResidencePatient = async function(payload){
   });
 };
 
-const demoCollectionNames=["demo_test_batches","demo_expense_entries","demo_audit_logs","demo_referral_doctors","demo_reception_doctors","demo_patients","demo_stays","demo_payments","demo_canteen_transactions","demo_canteen_deposits","demo_grade_prices","demo_canteen_prices","demo_discounts","demo_referral_commissions","demo_reception_commissions","demo_patient_national_index","demo_system_counters"];
+const demoCollectionNames=["demo_insurance_transactions","demo_exit_settlements","demo_test_batches","demo_expense_entries","demo_audit_logs","demo_referral_doctors","demo_reception_doctors","demo_patients","demo_stays","demo_payments","demo_canteen_transactions","demo_canteen_deposits","demo_grade_prices","demo_canteen_prices","demo_discounts","demo_referral_commissions","demo_reception_commissions","demo_patient_national_index","demo_system_counters"];
 const purgeDemoButton=document.getElementById("purgeDemoFirestore");
 
 const diagnoseDemoFinanceButton=document.getElementById("diagnoseDemoFinance");
