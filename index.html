@@ -1215,7 +1215,7 @@ window.buildResidenceDemoBundle=()=>{
   canteenTransactions.push(...txRows);
  }
  const gradePrices=grades.map(g=>({grade:g[0],gradeCode:g[1],weeklyPrice:g[3],dailyPrice:g[4],active:true}));
- const canteenPrices=[...productPrices.map(x=>({item:x[0],price:x[1],active:true,category:"canteen"})),...cigarettePrices.map(x=>({item:x[0],price:x[1],active:true,category:"cigarettes",excludedFromTenItemCount:true}))];
+ const canteenPrices=[...productPrices.map((x,index)=>({item:x[0],price:x[1],active:true,category:"canteen",sortOrder:index})),...cigarettePrices.map((x,index)=>({item:x[0],price:x[1],active:true,category:"cigarettes",sortOrder:index,excludedFromTenItemCount:true}))];
  return {patients,payments,canteenTransactions,canteenDeposits,expenseEntries,insuranceTransactions,gradePrices,canteenPrices};
 };
 window.getResidenceDemoSeed=()=>{
@@ -1861,7 +1861,7 @@ function showApp(isSignedIn){
  logoutButton.style.display = isSignedIn ? "inline-block" : "none";
 }
 async function initializeResidenceDemoScenario(){
- const markerId="residence-scenario-2027-01-01-v9";
+ const markerId="residence-scenario-2027-01-01-v10";
  const markerRef=doc(db,"demo_test_batches",markerId);
  const markerSnap=await getDoc(markerRef);
  if(markerSnap.exists()&&markerSnap.data().status==="completed"){
@@ -1951,6 +1951,7 @@ async function initializeResidenceDemoScenario(){
  if(badTransactionMath)errors.push("قيمة بعض مسحوبات الكانتين لا تساوي الكمية × سعر الوحدة");
  if(!allHaveMedicine||!allHaveOtherExpense||!allHaveCigarettes)errors.push("بعض الملفات ينقصها دواء أو سجائر أو مصروف آخر");
  if(seed.canteenPrices.filter(x=>x.category==="canteen").length!==10||seed.canteenPrices.filter(x=>x.category==="cigarettes").length!==3)errors.push("قائمة أسعار الكانتين يجب أن تحتوي 10 أصناف و3 أنواع سجائر");
+ if(seed.canteenPrices.some((x,index)=>!Number.isInteger(Number(x.sortOrder))||Number(x.sortOrder)<0))errors.push("ترتيب أصناف الكانتين أو السجائر غير صالح");
  if(errors.length)throw new Error("تم إيقاف إعادة التهيئة قبل حذف أي سجل بسبب فشل فحص السيناريو: "+errors.join(" — "));
 
  // All existing records are demo-only by the project owner's explicit instruction.
