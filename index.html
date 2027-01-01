@@ -852,7 +852,20 @@ document.getElementById("saveStayPricing")?.addEventListener("click",async event
  finally{button.disabled=false;button.textContent=oldText;}
 });
 let serviceItems=[["tea","شاي",15],["coffee","قهوة",25],["water","مياه معدنية",10],["juice","عصير طبيعي",30],["soft-drink","مشروب غازي",22],["biscuits","بسكويت",15],["chips","شيبسي",18],["cheese","ساندوتش جبنة",35],["chicken","ساندوتش دجاج",55],["meal","وجبة خفيفة",65],["cigarettes","سجائر (حسب النوع)",45]].map(x=>({id:x[0],name:x[1],price:x[2],active:true}));
-function renderServicePrices(){const body=document.getElementById("servicePriceRows");if(!body)return;const q=(document.getElementById("serviceSearch")?.value||"").trim().toLowerCase();body.innerHTML=serviceItems.filter(x=>x.name.toLowerCase().includes(q)).map(x=>"<tr class=\""+(x.active?"":"archived-row")+"\"><td>"+x.name+"</td><td><input type=\"number\" min=\"0\" data-service-price=\""+x.id+"\" value=\""+x.price+"\" "+(x.active?"":"disabled")+"></td><td><button class=\"secondary\" data-service-toggle=\""+x.id+"\">"+(x.active?"إيقاف الصنف":"إعادة تفعيل")+"</button></td></tr>").join("")||"<tr><td colspan=\"3\">لا توجد أصناف مطابقة.</td></tr>";}
+function renderServicePrices(){
+ const body=document.getElementById("servicePriceRows");if(!body)return;
+ const q=(document.getElementById("serviceSearch")?.value||"").trim().toLowerCase();
+ const rows=serviceItems.filter(item=>String(item.name||"").toLowerCase().includes(q));
+ body.replaceChildren();
+ if(!rows.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=3;td.textContent="لا توجد أصناف مطابقة.";tr.append(td);body.append(tr);return;}
+ rows.forEach(item=>{
+  const tr=document.createElement("tr");if(!item.active)tr.classList.add("archived-row");
+  const name=document.createElement("td");name.textContent=String(item.name||"");tr.append(name);
+  const priceCell=document.createElement("td"),price=document.createElement("input");price.type="number";price.min="0";price.dataset.servicePrice=String(item.id||"");price.value=String(Number(item.price||0));price.disabled=!item.active;priceCell.append(price);tr.append(priceCell);
+  const actionCell=document.createElement("td"),button=document.createElement("button");button.type="button";button.className="secondary";button.dataset.serviceToggle=String(item.id||"");button.textContent=item.active?"إيقاف الصنف":"إعادة تفعيل";actionCell.append(button);tr.append(actionCell);
+  body.append(tr);
+ });
+}
 document.getElementById("serviceSearch")?.addEventListener("input",renderServicePrices);
 document.getElementById("servicePriceRows")?.addEventListener("change",e=>{const id=e.target.dataset.servicePrice;if(id){const item=serviceItems.find(x=>x.id===id);if(item)item.price=Math.max(0,Number(e.target.value)||0);}});
 document.getElementById("servicePriceRows")?.addEventListener("click",e=>{const id=e.target.dataset.serviceToggle;if(id){const item=serviceItems.find(x=>x.id===id);if(item){item.active=!item.active;renderServicePrices();}}});
