@@ -2139,16 +2139,21 @@ loginButton.addEventListener("click", async () => {
   if(!email || !password){message.textContent = "أدخل البريد الإلكتروني وكلمة المرور.";return;}
   loginButton.disabled = true;
   message.textContent = "جارٍ تسجيل الدخول والتحقق من حساب المالك...";
+  let signInTimeout = null;
   try {
+    message.textContent = "جارٍ الاتصال بخدمة Firebase Authentication...";
     const signInPromise = signInWithEmailAndPassword(auth,email,password);
-    const credential = await Promise.race([
-      signInPromise,
-      new Promise((_,reject)=>setTimeout(()=>reject(new Error("انتهت مهلة تسجيل الدخول من Firebase بعد 20 ثانية. تحقق من اتصال Firebase Authentication.")),20000))
-    ]);
-    // The auth-state listener owns all post-login status messages.
-    // Do not overwrite its Firestore profile lookup or error message here.
+    const credential = await new Promise((resolve,reject)=>{
+      signInTimeout = window.setTimeout(()=>{
+        reject(new Error("لم يرد Firebase Authentication خلال 20 ثانية. افحص اتصال الشبكة وإعدادات Authorized domains في Firebase Authentication."));
+      },20000);
+      signInPromise.then(resolve,reject);
+    });
+    if(signInTimeout) window.clearTimeout(signInTimeout);
+    message.textContent = "تم قبول بيانات الدخول من Firebase. جارٍ فحص صلاحيات المالك...";
   }
   catch(error){
+    if(signInTimeout) window.clearTimeout(signInTimeout);
     const messages = {
       "auth/invalid-credential":"بيانات الدخول غير صحيحة.",
       "auth/user-disabled":"هذا الحساب غير مفعّل.",
