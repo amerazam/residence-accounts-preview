@@ -1750,7 +1750,7 @@ window.saveResidencePatient = async function(payload){
   const code=String(nextId)+"-"+payload.gradeCode;
   const patientData={...payload};
   delete patientData.initialStayPayment;delete patientData.initialCanteenDeposit;delete patientData.initialInsurancePayment;
-  tx.set(patientRef,{...patientData,patientId:nextId,code,stayDocumentId:stayRef.id,status:"admitted",demoOnly:true,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
+  tx.set(patientRef,{...patientData,patientId:nextId,code,stayDocumentId:stayRef.id,financialLedgerVersion:0,status:"admitted",demoOnly:true,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
   tx.set(indexRef,{patientId:nextId,patientRef:patientRef.id,patientCode:code,nationalIdHash:key,createdAt:serverTimestamp()});
   tx.set(counterRef,{nextId:nextId+1,updatedAt:serverTimestamp()});
   const common={patientId:nextId,patientDocumentId:patientRef.id,patientCode:code,patientName:payload.fullName,demoOnly:true,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid};
@@ -2120,7 +2120,7 @@ async function initializeResidenceDemoScenario(){
  for(let offset=0;offset<patientIndexRows.length;offset+=200){
   const batch=writeBatch(db);
   patientIndexRows.slice(offset,offset+200).forEach(({patient,patientRef,indexRef})=>{
-   batch.set(patientRef,{...patient,stayDocumentId:stayDocumentRefs.get(patient.code)?.id||"",demoOnly:true,scenarioVersion:markerId,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
+   batch.set(patientRef,{...patient,stayDocumentId:stayDocumentRefs.get(patient.code)?.id||"",financialLedgerVersion:0,demoOnly:true,scenarioVersion:markerId,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
    batch.set(indexRef,{patientId:patient.patientId,patientRef:patientRef.id,patientCode:patient.code,nationalIdHash:indexRef.id,createdAt:serverTimestamp()});
   });
   await batch.commit();
