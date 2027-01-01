@@ -1334,7 +1334,7 @@ function showApp(isSignedIn){
  const graduateCounts={
   total:graduates.length,
   referred:graduates.filter(p=>p.referralDoctorId).length,
-  durationOver13Weeks:graduates.filter(p=>Math.ceil((dateOnly(p.dischargeDate)-dateOnly(p.admissionDate))/86400000+1>91).length
+  durationOver13Weeks:graduates.filter(p=>Math.ceil((dateOnly(p.dischargeDate)-dateOnly(p.admissionDate))/86400000+1)>91).length
  };
  if(residents.length!==25||graduates.length!==50||residentCounts.malePsych!==12||residentCounts.maleRehab!==10||residentCounts.women!==3||residentCounts.noReferringDoctor!==10||graduateCounts.referred!==30||graduateCounts.durationOver13Weeks!==0)throw new Error("بيانات السيناريو لا تطابق الأعداد المطلوبة: "+JSON.stringify({residentCounts,graduateCounts}));
  const groups={
