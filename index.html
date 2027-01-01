@@ -1330,6 +1330,8 @@ window.completeResidenceDischarge=async function(patient,payload){
  await runTransaction(db,async tx=>{
   const [currentSnap,settlementSnap,staySnap,...ledgerSnaps]=await Promise.all([tx.get(patientRef),tx.get(settlementRef),stayRef?tx.get(stayRef):Promise.resolve(null),...ledgerQueries.map(ref=>tx.get(ref))]);
   if(!currentSnap.exists())throw new Error("ملف المريض غير موجود في قاعدة البيانات.");
+  const gradePriceQuery=query(collection(db,isDemo?"demo_grade_prices":"grade_prices"),where("grade","==",String(currentSnap.data().grade||"")));
+  const gradePriceSnapshot=await tx.get(gradePriceQuery);
   if(!staySnap?.exists())throw new Error("سجل الإقامة المرتبط بالمريض غير موجود؛ أوقفنا الخروج لحماية اتساق البيانات.");
   if(currentSnap.data().status!=="admitted")throw new Error("لا يمكن إثبات خروج إلا لملف مريض مقيم حاليًا.");
   const currentLedgerVersion=Number(currentSnap.data().financialLedgerVersion||0);
@@ -1339,6 +1341,16 @@ window.completeResidenceDischarge=async function(patient,payload){
   const admissionDate=String(currentSnap.data().admissionDate||"");
   const dateParts=value=>{const [year,month,day]=String(value||"").split("-").map(Number);return Date.UTC(year,month-1,day);};
   if(!/^\d{4}-\d{2}-\d{2}$/.test(admissionDate)||dateParts(payload.dischargeDate)<dateParts(admissionDate))throw new Error("تاريخ الدخول أو الخروج غير صالح.");
+  if(!gradePriceSnapshot.size)throw new Error("تعذر العثور على جدول أسعار درجة الإقامة الحالية؛ أوقفنا التصفية لحماية الحساب.");
+  const rateRow=gradePriceSnapshot.docs[0].data();
+  const weeklyPrices=Array.isArray(rateRow.weeklyPrices)?rateRow.weeklyPrices:[];
+  const dailyPrices=Array.isArray(rateRow.dailyPrices)?rateRow.dailyPrices:[];
+  const weeklyAt=index=>{const value=Number(weeklyPrices[Math.min(index,19)]??rateRow.weeklyPrice);if(!Number.isFinite(value)||value<=0)throw new Error("جدول سعر الأسبوع غير مكتمل لدرجة الإقامة الحالية.");return value;};
+  const dailyAt=index=>{const value=Number(dailyPrices[Math.min(index,19)]??rateRow.dailyPrice);if(!Number.isFinite(value)||value<=0)throw new Error("جدول سعر اليوم غير مكتمل لدرجة الإقامة الحالية.");return value;};
+  const billingDays=Math.floor((dateParts(payload.dischargeDate)-dateParts(admissionDate))/86400000)+1;
+  const completedWeeks=Math.floor(billingDays/7),extraDays=billingDays%7;
+  const computedStayTotal=payload.medicalException?0:Math.max(weeklyAt(0),Array.from({length:completedWeeks},(_,index)=>weeklyAt(index)).reduce((sum,value)=>sum+value,0)+extraDays*dailyAt(completedWeeks));
+  if(!sameMoney(payload.stayTotal,computedStayTotal))throw new Error("تكلفة الإقامة تغيرت أو لا تطابق جدول الأسعار الحالي. أعد فتح التصفية لمراجعة المبلغ الصحيح.");
   const stayDays=Math.floor((dateParts(payload.dischargeDate)-dateParts(admissionDate))/86400000)+1;
   if(payload.medicalException&&stayDays>2)throw new Error("استثناء الخروج الطبي متاح فقط في يوم الدخول أو اليوم التالي.");
   const ledgerRows=ledgerSnaps.map(snap=>snap.docs.map(item=>item.data()));
@@ -1561,6 +1573,7 @@ window.saveDailyCanteenEntries=async function(entries){
  if(!authenticatedOwner)throw new Error("انتهت جلسة المالك.");
  if(!Array.isArray(entries)||!entries.length)throw new Error("لا توجد حركات كانتين للحفظ.");
  if(entries.length>200)throw new Error("عدد الحركات أكبر من الحد المسموح في عملية حفظ واحدة.");
+ if(entries.length*2+new Set(entries.map(entry=>String(entry.patientDocumentId||entry.patientId||""))).size>450)throw new Error("عدد الحركات كبير على معاملة واحدة؛ احفظ مجموعة أصغر من الحركات.");
  const prepared=[],patients=new Map(),saved=[];
  for(const entry of entries){
   window.assertResidencePatientEditable?.(entry.patientCode);
