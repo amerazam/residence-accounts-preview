@@ -2238,7 +2238,7 @@ async function initializeResidenceDemoScenario(){
  const nationalIds=new Set(),codes=new Set();
  const identityMismatches=seed.patients.filter(p=>{
   const id=String(p.nationalId||""),birth=String(p.birthDate||"");
-  if(id.length!==14||!/^\d{14}$/.test(id)||!birth||!p.phone||String(p.phone).length!==11||!p.guarantorName||!p.relationship||!p.receivingDoctorId)return true;
+  if(id.length!==14||!/^\d{14}$/.test(id)||!birth||!p.phone||String(p.phone).length!==11||!p.guarantorName||!p.relationship||!p.receptionDoctorId)return true;
   if(nationalIds.has(id)||codes.has(String(p.code||"")))return true;
   nationalIds.add(id);codes.add(String(p.code||""));
   const year=(id[0]==="3"?2000:1900)+Number(id.slice(1,3));
