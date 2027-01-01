@@ -510,18 +510,40 @@ function printCanteenWithdrawalsReport(){
  w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير مسحوبات الكانتين</title><style>@page{size:letter portrait;margin:8mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;color:#302923;margin:0;font-size:10.5pt}.sheet{height:263mm;position:relative;page-break-after:always;padding-bottom:18mm;overflow:hidden}.sheet:last-child{page-break-after:auto}h2{text-align:center;color:#755044;font-size:17pt;margin:0 0 8mm}.patient-meta{border:1px solid #b9c8bd;background:#f5faf6;padding:4mm;margin-bottom:7mm;font-weight:bold}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #9eafa3;padding:2.5mm;text-align:right;vertical-align:middle}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}th{background:#edf6ef}th:first-child,td:first-child{width:23%}th:last-child,td:last-child{width:25%}.total{font-weight:bold;background:#f5faf6}footer{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;border-top:1px solid #b9c8bd;padding-top:5mm;font-weight:bold}@media print{.sheet{break-after:page}.sheet:last-child{break-after:auto}}</style></head><body>'+pagesHtml+'<script>window.onload=function(){window.print()}<\/script></body></html>');w.document.close();
 }
 function exportCanteenPdf(){
- const rowHeight=Math.max(5,Math.min(27,160/Math.max(data.length,1)));
- const rows=data.map((p,i)=>{
-  const agreement=(i===0?'50 ج.م — L&M':'');
-  return '<tr><td class="patient">'+p[1]+'</td><td></td><td></td><td>'+agreement+'</td></tr>';
- }).join('');
- const w=window.open('','_blank');
- if(!w){alert('اسمح بفتح نافذة الطباعة لتصدير الكشف PDF.');return}
- w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>كشف الكانتين اليومي</title><style>'+
- '@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;margin:0;color:#222}h2{font-size:17pt;text-align:center;margin:0 0 5mm}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #555;padding:4mm 2mm;text-align:center;vertical-align:middle;font-size:12pt}th{background:#eaf3ee;font-weight:bold;height:13mm}.patient{font-weight:bold}td:nth-child(1){width:20%}td:nth-child(2){width:31%}td:nth-child(3){width:31%}td:nth-child(4){width:18%}tbody tr{height:'+rowHeight+'mm}'+
- '@media print{html,body{width:100%;height:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}table{page-break-inside:avoid}tr{page-break-inside:avoid;page-break-after:auto}}'+
- '</style></head><body><h2>كشف الكانتين اليومي</h2><table><colgroup><col style="width:20%"><col style="width:31%"><col style="width:31%"><col style="width:18%"></colgroup><thead><tr><th>اسم المريض</th><th>المشروبات</th><th>المسحوبات</th><th>الاتفاق اليومي</th></tr></thead><tbody>'+rows+'</tbody></table><script>window.onload=function(){window.print()}<\/script></body></html>');
- w.document.close();
+ const date=document.getElementById("canteenDate")?.value||localDateValue();
+ const prices=window.residenceCanteenPrices||[];
+ const fields=[["شاي / أعشاب","ctea"],["قهوة / نسكافيه","ccoffee"],["شبسي","cchips"],["عصير","cjuice"],["ساقع صغير","csmall"],["ساقع عائلي كبير","cfamily"],["مياه صغيرة","cwaterS"],["مياه كبيرة","cwaterL"]];
+ const aliases={"شاي / أعشاب":["شاي","شاي / أعشاب"],"قهوة / نسكافيه":["قهوة","قهوة / نسكافيه"],"شبسي":["شيبسي","شبسي"],"عصير":["عصير طبيعي","عصير"],"ساقع صغير":["مشروب غازي","ساقع صغير"],"ساقع عائلي كبير":["مشروب غازي","ساقع عائلي كبير"],"مياه صغيرة":["مياه معدنية","مياه صغيرة"],"مياه كبيرة":["مياه معدنية","مياه كبيرة"]};
+ const cigarettes=prices.filter(item=>item.category==="cigarettes"&&item.active!==false);
+ const escape=value=>typeof escapeHtml==="function"?escapeHtml(value):String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+ const money=value=>Number(value||0).toLocaleString("ar-EG")+" ج.م";
+ const priceOf=name=>{const names=aliases[name]||[name];const match=prices.find(item=>names.includes(item.item)&&item.active!==false);return match&&Number.isFinite(Number(match.price))?Number(match.price):0;};
+ const rows=data.map((person,index)=>{
+  const patient=patientRecords.find(item=>item.code===person[0]),agreement=patient?.canteenAgreement||{};
+  const drinks=[],withdrawals=[];let total=0;
+  fields.forEach(([name,prefix])=>{
+   const quantity=Number(document.getElementById(prefix+index)?.value||0);
+   if(!Number.isInteger(quantity)||quantity<=0)return;
+   const unit=priceOf(name),amount=unit*quantity;
+   total+=amount;
+   const label=name+" × "+quantity+" ("+money(amount)+")";
+   (["شاي / أعشاب","قهوة / نسكافيه","عصير","ساقع صغير","ساقع عائلي كبير","مياه صغيرة","مياه كبيرة"].includes(name)?drinks:withdrawals).push(label);
+  });
+  ["clm","ck","cm"].forEach((prefix,cigaretteIndex)=>{
+   if(!document.getElementById(prefix+index)?.checked)return;
+   const cigarette=cigarettes[cigaretteIndex];if(!cigarette)return;
+   const amount=Number(cigarette.price||0);total+=amount;withdrawals.push(String(cigarette.item)+" ("+money(amount)+")");
+  });
+  const other=Number(document.getElementById("cotherAmount"+index)?.value||0),note=document.getElementById("cotherNote"+index)?.value.trim();
+  if(other>0||note){total+=other;withdrawals.push((note||"أخرى")+" ("+money(other)+")");}
+  const dailyAgreement=[agreement.dailyLimit?("حد يومي "+money(agreement.dailyLimit)):"",agreement.cigarettes||"",agreement.extraMeals||"",agreement.laundry==="غسيل"?"غسيل":"بدون غسيل"].filter(Boolean).join(" — ");
+  return "<tr><td class=\"patient\">"+escape(person[1])+"</td><td>"+escape(drinks.join("، ")||"—")+"</td><td>"+escape(withdrawals.join("، ")||"—")+(total>0?"<div class=\"row-total\">الإجمالي: "+money(total)+"</div>":"")+"</td><td>"+escape(dailyAgreement||"—")+"</td></tr>";
+ }).join("");
+ const windowRef=window.open("","_blank");
+ if(!windowRef){alert("اسمح بفتح نافذة الطباعة لتصدير الكشف PDF.");return;}
+ const dateLabel=date.split("-").reverse().join("/");
+ windowRef.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>كشف الكانتين اليومي</title><style>@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;margin:0;color:#222;font-size:10pt}h2{text-align:center;font-size:17pt;margin:0 0 2mm}.date{text-align:center;margin:0 0 5mm;color:#555}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #555;padding:2.2mm;text-align:right;vertical-align:middle;font-size:9pt;overflow-wrap:anywhere}th{background:#eaf3ee;font-weight:bold;text-align:center}.patient{font-weight:bold;width:19%}th:nth-child(2){width:28%}th:nth-child(3){width:31%}th:nth-child(4){width:22%}.row-total{font-weight:bold;margin-top:1.5mm;color:#755044}tbody tr{break-inside:avoid;page-break-inside:avoid}footer{margin-top:5mm;text-align:left;font-weight:bold}@media print{html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><h2>كشف الكانتين اليومي</h2><p class="date">التاريخ: '+escape(dateLabel)+'</p><table><colgroup><col style="width:19%"><col style="width:28%"><col style="width:31%"><col style="width:22%"></colgroup><thead><tr><th>اسم المريض</th><th>المشروبات</th><th>المسحوبات</th><th>الاتفاق اليومي</th></tr></thead><tbody>'+rows+'</tbody></table><footer>توقيع موظف الكانتين: ........................................</footer><script>window.onload=function(){window.print()}<\/script></body></html>');
+ windowRef.document.close();
 }
 function renderWeekly(){
  const body=document.getElementById('weeklyRows');if(!body)return;
