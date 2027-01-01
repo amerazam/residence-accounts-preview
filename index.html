@@ -480,9 +480,18 @@ window.page = page;
 document.addEventListener("click",event=>{
  const nav=event.target.closest("[data-nav-page]");
  if(!nav)return;
- event.preventDefault();
  const destination=nav.getAttribute("data-nav-page");
- if(destination&&typeof window.page==="function")window.page(destination);
+ if(!destination)return;
+ event.preventDefault();
+ event.stopImmediatePropagation();
+ const target=document.getElementById(destination);
+ if(!target){console.error("Navigation target missing:",destination);return;}
+ document.querySelectorAll("main > section").forEach(section=>section.classList.remove("active"));
+ target.classList.add("active");
+ if(destination==="managerPatients")renderManagerPatients();
+ if(destination==="managerDischarged")renderManagerDischarged();
+ if(destination==="managerStayPrices")renderStayPrices();
+ window.scrollTo({top:0,behavior:"auto"});
 },true);
 window.setResidencePatients = function(records){
  patientRecords = Array.isArray(records) ? records : [];
@@ -660,6 +669,9 @@ const stayPrices={private:{weekly:privateWeekly.slice(),daily:Array(20).fill(150
 let activeStayGrade="private";
 const editingStayWeeks=new Set();
 function renderStayPrices(){const a=document.getElementById("stayWeeksA"),b=document.getElementById("stayWeeksB");if(!a||!b)return;const d=stayPrices[activeStayGrade];editingStayWeeks.clear();const row=i=>"<tr data-stay-row=\""+i+"\"><td>الأسبوع "+(i+1)+"</td><td><input type=\"number\" min=\"0\" inputmode=\"decimal\" data-week=\""+i+"\" value=\""+d.weekly[i]+"\" placeholder=\"سعر الأسبوع\" disabled></td><td><input type=\"number\" min=\"0\" inputmode=\"decimal\" data-day=\""+i+"\" value=\""+d.daily[i]+"\" placeholder=\"سعر اليوم\" disabled></td><td><button type=\"button\" class=\"secondary stay-edit-button\" onclick=\"toggleStayWeek("+i+",this)\">تعديل</button></td></tr>";a.innerHTML=Array.from({length:10},(_,i)=>row(i)).join("");b.innerHTML=Array.from({length:10},(_,i)=>row(i+10)).join("");document.querySelectorAll("[data-grade]").forEach(x=>x.classList.toggle("active",x.dataset.grade===activeStayGrade));}
+window.renderStayPrices = renderStayPrices;
+renderStayPrices();
+window.toggleStayWeek = toggleStayWeek;
 function toggleStayWeek(index,button){const row=button.closest("tr");if(!row)return;const weekly=row.querySelector("[data-week]");const daily=row.querySelector("[data-day]");if(!weekly||!daily)return;if(!editingStayWeeks.has(index)){editingStayWeeks.add(index);weekly.disabled=false;daily.disabled=false;weekly.removeAttribute("disabled");daily.removeAttribute("disabled");button.textContent="حفظ";button.classList.remove("secondary");weekly.focus();}else{const w=weekly.value.trim(),d=daily.value.trim();if(w===""||d===""||Number(w)<0||Number(d)<0||!Number.isFinite(Number(w))||!Number.isFinite(Number(d))){alert("من فضلك أدخل سعر الأسبوع وسعر اليوم بشكل صحيح قبل الحفظ.");return;}stayPrices[activeStayGrade].weekly[index]=w;stayPrices[activeStayGrade].daily[index]=d;editingStayWeeks.delete(index);weekly.disabled=true;daily.disabled=true;button.textContent="تعديل";button.classList.add("secondary");}}
 document.getElementById("stayGradeButtons")?.addEventListener("click",e=>{const btn=e.target.closest("[data-grade]");if(!btn)return;activeStayGrade=btn.dataset.grade;renderStayPrices();});
 document.getElementById("saveStayPricing")?.addEventListener("click",()=>alert("تم الاحتفاظ بالتعديلات التي حفظتها لكل أسبوع داخل هذه المعاينة فقط. لم يتم حفظ الأسعار في قاعدة البيانات بعد."));
