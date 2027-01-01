@@ -1151,6 +1151,7 @@ window.completeResidenceDischarge=async function(patient,payload){
  if(!payload?.dischargeDate||!/^\d{4}-\d{2}-\d{2}$/.test(payload.dischargeDate))throw new Error("تاريخ الخروج غير صالح.");
  const patientCollection=patient.storageCollection||"demo_patients";
  const patientRef=doc(db,patientCollection,patient.firestoreDocId);
+ const stayRef=patient.stayDocumentId?doc(db,"demo_stays",patient.stayDocumentId):null;
  const settlementKey=encodeURIComponent(String(patient.code).trim());
  const settlementRef=doc(db,"demo_exit_settlements",settlementKey);
  const auditRef=doc(collection(db,"demo_audit_logs"));
@@ -1182,8 +1183,9 @@ window.completeResidenceDischarge=async function(patient,payload){
   insuranceHeld:payload.insuranceHeld,insuranceRefund:payload.insuranceRefund,insuranceMethod:payload.insuranceMethod,insuranceReceipt:payload.insuranceReceipt
  };
  await runTransaction(db,async tx=>{
-  const [currentSnap,settlementSnap]=await Promise.all([tx.get(patientRef),tx.get(settlementRef)]);
+  const [currentSnap,settlementSnap,staySnap]=await Promise.all([tx.get(patientRef),tx.get(settlementRef),stayRef?tx.get(stayRef):Promise.resolve(null)]);
   if(!currentSnap.exists())throw new Error("ملف المريض غير موجود في قاعدة البيانات.");
+  if(!staySnap?.exists())throw new Error("سجل الإقامة المرتبط بالمريض غير موجود؛ أوقفنا الخروج لحماية اتساق البيانات.");
   if(currentSnap.data().status!=="admitted")throw new Error("لا يمكن إثبات خروج إلا لملف مريض مقيم حاليًا.");
   if(settlementSnap.exists()||currentSnap.data().status==="discharged")throw new Error("تم إثبات خروج هذا المريض من قبل.");
   if(String(currentSnap.data().code||"")!==String(patient.code))throw new Error("كود المريض لا يطابق المستند المطلوب تحديثه.");
@@ -1194,6 +1196,7 @@ window.completeResidenceDischarge=async function(patient,payload){
   if(payload.medicalException&&stayDays>2)throw new Error("استثناء الخروج الطبي متاح فقط في يوم الدخول أو اليوم التالي.");
   const update={status:"discharged",dischargeDate:payload.dischargeDate,dischargedAt:serverTimestamp(),dischargedBy:authenticatedOwner.uid,medicalExitException:Boolean(payload.medicalException),medicalExitReason:payload.medicalReason||"",exitSettlementId:settlementRef.id,exitSettlement:{...settlementData,confirmedBy:authenticatedOwner.uid,confirmedAt:serverTimestamp()}};
   tx.set(patientRef,update,{merge:true});
+  tx.set(stayRef,{status:"discharged",dischargeDate:payload.dischargeDate,exitSettlementId:settlementRef.id,dischargedAt:serverTimestamp(),dischargedBy:authenticatedOwner.uid,updatedAt:serverTimestamp()},{merge:true});
   if(stayReceipt)tx.set(stayReceipt,{...common,amount:payload.stayAmount,paymentDate:payload.dischargeDate,method:payload.stayMethod,receiptNumber:payload.stayReceipt||"",note:"دفعة تسوية إقامة عند الخروج",transactionType:"settlement",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
   if(canteenReceipt)tx.set(canteenReceipt,{...common,amount:payload.canteenAmount,depositDate:payload.dischargeDate,method:payload.canteenMethod,receiptNumber:payload.canteenReceipt||"",note:"تسوية / شحن رصيد الكانتين عند الخروج",transactionType:"settlement",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
   if(medicalRefund)tx.set(medicalRefund,{...common,amount:-payload.residenceRefund,paymentDate:payload.dischargeDate,method:payload.medicalRefundMethod,receiptNumber:payload.medicalRefundReceipt||"",note:"رد كامل دفعات الإقامة — استثناء خروج طبي عضوي",transactionType:"refund",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
@@ -1448,7 +1451,7 @@ window.saveResidencePatient = async function(payload){
   const code=String(nextId)+"-"+payload.gradeCode;
   const patientData={...payload};
   delete patientData.initialStayPayment;delete patientData.initialCanteenDeposit;delete patientData.initialInsurancePayment;
-  tx.set(patientRef,{...patientData,patientId:nextId,code,status:"admitted",demoOnly:true,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
+  tx.set(patientRef,{...patientData,patientId:nextId,code,stayDocumentId:stayRef.id,status:"admitted",demoOnly:true,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
   tx.set(indexRef,{patientId:nextId,patientRef:patientRef.id,patientCode:code,nationalIdHash:key,createdAt:serverTimestamp()});
   tx.set(counterRef,{nextId:nextId+1,updatedAt:serverTimestamp()});
   const common={patientId:nextId,patientDocumentId:patientRef.id,patientCode:code,patientName:payload.fullName,demoOnly:true,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid};
@@ -1764,6 +1767,7 @@ async function initializeResidenceDemoScenario(){
   }
  }
  const patientDocumentRefs=new Map(seed.patients.map(patient=>[patient.code,doc(collection(db,"demo_patients"))]));
+ const stayDocumentRefs=new Map(seed.stays.map(stay=>[stay.patientCode,doc(collection(db,"demo_stays"))]));
  const groups={
   demo_referral_doctors:seed.referralDoctors,
   demo_reception_doctors:seed.receptionDoctors,
@@ -1782,11 +1786,12 @@ async function initializeResidenceDemoScenario(){
  const writes=Object.entries(groups).flatMap(([name,rows])=>(rows||[]).map(row=>{
   const patientDocumentId=patientDocumentRefs.get(row.patientCode)?.id;
   const normalized=patientDocumentId?{...row,patientId:patientDocumentId,patientDocumentId}:row;
-  return {name,row:normalized};
+  const ref=name==="demo_stays"?stayDocumentRefs.get(row.patientCode):null;
+  return {name,row:normalized,ref};
  }));
  for(let offset=0;offset<writes.length;offset+=400){
   const batch=writeBatch(db);
-  writes.slice(offset,offset+400).forEach(({name,row})=>batch.set(doc(collection(db,name)),{...row,demoOnly:true,scenarioVersion:markerId,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid}));
+  writes.slice(offset,offset+400).forEach(({name,row,ref})=>batch.set(ref||doc(collection(db,name)),{...row,demoOnly:true,scenarioVersion:markerId,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid}));
   await batch.commit();
  }
  const patientIndexRows=await Promise.all(seed.patients.map(async patient=>{
@@ -1797,7 +1802,7 @@ async function initializeResidenceDemoScenario(){
  for(let offset=0;offset<patientIndexRows.length;offset+=200){
   const batch=writeBatch(db);
   patientIndexRows.slice(offset,offset+200).forEach(({patient,patientRef,indexRef})=>{
-   batch.set(patientRef,{...patient,demoOnly:true,scenarioVersion:markerId,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
+   batch.set(patientRef,{...patient,stayDocumentId:stayDocumentRefs.get(patient.code)?.id||"",demoOnly:true,scenarioVersion:markerId,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
    batch.set(indexRef,{patientId:patient.patientId,patientRef:patientRef.id,patientCode:patient.code,nationalIdHash:indexRef.id,createdAt:serverTimestamp()});
   });
   await batch.commit();
