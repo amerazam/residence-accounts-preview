@@ -2370,7 +2370,12 @@ async function initializeResidenceDemoScenario(){
 onAuthStateChanged(auth, async user => {
   if(!user){ authenticatedOwner = null; window.clearResidencePatients?.(); showApp(false); return; }
   try {
-    const profileSnap = await getDoc(doc(db,"users",user.uid));
+    message.textContent = "تم تسجيل الدخول. جارٍ قراءة ملف صلاحيات المالك من Firestore...";
+    const profileRead = getDoc(doc(db,"users",user.uid));
+    const profileSnap = await Promise.race([
+      profileRead,
+      new Promise((_,reject)=>setTimeout(()=>reject(new Error("انتهت مهلة قراءة ملف صلاحيات المالك من Firestore بعد 15 ثانية. تحقق من اتصال Firestore وقواعد الأمان.")),15000))
+    ]);
     const profile = profileSnap.exists() ? profileSnap.data() : null;
     if(profile && profile.active === true && profile.role === "owner"){
       authenticatedOwner = user;
@@ -2406,7 +2411,7 @@ onAuthStateChanged(auth, async user => {
     showApp(false);
     const code = error?.code || "unknown";
     const detail = error?.message || "No additional details";
-    message.textContent = "تعذر التحقق من صلاحيات الحساب (" + code + "): " + detail;
+    message.textContent = "تعذر التحقق من صلاحيات حساب المالك (" + code + "): " + detail;
     console.error("Owner profile verification failed:", error);
   }
 });
