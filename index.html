@@ -1401,8 +1401,15 @@ window.completeResidenceDischarge=async function(patient,payload){
   const insuranceCandidates=[...insuranceDocs.values()];
   const ledgerPatient={...patient,...patientData,code:patientData.code,patientId:patientData.patientId??patient.patientId,firestoreDocId:patient.firestoreDocId,documentId:patient.firestoreDocId,storageCollection:patientCollection,demoOnly:isDemo};
   if(typeof window.isPatientLedgerEntryForPatient!=="function")throw new Error("تعذر التحقق من هوية حركات التأمين.");
-  const conflictingCodeRows=insuranceCandidates.filter(row=>String(row.patientCode||row.code||"").trim()===String(patient.code).trim()&&!window.isPatientLedgerEntryForPatient(row,ledgerPatient));
-  if(conflictingCodeRows.length)throw new Error("توجد حركات تأمين تحمل كود المريض لكن معرّف مستند مختلف؛ أوقفنا الخروج لحماية الحساب.");
+  const patientIdentityIds=new Set([patient.firestoreDocId,patientData.patientId,patient.patientId].filter(value=>value!==undefined&&value!==null&&String(value)!=="").map(String));
+  const conflictingIdentityRows=insuranceCandidates.filter(row=>{
+   const rowDocumentIds=[row.patientDocumentId,row.patientRef,row.patientDbId].filter(value=>value!==undefined&&value!==null&&String(value)!=="").map(String);
+   const rowId=row.patientId===undefined||row.patientId===null?"":String(row.patientId);
+   const related=String(row.patientCode||row.code||"").trim()===String(patient.code).trim()||
+    rowDocumentIds.some(id=>patientIdentityIds.has(id))||Boolean(rowId&&patientIdentityIds.has(rowId));
+   return related&&!window.isPatientLedgerEntryForPatient(row,ledgerPatient);
+  });
+  if(conflictingIdentityRows.length)throw new Error("توجد حركة تأمين مرتبطة بهذا المريض لكن كودها أو معرّفها أو قسمها غير متطابق؛ أوقفنا الخروج لحماية الحساب.");
   const insuranceRows=insuranceCandidates.filter(row=>window.isPatientLedgerEntryForPatient(row,ledgerPatient)===true);
   const depositTypes=new Set(["insurance_deposit","deposit"]),refundTypes=new Set(["insurance_refund","refund"]);
   const allowedInsuranceMethods=new Set(["cash","digital","card","bank_transfer","other"]);
@@ -1717,10 +1724,28 @@ window.isPatientInsuranceMarkedPaid=function(patient){
  return Number.isFinite(amount)&&amount>0;
 };
 window.getPatientInsuranceAccount=function(patient){
- const matched=(window.residenceInsuranceTransactions||[]).filter(row=>window.isPatientLedgerEntryForPatient?.(row,patient)===true);
+ const allRows=window.residenceInsuranceTransactions||[];
+ const clean=value=>String(value??"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
+ const code=clean(patient?.code||patient?.patientCode);
+ const documentIds=[patient?.firestoreDocId,patient?.id,patient?.documentId,patient?.storageDocumentId].filter(value=>value!==undefined&&value!==null&&String(value)!=="").map(String);
+ const patientIds=[patient?.patientId].filter(value=>value!==undefined&&value!==null&&String(value)!=="").map(String);
+ const relatedRows=allRows.filter(row=>{
+  const rowCode=clean(row.patientCode||row.code);
+  const rowDocumentIds=[row.patientDocumentId,row.patientDbId,row.patientRef].filter(value=>value!==undefined&&value!==null&&String(value)!=="").map(String);
+  const rowPatientId=row.patientId===undefined||row.patientId===null?"":String(row.patientId);
+  return Boolean((rowCode&&rowCode===code)||rowDocumentIds.some(id=>documentIds.includes(id))||
+   (rowPatientId&&(patientIds.includes(rowPatientId)||documentIds.includes(rowPatientId))));
+ });
+ const conflicts=relatedRows.filter(row=>window.isPatientLedgerEntryForPatient?.(row,patient)!==true);
+ const matched=allRows.filter(row=>window.isPatientLedgerEntryForPatient?.(row,patient)===true);
  const depositTypes=new Set(["insurance_deposit","deposit"]),refundTypes=new Set(["insurance_refund","refund"]);
  const allowedMethods=new Set(["cash","digital","card","bank_transfer","other"]);
- const errors=[],receiptKeys=new Set();
+ const errors=[],receiptKeys=new Map();
+ allRows.forEach(row=>{
+  const receipt=String(row.receiptNumberNormalized||row.receiptNumber||"").trim().toUpperCase();
+  if(receipt)receiptKeys.set(receipt,(receiptKeys.get(receipt)||0)+1);
+ });
+ if(conflicts.length)errors.push("توجد حركات تأمين مرتبطة بكود أو معرّف هذا المريض لكن بيانات الهوية أو القسم التجريبي غير متطابقة.");
  let deposits=0,refunds=0;
  matched.forEach((row,index)=>{
   const type=String(row.transactionType||"").trim();
@@ -1731,11 +1756,7 @@ window.getPatientInsuranceAccount=function(patient){
   if(method&&!allowedMethods.has(method))errors.push("وسيلة دفع غير معروفة في السجل رقم "+(index+1));
   const receipt=String(row.receiptNumberNormalized||row.receiptNumber||"").trim();
   if(method&&method!=="cash"&&!receipt)errors.push("حركة غير نقدية دون رقم إيصال في السجل رقم "+(index+1));
-  if(receipt){
-   const key=receipt.toUpperCase();
-   if(receiptKeys.has(key))errors.push("رقم إيصال تأمين مكرر داخل حساب المريض: "+receipt);
-   receiptKeys.add(key);
-  }
+  if(receipt&&receiptKeys.get(receipt.toUpperCase())>1)errors.push("رقم إيصال تأمين مكرر في السجل العام: "+receipt);
   if(depositTypes.has(type))deposits+=value;
   else refunds+=value;
  });
