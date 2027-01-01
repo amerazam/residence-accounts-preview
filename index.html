@@ -2150,7 +2150,8 @@ loginButton.addEventListener("click", async () => {
       signInPromise.then(resolve,reject);
     });
     if(signInTimeout) window.clearTimeout(signInTimeout);
-    message.textContent = "تم قبول بيانات الدخول من Firebase. جارٍ فحص صلاحيات المالك...";
+    // The auth-state observer owns all post-login status messages.
+    // Never overwrite its Firestore profile lookup result from this button handler.
   }
   catch(error){
     if(signInTimeout) window.clearTimeout(signInTimeout);
