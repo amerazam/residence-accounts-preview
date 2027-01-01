@@ -684,7 +684,7 @@ async function register(){
  button.disabled=true;button.textContent='جارٍ حفظ الملف...';
  try{
   const saved=await window.saveResidencePatient(payload);
-  const savedRecord={...payload,...saved,status:'admitted',demoOnly:false};
+  const savedRecord={...payload,...saved,status:'admitted',demoOnly:true};
   patientRecords.push(savedRecord);
   data.push([saved.code,saved.fullName,saved.department+' / '+saved.ward,saved.grade,saved.phone,saved.admissionDate.split('-').reverse().join('/')]);
   draw();renderWeekly();renderCanteen();renderManagerPatients();document.getElementById('patientCount').textContent=data.length+' حالات';
@@ -1096,9 +1096,9 @@ window.savePatientExpenseEntry=async function(entry){
 window.saveResidencePatient = async function(payload){
   if(!authenticatedOwner) throw new Error("انتهت جلسة الدخول. سجّل الدخول مرة أخرى.");
   const key = await nationalIdKey(payload.nationalId);
-  const patientRef = doc(collection(db,"patients"));
-  const indexRef = doc(db,"patient_national_index",key);
-  const counterRef = doc(db,"system_counters","patient_sequence");
+  const patientRef = doc(collection(db,"demo_patients"));
+  const indexRef = doc(db,"demo_patient_national_index",key);
+  const counterRef = doc(db,"demo_system_counters","patient_sequence");
   return await runTransaction(db, async tx=>{
     const indexSnap = await tx.get(indexRef);
     if(indexSnap.exists()) throw new Error("يوجد ملف مسجل بالفعل بهذا الرقم القومي.");
@@ -1113,7 +1113,7 @@ window.saveResidencePatient = async function(payload){
   });
 };
 
-const demoCollectionNames=["demo_test_batches","demo_expense_entries","demo_audit_logs","demo_referral_doctors","demo_reception_doctors","demo_patients","demo_stays","demo_payments","demo_canteen_transactions","demo_canteen_deposits","demo_grade_prices","demo_canteen_prices","demo_discounts","demo_referral_commissions","demo_reception_commissions"];
+const demoCollectionNames=["demo_test_batches","demo_expense_entries","demo_audit_logs","demo_referral_doctors","demo_reception_doctors","demo_patients","demo_stays","demo_payments","demo_canteen_transactions","demo_canteen_deposits","demo_grade_prices","demo_canteen_prices","demo_discounts","demo_referral_commissions","demo_reception_commissions","demo_patient_national_index","demo_system_counters"];
 const seedDemoButton=document.getElementById("seedDemoFirestore");
 const purgeDemoButton=document.getElementById("purgeDemoFirestore");
 
