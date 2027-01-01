@@ -949,6 +949,7 @@ document.getElementById("doctorModalExport")?.addEventListener("click",()=>{cons
 
 window.buildResidenceDemoBundle=()=>{
  const firstNames=["محمود","محمد","أحمد","كريم","إسلام","عمر","حسام","يوسف","عبد الرحمن","شريف","مينا","رامي","هاني","مصطفى","وليد","طارق","خالد","سعيد","مروان","حسن","عمرو","ياسر","فادي","أشرف","زياد","إيهاب","سامح","تامر","علاء","باسم"];
+ const femaleFirstNames=["سارة","مريم","فاطمة","نهى","منى","دينا","أسماء","هبة","دعاء","إيمان","آية","رحمة","شيرين","مي","بسمة"];
  const fathers=["أحمد","سامي","حسن","مصطفى","طارق","محمود","عبد الله","إبراهيم","جمال","نبيل","عادل","سمير","كمال","رجب","فتحي"];
  const families=["السيد","عبد الرحمن","إبراهيم","محمود","حسن","عبد الله","سليم","العوضي","النجار","فؤاد","سليمان","كمال","رشاد","البنا","عبد العزيز"];
  const grades=[["فردي","A","single",12500,1800],["زوجي","B","double",9000,1300],["جماعي","C","shared",6500,950],["VIP","S","private",16000,2300]];
@@ -976,7 +977,8 @@ window.buildResidenceDemoBundle=()=>{
  const buildPatient=(globalIndex,isGraduate)=>{
   const localIndex=isGraduate?globalIndex-25:globalIndex;
   const info=patientInfo(localIndex,isGraduate),g=info.grade;
-  const name=firstNames[globalIndex%firstNames.length]+" "+fathers[(globalIndex*3+2)%fathers.length]+" "+fathers[(globalIndex*5+7)%fathers.length]+" "+families[(globalIndex*7+3)%families.length];
+  const firstName=info.department==="حريم"?femaleFirstNames[globalIndex%femaleFirstNames.length]:firstNames[globalIndex%firstNames.length];
+  const name=firstName+" "+fathers[(globalIndex*3+2)%fathers.length]+" "+fathers[(globalIndex*5+7)%fathers.length]+" "+families[(globalIndex*7+3)%families.length];
   const isResident=!isGraduate;
   const stayDays=isResident?7+((localIndex*9+11)%78):14+((localIndex*11+7)%78);
   const dischargeDate=isGraduate?addDays("2026-11-15",(localIndex*3)%46):"";
@@ -1607,7 +1609,7 @@ function showApp(isSignedIn){
  logoutButton.style.display = isSignedIn ? "inline-block" : "none";
 }
 async function initializeResidenceDemoScenario(){
- const markerId="residence-scenario-2027-01-01-v5";
+ const markerId="residence-scenario-2027-01-01-v6";
  const markerRef=doc(db,"demo_test_batches",markerId);
  const markerSnap=await getDoc(markerRef);
  if(markerSnap.exists()&&markerSnap.data().status==="completed"){
