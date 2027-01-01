@@ -321,6 +321,7 @@ function prepareExitForm(){
  ["exitStayTotal","exitStayPreviouslyPaid","exitCanteenTotal","exitCanteenPreviouslyPaid","exitDepositHeld"].forEach(id=>{const el=document.getElementById(id);if(el)el.readOnly=true;});
  const methodIds=["exitStayMethod","exitCanteenMethod","exitInsuranceMethod","exitMedicalRefundMethod"];
  methodIds.forEach(id=>{const el=document.getElementById(id);if(el)el.value="cash";});
+ ["exitStayReceipt","exitCanteenReceipt","exitInsuranceReceipt","exitMedicalRefundReceipt"].forEach(id=>{const el=document.getElementById(id);if(el)el.value="";});
  const reason=document.getElementById("medicalExitReason");if(reason)reason.value="";
  validateExit();
 }
@@ -396,7 +397,7 @@ async function confirmExit(){
 }
 function outMessage(message){const out=document.getElementById("exitValidation");if(out)out.textContent=message;}
 
-["exitStayPaid","exitCanteenPaid","exitDeposit","medicalExitReason"].forEach(id=>{
+["exitStayPaid","exitCanteenPaid","exitDeposit","medicalExitReason","exitStayReceipt","exitCanteenReceipt","exitInsuranceReceipt","exitMedicalRefundReceipt","exitStayMethod","exitCanteenMethod","exitInsuranceMethod","exitMedicalRefundMethod"].forEach(id=>{
  const field=document.getElementById(id);
  if(field){field.addEventListener("input",validateExit);field.addEventListener("change",validateExit);}
 });
@@ -1102,9 +1103,9 @@ window.completeResidenceDischarge=async function(patient,payload){
  const settlementData={
   patientCode:patient.code,patientId:common.patientId,patientDocumentId:common.patientDocumentId,
   dischargeDate:payload.dischargeDate,medicalException:Boolean(payload.medicalException),medicalReason:payload.medicalReason||"",
-  stayTotal:payload.stayTotal,stayPaidPreviously:payload.stayPaid,stayAmount:payload.stayAmount,stayMethod:payload.stayMethod,residenceRefund:payload.residenceRefund,medicalRefundMethod:payload.medicalRefundMethod,
-  canteenTotal:payload.canteenTotal,canteenDepositedPreviously:payload.canteenDeposited,canteenSpent:payload.canteenSpent,canteenAmount:payload.canteenAmount,canteenMethod:payload.canteenMethod,
-  insuranceHeld:payload.insuranceHeld,insuranceRefund:payload.insuranceRefund,insuranceMethod:payload.insuranceMethod
+  stayTotal:payload.stayTotal,stayPaidPreviously:payload.stayPaid,stayAmount:payload.stayAmount,stayMethod:payload.stayMethod,stayReceipt:payload.stayReceipt,residenceRefund:payload.residenceRefund,medicalRefundMethod:payload.medicalRefundMethod,medicalRefundReceipt:payload.medicalRefundReceipt,
+  canteenTotal:payload.canteenTotal,canteenDepositedPreviously:payload.canteenDeposited,canteenSpent:payload.canteenSpent,canteenAmount:payload.canteenAmount,canteenMethod:payload.canteenMethod,canteenReceipt:payload.canteenReceipt,
+  insuranceHeld:payload.insuranceHeld,insuranceRefund:payload.insuranceRefund,insuranceMethod:payload.insuranceMethod,insuranceReceipt:payload.insuranceReceipt
  };
  await runTransaction(db,async tx=>{
   const [currentSnap,settlementSnap]=await Promise.all([tx.get(patientRef),tx.get(settlementRef)]);
@@ -1113,10 +1114,10 @@ window.completeResidenceDischarge=async function(patient,payload){
   if(String(currentSnap.data().code||"")!==String(patient.code))throw new Error("كود المريض لا يطابق المستند المطلوب تحديثه.");
   const update={status:"discharged",dischargeDate:payload.dischargeDate,dischargedAt:serverTimestamp(),dischargedBy:authenticatedOwner.uid,medicalExitException:Boolean(payload.medicalException),medicalExitReason:payload.medicalReason||"",exitSettlementId:settlementRef.id,exitSettlement:{...settlementData,confirmedBy:authenticatedOwner.uid,confirmedAt:serverTimestamp()}};
   tx.set(patientRef,update,{merge:true});
-  if(stayReceipt)tx.set(stayReceipt,{...common,amount:payload.stayAmount,paymentDate:payload.dischargeDate,method:payload.stayMethod,note:"دفعة تسوية إقامة عند الخروج",transactionType:"settlement",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
-  if(canteenReceipt)tx.set(canteenReceipt,{...common,amount:payload.canteenAmount,depositDate:payload.dischargeDate,method:payload.canteenMethod,note:"تسوية / شحن رصيد الكانتين عند الخروج",transactionType:"settlement",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
-  if(medicalRefund)tx.set(medicalRefund,{...common,amount:-payload.residenceRefund,paymentDate:payload.dischargeDate,method:payload.medicalRefundMethod,note:"رد كامل دفعات الإقامة — استثناء خروج طبي عضوي",transactionType:"refund",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
-  if(insuranceReceipt)tx.set(insuranceReceipt,{...common,amount:payload.insuranceRefund,transactionDate:payload.dischargeDate,method:payload.insuranceMethod,transactionType:"insurance_refund",note:"رد التأمين عند الخروج",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
+  if(stayReceipt)tx.set(stayReceipt,{...common,amount:payload.stayAmount,paymentDate:payload.dischargeDate,method:payload.stayMethod,receiptNumber:payload.stayReceipt||"",note:"دفعة تسوية إقامة عند الخروج",transactionType:"settlement",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
+  if(canteenReceipt)tx.set(canteenReceipt,{...common,amount:payload.canteenAmount,depositDate:payload.dischargeDate,method:payload.canteenMethod,receiptNumber:payload.canteenReceipt||"",note:"تسوية / شحن رصيد الكانتين عند الخروج",transactionType:"settlement",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
+  if(medicalRefund)tx.set(medicalRefund,{...common,amount:-payload.residenceRefund,paymentDate:payload.dischargeDate,method:payload.medicalRefundMethod,receiptNumber:payload.medicalRefundReceipt||"",note:"رد كامل دفعات الإقامة — استثناء خروج طبي عضوي",transactionType:"refund",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
+  if(insuranceReceipt)tx.set(insuranceReceipt,{...common,amount:payload.insuranceRefund,transactionDate:payload.dischargeDate,method:payload.insuranceMethod,receiptNumber:payload.insuranceReceipt||"",transactionType:"insurance_refund",note:"رد التأمين عند الخروج",createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
   tx.set(settlementRef,{...common,...settlementData,status:"completed",patientFirestoreDocId:patient.firestoreDocId,patientCollection,confirmedBy:authenticatedOwner.uid,confirmedAt:serverTimestamp()});
   tx.set(auditRef,{action:"patient_discharged",entityType:"patient",entityId:patient.firestoreDocId,patientCode:patient.code,patientId:common.patientId,dischargeDate:payload.dischargeDate,medicalException:Boolean(payload.medicalException),medicalReason:payload.medicalReason||"",residencePaidNow:payload.stayAmount,residenceRefund:payload.residenceRefund,canteenPaidNow:payload.canteenAmount,insuranceRefund:payload.insuranceRefund,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()});
  });
