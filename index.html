@@ -548,25 +548,8 @@ document.addEventListener("click",event=>{
  if(!destination)return;
  event.preventDefault();
  event.stopImmediatePropagation();
- const target=document.getElementById(destination);
- if(!target){console.error("Navigation target missing:",destination);return;}
- document.querySelectorAll("main > section").forEach(section=>section.classList.remove("active"));
- target.classList.add("active");
- if(destination==="managerPatients")renderManagerPatients();
- if(destination==="managerDischarged")renderManagerDischarged();
- if(destination==="managerStayPrices")renderStayPrices();
- if(destination==="finance"){
-  const financePatient=window.currentFinancialPatient||selectedPatient;
-  const statusText=document.getElementById("financeLedgerLoadStatus");
-  if(financePatient&&typeof window.refreshPatientFinancialLedger==="function"){
-   if(statusText)statusText.textContent="جارٍ تحديث حسابات الإقامة والكانتين تلقائيًا...";
-   window.refreshPatientFinancialLedger(financePatient).then(()=>calculate()).catch(error=>{
-    console.error("Automatic finance navigation refresh failed:",error);
-    if(statusText)statusText.textContent="تعذر تحديث الحسابات تلقائيًا: "+(error?.code||error?.message||"خطأ غير معروف");
-   });
-  }
- }
- window.scrollTo({top:0,behavior:"auto"});
+ if(!document.getElementById(destination)){console.error("Navigation target missing:",destination);return;}
+ page(destination);
 },true);
 window.setResidencePatients = function(records){
  patientRecords = Array.isArray(records) ? records : [];
@@ -1255,7 +1238,17 @@ purgeDemoButton?.addEventListener("click",async()=>{
  finally{purgeDemoButton.disabled=false;}
 });
 
-window.refreshPatientFinancialLedger = async function(patient){
+window._patientLedgerRefreshes=window._patientLedgerRefreshes||new Map();
+window.refreshPatientFinancialLedger = function(patient){
+ if(!patient)return Promise.resolve();
+ const key=String(patient.id||patient.patientId||patient.code||"unknown");
+ const active=window._patientLedgerRefreshes.get(key);
+ if(active)return active;
+ const request=window.refreshPatientFinancialLedgerInternal(patient).finally(()=>window._patientLedgerRefreshes.delete(key));
+ window._patientLedgerRefreshes.set(key,request);
+ return request;
+};
+window.refreshPatientFinancialLedgerInternal = async function(patient){
  if(!patient)return;
  const status=document.getElementById("financeLedgerLoadStatus");
  const show=value=>{if(status)status.textContent=value;};
@@ -1302,12 +1295,6 @@ window.refreshPatientFinancialLedger = async function(patient){
  }
 };
 
-window.addEventListener("load",()=>{
- const patient=window.currentFinancialPatient;
- if(patient&&typeof window.refreshPatientFinancialLedger==="function"){
-  window.refreshPatientFinancialLedger(patient);
- }
-});
 document.getElementById("refreshPatientLedgerButton")?.addEventListener("click",async()=>{
  const patient=window.currentFinancialPatient||selectedPatient;
  if(!patient){const s=document.getElementById("financeLedgerLoadStatus");if(s)s.textContent="افتح ملف مريض أولًا.";return;}
