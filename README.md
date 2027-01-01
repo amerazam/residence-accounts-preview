@@ -17,7 +17,7 @@ Live site: https://amerazam.github.io/residence-accounts-preview/
 
 All patient and financial records in this project are demo data, as explicitly confirmed by the project owner. The application writes application records to collections prefixed with `demo_`.
 
-The current initializer version is `residence-scenario-2027-01-01-v10`, stored in `demo_test_batches`. On owner sign-in, the initializer checks the version marker. When a newer version is required, it:
+The current initializer version is `residence-scenario-2027-01-01-v12`, stored in `demo_test_batches`. On owner sign-in, the initializer checks the version marker. When a newer version is required, it:
 
 1. Builds the full replacement data set in memory.
 2. Validates patient counts, department/ward distribution, referral allocation, stay durations, identity consistency, payment settlements, insurance deposits/refunds, canteen arithmetic, item catalog counts, and required patient expenses.
