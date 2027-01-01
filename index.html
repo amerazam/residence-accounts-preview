@@ -1724,7 +1724,8 @@ window.isPatientInsuranceMarkedPaid=function(patient){
  return Number.isFinite(amount)&&amount>0;
 };
 window.getPatientInsuranceAccount=function(patient){
- const allRows=window.residenceInsuranceTransactions||[];
+ const patientIsDemo=patient?.demoOnly===true||patient?.storageCollection==="demo_patients";
+ const allRows=(window.residenceInsuranceTransactions||[]).filter(row=>row.demoOnly===patientIsDemo);
  const clean=value=>String(value??"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
  const code=clean(patient?.code||patient?.patientCode);
  const documentIds=[patient?.firestoreDocId,patient?.id,patient?.documentId,patient?.storageDocumentId].filter(value=>value!==undefined&&value!==null&&String(value)!=="").map(String);
