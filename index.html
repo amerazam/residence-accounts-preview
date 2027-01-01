@@ -955,7 +955,7 @@ window.buildResidenceDemoBundle=()=>{
    ward=department==="حريم"?"جناح الحريم":(residentIndex%2===0?"جناح نفسي":"جناح تأهيل");
   }
   const gradeOptions=department==="حريم"?[grades[0],grades[1],grades[3]]:grades;
-  const g=gradeOptions[(index*3+residentIndex)%gradeOptions.length];
+  const g=gradeOptions[(index*3+Math.floor(index/2)+(isGraduate?1:0))%gradeOptions.length];
   return {department,ward,grade:g};
  };
  const buildPatient=(globalIndex,isGraduate)=>{
@@ -1569,7 +1569,7 @@ function showApp(isSignedIn){
  logoutButton.style.display = isSignedIn ? "inline-block" : "none";
 }
 async function initializeResidenceDemoScenario(){
- const markerId="residence-scenario-2027-01-01-v3";
+ const markerId="residence-scenario-2027-01-01-v4";
  const markerRef=doc(db,"demo_test_batches",markerId);
  const markerSnap=await getDoc(markerRef);
  if(markerSnap.exists()&&markerSnap.data().status==="completed"){
@@ -1589,6 +1589,7 @@ async function initializeResidenceDemoScenario(){
  seed.payments.forEach(row=>paidByPatient.set(row.patientCode,(paidByPatient.get(row.patientCode)||0)+Number(row.amount||0)));
  seed.canteenDeposits.forEach(row=>depositsByPatient.set(row.patientCode,(depositsByPatient.get(row.patientCode)||0)+Number(row.amount||0)));
  [...seed.canteenTransactions,...seed.expenseEntries].forEach(row=>spendByPatient.set(row.patientCode,(spendByPatient.get(row.patientCode)||0)+Number(row.amount||0)));
+ const residentGradeCounts={male:new Set(residents.filter(p=>p.department==="رجال").map(p=>p.grade)).size,women:new Set(residents.filter(p=>p.department==="حريم").map(p=>p.grade)).size};
  const residentCounts={
   malePsych:residents.filter(p=>p.department==="رجال"&&p.ward==="جناح نفسي").length,
   maleRehab:residents.filter(p=>p.department==="رجال"&&p.ward==="جناح تأهيل").length,
@@ -1640,6 +1641,7 @@ async function initializeResidenceDemoScenario(){
  if(Math.max(...residents.map(durationDays))>84)errors.push("مدة أحد المقيمين تتجاوز 12 أسبوعًا");
  if(graduates.length!==50||graduateCounts.referred!==30||graduateCounts.durationOver13Weeks!==0)errors.push("عدد الخريجين أو مددهم أو أطباء التحويل غير مطابق");
  if(residentCounts.noReferringDoctor!==10||residentCounts.withReceptionDoctor!==25)errors.push("توزيع أطباء التحويل والاستقبال غير مطابق");
+ if(residentGradeCounts.male!==4||residentGradeCounts.women!==3)errors.push("درجات الإقامة غير موزعة على جميع الدرجات المتاحة");
  if(graduateCounts.residencePaymentMismatches||graduateCounts.canteenShortfalls||graduateCounts.canteenBalanceMismatches)errors.push("يوجد عدم تطابق في تسويات الخريجين");
  if(identityMismatches.length)errors.push("بيانات الرقم القومي أو الميلاد أو السن أو النوع أو الضامن غير متطابقة");
  if(badTransactionMath)errors.push("قيمة بعض مسحوبات الكانتين لا تساوي الكمية × سعر الوحدة");
