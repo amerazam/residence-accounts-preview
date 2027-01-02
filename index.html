@@ -2744,10 +2744,10 @@ onAuthStateChanged(auth, async user => {
 </script><dialog id="patientEditDialog" dir="rtl" aria-labelledby="patientEditTitle">
  <div class="dialog-head"><h3 id="patientEditTitle">تعديل البيانات الأساسية والكانتين</h3><button type="button" class="secondary" onclick="document.getElementById('patientEditDialog').close()">إغلاق</button></div>
  <div class="dialog-body">
-  <p class="muted">التعديلات تسجل في سجل المراجعة. تصحيح تاريخ الدخول وبيانات الأطباء متاح للمالك فقط ويستلزم سببًا.</p>
+  <p class="muted">التعديلات تسجل في سجل المراجعة. تعديل الاسم والرقم القومي وتاريخ الدخول وبيانات الأطباء يتطلب إدخال سبب للتعديل.</p>
   <div class="dialog-grid">
-   <label class="field">الاسم الكامل<input id="editFullName" maxlength="180"></label>
-   <label class="field">الرقم القومي<input id="editNationalId" inputmode="numeric" maxlength="14"></label>
+   <label class="field">الاسم الكامل<input id="editFullName" maxlength="180" required></label>
+   <label class="field">الرقم القومي<input id="editNationalId" inputmode="numeric" maxlength="14" pattern="[0-9]{14}" required></label>
    <label class="field">السن<input id="editAge" maxlength="30"></label>
    <label class="field">النوع<select id="editGender"><option>ذكر</option><option>أنثى</option></select></label>
    <label class="field">القسم<select id="editDepartment"><option>رجال</option><option>حريم</option></select></label>
