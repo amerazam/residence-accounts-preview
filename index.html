@@ -1441,7 +1441,9 @@ window.completeResidenceDischarge=async function(patient,payload){
  const patientRef=doc(db,patientCollection,patient.firestoreDocId);
  const stayRef=patient.stayDocumentId?doc(db,collectionNames.stays,patient.stayDocumentId):null;
  const stayLookupQuery=stayRef?null:query(collection(db,collectionNames.stays),where("patientCode","==",patient.code));
- const ledgerQueries=[collectionNames.payments,collectionNames.canteenDeposits,collectionNames.canteenTransactions,collectionNames.expenses,collectionNames.adjustments].map(name=>query(collection(db,name),where("patientCode","==",patient.code)));
+ const ledgerIdentityFilters=[["patientCode",patient.code],["code",patient.code],["patientDocumentId",patient.firestoreDocId],["patientRef",patient.firestoreDocId],["patientDbId",patient.firestoreDocId],["patientId",patient.firestoreDocId]];
+ if(patient.patientId!==undefined&&patient.patientId!==null&&String(patient.patientId)!==String(patient.firestoreDocId))ledgerIdentityFilters.push(["patientId",patient.patientId]);
+ const ledgerQueries=[collectionNames.payments,collectionNames.canteenDeposits,collectionNames.canteenTransactions,collectionNames.expenses,collectionNames.adjustments].map(name=>ledgerIdentityFilters.map(([field,value])=>query(collection(db,name),where(field,"==",value))));
  const settlementGradePeriods=(Array.isArray(patient.residenceGradePeriods)&&patient.residenceGradePeriods.length?patient.residenceGradePeriods:[{grade:patient.grade,startDate:patient.admissionDate,endDate:null}]).map(row=>({...row,grade:String(row.grade||"").trim(),startDate:String(row.startDate||patient.admissionDate||""),endDate:row.endDate?String(row.endDate):null})).sort((a,b)=>a.startDate.localeCompare(b.startDate));
  const settlementGradeNames=[...new Set(settlementGradePeriods.map(row=>row.grade).filter(Boolean))];
  if(!settlementGradeNames.length)throw new Error("لا توجد درجات إقامة مسجلة يمكن استخدامها في التصفية.");
@@ -1490,7 +1492,7 @@ window.completeResidenceDischarge=async function(patient,payload){
   insuranceHeld:payload.insuranceHeld,insuranceRefund:payload.insuranceRefund,insuranceMethod:payload.insuranceMethod,insuranceReceipt:payload.insuranceReceipt
  };
  const [ledgerSnaps,insuranceSnaps,insuranceReceiptLegacySnap,insuranceReceiptQuerySnapsOutside,stayLookupSnap,gradePriceMatches]=await Promise.all([
-  Promise.all(ledgerQueries.map(ref=>getDocs(ref))),
+  Promise.all(ledgerQueries.map(refs=>Promise.all(refs.map(ref=>getDocs(ref))))),
   Promise.all(insuranceIdentityQueries.map(ref=>getDocs(ref))),
   insuranceReceiptLegacyScan?getDocs(insuranceReceiptLegacyScan):Promise.resolve(null),
   Promise.all(insuranceReceiptQueries.map(ref=>getDocs(ref))),
@@ -1574,7 +1576,7 @@ window.completeResidenceDischarge=async function(patient,payload){
   const stayDays=Math.floor((dateParts(payload.dischargeDate)-dateParts(admissionDate))/86400000)+1;
   if(payload.medicalException&&stayDays>2)throw new Error("استثناء الخروج الطبي متاح فقط في يوم الدخول أو اليوم التالي.");
   if(insuranceReceiptRegistrySnap?.exists()||legacyReceiptAlreadyUsed||insuranceReceiptQuerySnapsOutside.some(snapshot=>snapshot?.docs?.length))throw new Error("رقم إيصال رد التأمين مستخدم بالفعل. راجع رقم الإيصال قبل اعتماد الخروج.");
-  const ledgerRows=ledgerSnaps.map(snap=>snap.docs.map(item=>item.data()));
+  const ledgerRows=ledgerSnaps.map(snapshots=>{const unique=new Map();snapshots.forEach(snapshot=>snapshot.docs.forEach(item=>unique.set(item.id,item.data())));return [...unique.values()];});
   const sum=(rows)=>rows.reduce((total,row)=>total+Number(row.amount||0),0);
   const [stayRows,canteenDepositRows,canteenWithdrawalRows,expenseRows,adjustmentRows]=ledgerRows;
   const ledgerPatient={...patient,...patientData,code:patientData.code,patientId:patientData.patientId??patient.patientId,firestoreDocId:patient.firestoreDocId,documentId:patient.firestoreDocId,storageCollection:patientCollection,demoOnly:isDemo};
@@ -2374,7 +2376,19 @@ window.refreshPatientFinancialLedgerInternal = async function(patient,generation
    insurancePaid:currentPatientData.insurancePaid??patient.insurancePaid,
    insurancePaidAmount:currentPatientData.insurancePaidAmount??patient.insurancePaidAmount,
    insuranceAmount:currentPatientData.insuranceAmount??patient.insuranceAmount,
-   stayDocumentId:currentPatientData.stayDocumentId||patient.stayDocumentId
+   stayDocumentId:currentPatientData.stayDocumentId||patient.stayDocumentId,
+   fullName:currentPatientData.fullName||currentPatientData.name||patient.fullName,
+   name:currentPatientData.name||currentPatientData.fullName||patient.name,
+   nationalId:currentPatientData.nationalId||patient.nationalId,
+   birthDate:currentPatientData.birthDate??patient.birthDate,
+   admissionDate:currentPatientData.admissionDate||patient.admissionDate,
+   grade:currentPatientData.grade||patient.grade,
+   gradeCode:currentPatientData.gradeCode||patient.gradeCode,
+   residenceGradePeriods:Array.isArray(currentPatientData.residenceGradePeriods)?currentPatientData.residenceGradePeriods:patient.residenceGradePeriods,
+   referringDoctor:currentPatientData.referringDoctor??patient.referringDoctor,
+   receivingDoctor:currentPatientData.receivingDoctor??patient.receivingDoctor,
+   referralDoctorId:currentPatientData.referralDoctorId??patient.referralDoctorId,
+   receptionDoctorId:currentPatientData.receptionDoctorId??patient.receptionDoctorId
   });
   if(window.currentFinancialPatient&&String(window.currentFinancialPatient.code||"")!==String(patient.code||""))return;
   const refreshKey=String(patient.id||patient.patientId||patient.code||"unknown");
