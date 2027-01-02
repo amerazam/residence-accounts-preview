@@ -610,6 +610,19 @@ async function savePatientProfileEdits(){
   canteenAgreement:{...agreement,cigarettes:document.getElementById("editCigarettes").value,dailyLimit:Number(document.getElementById("editDailyLimit").value||0),extraMeals:document.getElementById("editExtraMeals").value,laundry,laundryStartDate}
  };
  payload.name=payload.fullName;
+ if(payload.nationalId!==patient.nationalId){
+  const id=payload.nationalId,century=id[0]==="2"?1900:id[0]==="3"?2000:null,year=century+Number(id.slice(1,3)),month=Number(id.slice(3,5)),day=Number(id.slice(5,7));
+  const birth=new Date(year,month-1,day);
+  if(!century||month<1||month>12||day<1||birth.getFullYear()!==year||birth.getMonth()!==month-1||birth.getDate()!==day){alert("الرقم القومي الجديد لا يحتوي على تاريخ ميلاد صحيح.");return;}
+  const today=new Date(),age=today.getFullYear()-year-((today.getMonth()<month-1||(today.getMonth()===month-1&&today.getDate()<day))?1:0);
+  payload.birthDate=year+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0");
+  payload.age=age+" سنة";payload.gender=Number(id[12])%2?"ذكر":"أنثى";
+ }
+ const referralMatch=(Array.isArray(referralDoctors)?referralDoctors:[]).find(x=>String(x.name||"").trim()===payload.referringDoctor);
+ const receptionMatch=(Array.isArray(receptionDoctors)?receptionDoctors:[]).find(x=>String(x.name||"").trim()===payload.receivingDoctor);
+ payload.referralDoctorId=referralMatch?.id||(payload.referringDoctor===patient.referringDoctor?(patient.referralDoctorId||patient.ref||""):"");
+ payload.receptionDoctorId=receptionMatch?.id||(payload.receivingDoctor===patient.receivingDoctor?(patient.receptionDoctorId||patient.rec||""):"");
+ payload.ref=payload.referralDoctorId;payload.rec=payload.receptionDoctorId;
  const sensitiveChanged=payload.fullName!==patient.fullName||payload.nationalId!==patient.nationalId||payload.admissionDate!==patient.admissionDate||payload.referringDoctor!==patient.referringDoctor||payload.receivingDoctor!==patient.receivingDoctor;
  if(sensitiveChanged){payload.auditReason=prompt("سبب تعديل الاسم أو الرقم القومي أو تاريخ الدخول أو بيانات الأطباء (إلزامي):")||"";if(!payload.auditReason){alert("تم إلغاء الحفظ لعدم إدخال سبب التعديل.");return;}}
  if(button){button.disabled=true;button.textContent="جارٍ الحفظ...";}
@@ -641,7 +654,8 @@ async function persistResidenceGradeChange(patient,periods,newGrade,changeType,e
  if(!authenticatedOwner)throw new Error("هذه العملية متاحة للمالك فقط.");
  if(!patient?.firestoreDocId||!patient?.code)throw new Error("تعذر تحديد ملف المريض.");
  if(!reason.trim())throw new Error("سبب التعديل مطلوب للتدقيق.");
- const patientRef=doc(db,patient.storageCollection||"demo_patients",patient.firestoreDocId),auditRef=doc(collection(db,"demo_audit_logs"));
+ const patientCollection=patient.storageCollection||(patient.demoOnly?"demo_patients":"patients"),isDemo=patientCollection==="demo_patients";
+ const patientRef=doc(db,patientCollection,patient.firestoreDocId),auditRef=doc(collection(db,isDemo?"demo_audit_logs":"audit_logs"));
  const oldValue={grade:patient.grade,residenceGradePeriods:patient.residenceGradePeriods||[]};
  const nextVersion=Number(patient.financialLedgerVersion||0)+1;
  await runTransaction(db,async tx=>{
@@ -864,9 +878,13 @@ function calculateResidenceCharge(patient,endDate,mode="settlement"){
  const gradePeriods=(Array.isArray(patient.residenceGradePeriods)&&patient.residenceGradePeriods.length?patient.residenceGradePeriods:[{grade:patient.grade,startDate:start,endDate:null}]).map(x=>({...x,startDate:String(x.startDate||start),endDate:x.endDate?String(x.endDate):null})).sort((a,b)=>a.startDate.localeCompare(b.startDate));
  const price=(grade,index,kind)=>{const rates=window.residenceGradePriceMap?.[String(grade||"").trim()];const arr=kind==="weekly"?rates?.weeklyPrices:rates?.dailyPrices;const fallback=kind==="weekly"?rates?.weeklyPrice:rates?.dailyPrice;const v=Number(arr?.[Math.min(index,19)]??fallback);return Number.isFinite(v)&&v>0?v:Number(kind==="weekly"?(tariffs[0]||0):dailyRate||0);};
  const periods=[];let running=0;
+ if(!gradePeriods.length||gradePeriods[0].startDate>start)return {days:0,running:0,settlement:0,periods:[]};
  for(let i=0;i<gradePeriods.length;i++){
-  const p=gradePeriods[i],from=p.startDate<start?start:p.startDate,toRaw=p.endDate&&p.endDate<end?p.endDate:end;
-  const next=gradePeriods[i+1]?.startDate;if(next&&toRaw>=next){} 
+  const p=gradePeriods[i],next=gradePeriods[i+1];
+  if(next&&p.endDate&&(dateOnly(p.endDate)+86400000!==dateOnly(next.startDate)))return {days:0,running:0,settlement:0,periods:[]};
+  const from=p.startDate<start?start:p.startDate;
+  const inferredEnd=next&&!p.endDate?new Date(dateOnly(next.startDate)-86400000).toISOString().slice(0,10):p.endDate;
+  const toRaw=inferredEnd&&inferredEnd<end?inferredEnd:end;
   const to=toRaw;
   if(to<from||from>end)continue;
   const count=Math.floor((dateOnly(to)-dateOnly(from))/86400000)+1;
@@ -874,6 +892,7 @@ function calculateResidenceCharge(patient,endDate,mode="settlement"){
   let amount=mode==="running"?Array.from({length:Math.ceil(count/7)},(_,j)=>price(p.grade,j,"weekly")).reduce((a,b)=>a+b,0):Array.from({length:complete},(_,j)=>price(p.grade,j,"weekly")).reduce((a,b)=>a+b,0)+partial*price(p.grade,complete,"daily");
   running+=amount;periods.push({grade:p.grade,startDate:from,endDate:to,days:count,amount,weeklyPrice:price(p.grade,0,"weekly")});
  }
+ if(!periods.length||periods[periods.length-1].endDate<end)return {days:0,running:0,settlement:0,periods:[]};
  let settlement=running;
  if(days<7){
   const firstWeekEnd=new Date(dateOnly(start)+6*86400000).toISOString().slice(0,10);
@@ -2111,7 +2130,7 @@ window.updateResidencePatientProfile=async function(patient,payload){
  const oldIndexRef=nationalIdChanged?doc(db,indexCollection,oldNationalKey):null;
  const newIndexRef=nationalIdChanged?doc(db,indexCollection,newNationalKey):null;
  payload.name=String(payload.fullName||"").trim();
- const editableFields=["fullName","name","nationalId","age","gender","department","ward","room","admissionDate","residenceGradePeriods","referringDoctor","receivingDoctor","guarantorName","relationship","phone","canteenAgreement"];
+ const editableFields=["fullName","name","nationalId","birthDate","age","gender","department","ward","room","admissionDate","residenceGradePeriods","referringDoctor","receivingDoctor","referralDoctorId","receptionDoctorId","ref","rec","guarantorName","relationship","phone","canteenAgreement"];
  const oldValue={},newValue={},changedFields=[];
  editableFields.forEach(key=>{const before=patient[key]??null,after=payload[key]??(key==="residenceGradePeriods"?patient.residenceGradePeriods:null);if(JSON.stringify(before)!==JSON.stringify(after)){oldValue[key]=before;newValue[key]=after;changedFields.push(key);}});
  await runTransaction(db,async tx=>{
@@ -2122,6 +2141,7 @@ window.updateResidencePatientProfile=async function(patient,payload){
   ]);
   if(!snapshot.exists()||snapshot.data().code!==patient.code)throw new Error("تعذر مطابقة ملف المريض.");
   const current=snapshot.data();
+  if(Number(current.financialLedgerVersion||0)!==Number(patient.financialLedgerVersion||0))throw new Error("تم تحديث الملف أو الحساب في جلسة أخرى. أعد فتحه ثم أعد التعديل.");
   if(String(current.nationalId||"")!==oldNationalId)throw new Error("تم تعديل الرقم القومي من جلسة أخرى. حدّث الملف ثم حاول مرة أخرى.");
   if(current.status!=="admitted")throw new Error("لا يمكن تعديل ملف خريج.");
   if(payload.admissionDate>localDateValue())throw new Error("تاريخ الدخول لا يمكن أن يكون في المستقبل.");
