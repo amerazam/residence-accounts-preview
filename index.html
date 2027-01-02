@@ -834,15 +834,27 @@ window.clearResidencePatients = function(){
  window.residenceCanteenTransactions = [];
  window.residenceExpenseEntries = [];
  window.residenceInsuranceTransactions = [];
+ window.residenceReferralResidenceDiscounts = [];
  window.residenceLedgerLoadedAt = 0;
  draw();
  renderWeekly();
  renderCanteen();
 };
 window.syncDemoDoctorPatients = function(records){
- if(!Array.isArray(window.doctorDemoPatients)) return;
- const mapped=records.map(p=>({id:p.id,name:p.fullName||p.name||"",code:p.code||"",admission:p.admissionDate||"",discharge:p.dischargeDate||"",paid:Number(p.paidResidence||p.paid||0),stay:Number(p.stayTotal||p.stay||0),discountPct:Number(p.discountPct||0),grade:p.grade||"",ref:p.referralDoctorId||p.ref||"",rec:p.receptionDoctorId||p.rec||""}));
- window.doctorDemoPatients.splice(0,window.doctorDemoPatients.length,...mapped);
+ if(!Array.isArray(records)) return;
+ const mapped=records.map(p=>{
+  const periods=Array.isArray(p.residenceGradePeriods)&&p.residenceGradePeriods.length?p.residenceGradePeriods:[{grade:p.grade,startDate:p.admissionDate,endDate:null}];
+  const endDate=p.dischargeDate||localDateValue();
+  const pricesReady=periods.every(period=>Boolean(window.residenceGradePriceMap?.[String(period.grade||"").trim()]));
+  const billing=pricesReady?calculateResidenceCharge(p,endDate,"settlement"):{days:0,settlement:0,periods:[]};
+  const due=Number(billing.days?billing.settlement:0);
+  const discounts=(window.residenceReferralResidenceDiscounts||[]).filter(row=>window.isPatientLedgerEntryForPatient?.(row,p)===true);
+  const doctorShare=discounts.reduce((sum,row)=>sum+Number(row.doctorShareAmount||0),0);
+  const centerShare=discounts.reduce((sum,row)=>sum+Number(row.centerShareAmount||0),0);
+  const totalDiscount=discounts.reduce((sum,row)=>sum+Number(row.discountTotalAmount||0),0);
+  return {id:p.firestoreDocId||p.id,name:p.fullName||p.name||"",code:p.code||"",admission:p.admissionDate||"",discharge:p.dischargeDate||"",grade:p.grade||"",ref:p.referralDoctorId||p.ref||"",rec:p.receptionDoctorId||p.rec||"",demoOnly:p.demoOnly===true||p.storageCollection==="demo_patients",storageCollection:p.storageCollection||"demo_patients",source:p,residenceDue:due,billingAvailable:Boolean(billing.days&&pricesReady),billingDays:Number(billing.days||0),discountTotal:totalDiscount,discountDoctor:doctorShare,discountCenter:centerShare,discounts};
+ });
+ doctorDemoPatients.splice(0,doctorDemoPatients.length,...mapped);
  if(typeof window.renderDoctors==="function") window.renderDoctors();
 };
 window.applyResidenceDemoPrices = function(gradeRows,canteenRows){
@@ -1195,7 +1207,12 @@ function doctorCatalogSnapshot(){
 const doctorMoney=n=>Number(n||0).toLocaleString("en-US")+" ج.م";
 const dateText=x=>x?x.split("-").reverse().join("/"): "—";
 function doctorCases(id,kind){return doctorDemoPatients.filter(p=>p[kind]===id)}
-function doctorEntitlement(d){return doctorCases(d.id,"ref").reduce((sum,p)=>sum+p.paid*d.rate/100-p.stay*p.discountPct/100,0)}
+function patientReferralCommission(patient,rate){
+ const gross=patient.billingAvailable?Number(patient.residenceDue||0)*Number(rate||0)/100:0;
+ const net=gross-Number(patient.discountDoctor||0);
+ return {residenceDue:Number(patient.residenceDue||0),grossCommission:gross,doctorDiscount:Number(patient.discountDoctor||0),centerDiscount:Number(patient.discountCenter||0),totalDiscount:Number(patient.discountTotal||0),netCommission:net,billingAvailable:Boolean(patient.billingAvailable)};
+}
+function doctorEntitlement(d){return doctorCases(d.id,"ref").reduce((sum,p)=>sum+patientReferralCommission(p,d.rate).netCommission,0)}
 function renderDoctors(){const rr=document.getElementById("refDoctorRows"),cr=document.getElementById("recDoctorRows");if(!rr||!cr)return;rr.innerHTML=referralDoctors.map(d=>{const active=doctorCases(d.id,"ref").filter(p=>!p.discharge).length;const done=doctorCases(d.id,"ref").filter(p=>p.discharge).length;return "<tr><td>"+escapeHtml(d.name)+"</td><td>"+d.rate+"%</td><td><a data-doctor-kind=\"resident\" data-doctor-id=\""+d.id+"\">"+active+" حالة</a></td><td><a data-doctor-kind=\"graduate\" data-doctor-id=\""+d.id+"\">"+done+" حالة</a></td><td>"+doctorMoney(doctorEntitlement(d))+"</td><td><button class=\"secondary\" data-edit-doctor=\""+d.id+"\">تعديل</button> <button class=\"danger\" data-delete-doctor=\""+d.id+"\">حذف</button></td></tr>"}).join("");cr.innerHTML=receptionDoctors.map(d=>{const count=doctorCases(d.id,"rec").length;return "<tr><td>"+d.name+"</td><td><a data-doctor-kind=\"reception\" data-doctor-id=\""+d.id+"\">"+count+" حالة</a></td><td>"+doctorMoney(count*unifiedReceptionFee)+"</td><td><button class=\"secondary\" data-edit-reception=\""+d.id+"\">تعديل</button> <button class=\"danger\" data-delete-reception=\""+d.id+"\">حذف</button></td></tr>"}).join("");document.getElementById("refDoctorCount").textContent=referralDoctors.length;document.getElementById("recDoctorCount").textContent=receptionDoctors.length;document.getElementById("doctorCommissionTotal").textContent=doctorMoney(referralDoctors.reduce((s,d)=>s+doctorEntitlement(d),0)+receptionDoctors.reduce((s,d)=>s+doctorCases(d.id,"rec").length*unifiedReceptionFee,0));document.getElementById("receptionFeeInput").value=unifiedReceptionFee}
 function openDoctorModal(title,summary,headers,rows,foot){document.getElementById("doctorModalTitle").textContent=title;document.getElementById("doctorModalSummary").innerHTML=summary.map(x=>"<div class=\"notice\">"+x+"</div>").join("");document.getElementById("doctorModalHead").innerHTML="<tr>"+headers.map(x=>"<th>"+x+"</th>").join("")+"</tr>";document.getElementById("doctorModalRows").innerHTML=rows.join("");document.getElementById("doctorModalFoot").innerHTML=foot||"";document.getElementById("doctorModal").classList.add("open");document.getElementById("doctorModal").setAttribute("aria-hidden","false")}
 function showDoctorCases(id,kind){
@@ -1203,22 +1220,29 @@ function showDoctorCases(id,kind){
  if(!doctor)return;
  const all=doctorCases(id,kind==="reception"?"rec":"ref");
  const safe=value=>escapeHtml(value??"—");
- let rows=[],sumPaid=0,sumDiscount=0,sumNet=0;
+ let rows=[];
  if(kind==="reception"){
   rows=all.map(patient=>"<tr><td>"+safe(patient.name)+"</td><td>"+safe(patient.code)+"</td><td>"+safe(dateText(patient.admission))+"</td><td>"+safe(patient.grade)+"</td></tr>");
   openDoctorModal("الحالات المستقبلة - "+doctor.name+" | عمولة الحالة الموحدة: "+doctorMoney(unifiedReceptionFee),["عدد الحالات: "+all.length,"عمولة الحالة الواحدة: "+doctorMoney(unifiedReceptionFee),"إجمالي عمولة الطبيب: "+doctorMoney(all.length*unifiedReceptionFee)],["اسم الحالة","الكود","تاريخ الدخول","درجة الإقامة"],rows,"<tr><td colspan=\"4\">الإجمالي ("+all.length+" حالة) — "+doctorMoney(all.length*unifiedReceptionFee)+"</td></tr>");
   return;
  }
  const chosen=kind==="resident"?all.filter(patient=>!patient.discharge):all.filter(patient=>patient.discharge);
+ let sumDue=0,sumDiscountTotal=0,sumDoctorShare=0,sumCenterShare=0,sumGross=0,sumNet=0,unavailable=0;
  rows=chosen.map(patient=>{
-  const paid=Number(patient.paid||0),stay=Number(patient.stay||0),discountPct=Number(patient.discountPct||0);
-  const commission=paid*Number(doctor.rate||0)/100,discount=stay*discountPct/100,net=commission-discount;
-  sumPaid+=paid;sumDiscount+=discount;sumNet+=net;
-  return "<tr><td>"+safe(patient.name)+"</td><td>"+safe(patient.code)+"</td><td>"+safe(dateText(patient.admission))+"</td><td>"+(kind==="graduate"?safe(dateText(patient.discharge)):"—")+"</td><td>"+doctorMoney(paid)+"</td><td>"+discountPct+"% / "+doctorMoney(discount)+"</td><td>"+doctorMoney(commission)+"</td><td>"+doctorMoney(net)+"</td></tr>";
+  const calc=patientReferralCommission(patient,doctor.rate);
+  if(!calc.billingAvailable)unavailable++;
+  sumDue+=calc.residenceDue;sumDiscountTotal+=calc.totalDiscount;sumDoctorShare+=calc.doctorDiscount;sumCenterShare+=calc.centerDiscount;sumGross+=calc.grossCommission;sumNet+=calc.netCommission;
+  const due=calc.billingAvailable?doctorMoney(calc.residenceDue):"تعذر التحقق من أسعار الإقامة";
+  const action=patient.billingAvailable?"<button class=\"secondary\" data-referral-discount=\""+safe(patient.code)+"\">تسجيل خصم الإقامة</button>":"—";
+  return "<tr><td>"+safe(patient.name)+"</td><td>"+safe(patient.code)+"</td><td>"+safe(dateText(patient.admission))+"</td><td>"+(kind==="graduate"?safe(dateText(patient.discharge)):"—")+"</td><td>"+due+"</td><td>"+doctorMoney(calc.totalDiscount)+"</td><td>"+doctorMoney(calc.doctorDiscount)+"</td><td>"+doctorMoney(calc.centerDiscount)+"</td><td>"+doctorMoney(calc.grossCommission)+"</td><td>"+doctorMoney(calc.netCommission)+"</td><td>"+action+"</td></tr>";
  });
- openDoctorModal((kind==="resident"?"الحالات المقيمة المحولة":"خريجو الطبيب المحول")+" - "+doctor.name+" | النسبة الأساسية "+doctor.rate+"%",["عدد الحالات: "+chosen.length,"إجمالي مدفوعات الإقامة: "+doctorMoney(sumPaid),"إجمالي خصم المرضى: "+doctorMoney(sumDiscount),"صافي عمولة الطبيب: "+doctorMoney(sumNet)],["اسم الحالة","الكود","تاريخ الدخول","تاريخ الخروج","مدفوعات الإقامة","خصم المريض","العمولة قبل الخصم","صافي عمولة الطبيب"],rows,"<tr><td colspan=\"8\">الإجمالي: "+doctorMoney(sumNet)+"</td></tr>");
+ const summary=["عدد الحالات: "+chosen.length,"إجمالي تكلفة الإقامة المستحقة: "+doctorMoney(sumDue),"إجمالي الخصم المقرر: "+doctorMoney(sumDiscountTotal),"الخصم الذي يتحمله طبيب التحويل: "+doctorMoney(sumDoctorShare),"الخصم الذي يتحمله المركز: "+doctorMoney(sumCenterShare),"إجمالي العمولة قبل الخصم: "+doctorMoney(sumGross),"صافي مستحق الطبيب: "+doctorMoney(sumNet)];
+ if(unavailable)summary.push("تنبيه: تعذر حساب تكلفة الإقامة في "+unavailable+" حالة لعدم توافر سعر موثوق لكل درجات الإقامة؛ لم تُحتسب عمولتها.");
+ openDoctorModal((kind==="resident"?"الحالات المقيمة المحولة":"خريجو الطبيب المحول")+" - "+doctor.name+" | النسبة الأساسية "+doctor.rate+"%",summary,["اسم الحالة","الكود","تاريخ الدخول","تاريخ الخروج","تكلفة الإقامة المستحقة","إجمالي الخصم","حصة الطبيب من الخصم","حصة المركز من الخصم","العمولة قبل الخصم","صافي العمولة","الإجراء"],rows,"<tr><td colspan=\"11\">صافي إجمالي مستحق الطبيب: "+doctorMoney(sumNet)+"</td></tr>");
 }
 document.getElementById("managerDoctors")?.addEventListener("click",async e=>{
+ const discountButton=e.target.closest("[data-referral-discount]");
+ if(discountButton){await applyReferralResidenceDiscount(discountButton.dataset.referralDiscount);return;}
  const link=e.target.closest("[data-doctor-kind]");
  if(link){showDoctorCases(link.dataset.doctorId,link.dataset.doctorKind);return;}
  const edit=e.target.closest("[data-edit-doctor]");
@@ -1663,6 +1687,82 @@ window.saveResidencePriceSchedules=async function(rows){
  batch.set(doc(collection(db,"demo_audit_logs")),{action:"residence_prices_updated",entityType:"grade_prices",actorUid:authenticatedOwner.uid,createdAt:serverTimestamp(),grades:rows.map(x=>x.grade)});
  await batch.commit();
 };
+window.saveReferralResidenceDiscount=async function(patient,data){
+ if(!authenticatedOwner)throw new Error("تسجيل خصم الإقامة متاح للمالك فقط.");
+ if(!patient?.code||!patient?.firestoreDocId)throw new Error("تعذر تحديد ملف المريض الأصلي.");
+ const patientCollection=patient.storageCollection||(patient.demoOnly?"demo_patients":"patients");
+ const isDemo=patientCollection==="demo_patients";
+ const discountCollection=isDemo?"demo_referral_residence_discounts":"referral_residence_discounts";
+ const auditCollection=isDemo?"demo_audit_logs":"audit_logs";
+ const doctorId=String(patient.referralDoctorId||"");
+ if(!doctorId||doctorId!==String(data?.referralDoctorId||""))throw new Error("لا يوجد طبيب تحويل مرتبط بالحالة أو تغير ربط الطبيب.");
+ const total=Math.round(Number(data.discountTotalAmount)*100)/100;
+ const doctorShare=Math.round(Number(data.doctorShareAmount)*100)/100;
+ const centerShare=Math.round((total-doctorShare)*100)/100;
+ const due=Math.round(Number(data.residenceDueAmount)*100)/100;
+ const rate=Number(data.commissionRate),effectiveDate=String(data.effectiveDate||""),reason=String(data.reason||"").trim();
+ if(!Number.isFinite(total)||total<=0||!Number.isFinite(doctorShare)||doctorShare<0||doctorShare>total||!Number.isFinite(centerShare)||centerShare<0)throw new Error("قيمة الخصم أو توزيع المسؤولية غير صحيح.");
+ if(!Number.isFinite(due)||due<=0||total>due+0.001)throw new Error("إجمالي الخصم لا يمكن أن يتجاوز تكلفة الإقامة المستحقة.");
+ if(!Number.isFinite(rate)||rate<0||rate>100)throw new Error("نسبة طبيب التحويل غير صالحة.");
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)||effectiveDate<String(patient.admissionDate||""))throw new Error("تاريخ تطبيق الخصم غير صالح.");
+ if(!reason)throw new Error("سبب الخصم إلزامي للتدقيق.");
+ const patientRef=doc(db,patientCollection,patient.firestoreDocId),auditRef=doc(collection(db,auditCollection));
+ const currentVersion=Number(patient.financialLedgerVersion||0),grossCommission=Math.round(due*rate)/100;
+ const priorDoctorDiscount=(window.residenceReferralResidenceDiscounts||[]).filter(row=>window.isPatientLedgerEntryForPatient?.(row,patient)===true).reduce((sum,row)=>sum+Number(row.doctorShareAmount||0),0);
+ const available=Math.max(0,Math.round((grossCommission-priorDoctorDiscount)*100)/100);
+ if(doctorShare>available+0.001)throw new Error("حصة الخصم التي يتحملها الطبيب أكبر من المتاح من مستحقه. المتاح حاليًا: "+available.toFixed(2)+" ج.م.");
+ const identity=[patientCollection,patient.firestoreDocId,doctorId,effectiveDate,total.toFixed(2),doctorShare.toFixed(2),centerShare.toFixed(2),reason].join("|");
+ const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(identity));
+ const key="rd_"+Array.from(new Uint8Array(digest)).map(value=>value.toString(16).padStart(2,"0")).join("").slice(0,48);
+ const discountRef=doc(db,discountCollection,key),patientName=String(patient.fullName||patient.name||""),doctorName=String(data.referralDoctorName||"");
+ const row={patientId:patient.firestoreDocId,patientDocumentId:patient.firestoreDocId,patientCode:patient.code,patientName,referralDoctorId:doctorId,referralDoctorName:doctorName,commissionRate:rate,calculationBase:"total_residence_cost_due",residenceDueAmount:due,grossCommissionAmount:grossCommission,discountTotalAmount:total,doctorShareAmount:doctorShare,centerShareAmount:centerShare,effectiveDate,reason,discountKey:key,demoOnly:isDemo,createdBy:authenticatedOwner.uid,createdAt:serverTimestamp()};
+ const audit={action:"referral_residence_discount_added",entityType:"referral_residence_discount",entityId:key,patientId:patient.firestoreDocId,patientCode:patient.code,referralDoctorId:doctorId,oldValue:{residenceDueAmount:due,grossCommissionAmount:grossCommission,priorDoctorDiscount,availableDoctorEntitlement:available},newValue:{discountTotalAmount:total,doctorShareAmount:doctorShare,centerShareAmount:centerShare,netDoctorEntitlement:Math.round((grossCommission-priorDoctorDiscount-doctorShare)*100)/100},effectiveDate,reason,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()};
+ await runTransaction(db,async tx=>{
+  const [patientSnapshot,existingSnapshot]=await Promise.all([tx.get(patientRef),tx.get(discountRef)]);
+  if(existingSnapshot.exists())throw new Error("تم تسجيل خصم مطابق بنفس الحالة والتاريخ والمبلغ والسبب من قبل؛ لم يتم تكراره.");
+  if(!patientSnapshot.exists()||String(patientSnapshot.data().code||"")!==String(patient.code))throw new Error("ملف المريض غير موجود أو لا يطابق الكود.");
+  const latest=patientSnapshot.data();
+  if(Number(latest.financialLedgerVersion||0)!==currentVersion)throw new Error("تغير الحساب أو الملف بعد فتحه. أعد فتح ملف المريض وحاول مرة أخرى.");
+  if(String(latest.referralDoctorId||"")!==doctorId)throw new Error("تم تغيير طبيب التحويل؛ حدّث الملف قبل تسجيل الخصم.");
+  if(String(latest.admissionDate||"")!==String(patient.admissionDate||""))throw new Error("تاريخ الدخول تغير؛ أعد فتح الملف وأعد حساب تكلفة الإقامة.");
+  const nextVersion=currentVersion+1;
+  tx.set(patientRef,{financialLedgerVersion:nextVersion,financialLedgerUpdatedAt:serverTimestamp(),updatedAt:serverTimestamp(),updatedBy:authenticatedOwner.uid},{merge:true});
+  tx.set(discountRef,row);tx.set(auditRef,audit);
+ });
+ patient.financialLedgerVersion=currentVersion+1;
+ return {...row,id:key,createdAt:new Date().toISOString()};
+};
+async function applyReferralResidenceDiscount(patientCode){
+ if(!authenticatedOwner){alert("تسجيل خصم الإقامة متاح للمالك فقط.");return;}
+ const patient=doctorDemoPatients.find(row=>String(row.code)===String(patientCode));
+ if(!patient?.source||!patient.billingAvailable){alert("تعذر حساب إجمالي تكلفة الإقامة المستحقة لهذه الحالة من أسعار الإقامة المحفوظة؛ لم نسمح بتسجيل خصم على أساس غير موثوق.");return;}
+ const doctor=referralDoctors.find(row=>String(row.id)===String(patient.ref));
+ if(!doctor){alert("تعذر تحديد طبيب التحويل المرتبط بالحالة.");return;}
+ const calc=patientReferralCommission(patient,doctor.rate);
+ const amountText=prompt("إجمالي قيمة خصم الإقامة المراد تحميله على الحساب (ج.م):","0");
+ if(amountText===null)return;
+ const total=Number(amountText);
+ if(!Number.isFinite(total)||total<=0||total>calc.residenceDue){alert("قيمة الخصم يجب أن تكون أكبر من صفر ولا تتجاوز تكلفة الإقامة المستحقة ("+doctorMoney(calc.residenceDue)+").");return;}
+ const percentText=prompt("النسبة التي يتحملها طبيب التحويل من الخصم (0 إلى 100%). يتحمل المركز الباقي:","100");
+ if(percentText===null)return;
+ const percent=Number(percentText);
+ if(!Number.isFinite(percent)||percent<0||percent>100){alert("نسبة تحميل الطبيب غير صحيحة.");return;}
+ const doctorShare=Math.round(total*percent)/100,centerShare=Math.round((total-doctorShare)*100)/100;
+ const effectiveDate=prompt("تاريخ تطبيق الخصم (YYYY-MM-DD):",localDateValue());
+ if(effectiveDate===null)return;
+ const reason=prompt("سبب خصم الإقامة (إلزامي للتدقيق):");
+ if(reason===null||!reason.trim())return;
+ const prior=Number(patient.discountDoctor||0),available=Math.max(0,calc.grossCommission-prior);
+ if(doctorShare>available+0.001){alert("حصة الخصم على الطبيب ("+doctorMoney(doctorShare)+") تتجاوز المتاح من مستحقه ("+doctorMoney(available)+"). يمكنك تحميل نسبة أكبر على المركز.");return;}
+ if(!confirm("مراجعة خصم الإقامة للحالة "+patient.name+" ("+patient.code+")\\nإجمالي الخصم: "+doctorMoney(total)+"\\nحصة طبيب التحويل: "+doctorMoney(doctorShare)+"\\nحصة المركز: "+doctorMoney(centerShare)+"\\nصافي مستحق الطبيب بعد الخصم: "+doctorMoney(calc.grossCommission-prior-doctorShare)+"\\nتأكيد التسجيل؟"))return;
+ try{
+  const saved=await window.saveReferralResidenceDiscount(patient.source,{discountTotalAmount:total,doctorShareAmount:doctorShare,residenceDueAmount:calc.residenceDue,commissionRate:doctor.rate,referralDoctorId:doctor.id,referralDoctorName:doctor.name,effectiveDate,reason});
+  window.residenceReferralResidenceDiscounts=(window.residenceReferralResidenceDiscounts||[]).concat(saved);
+  window.syncDemoDoctorPatients?.(patientRecords.filter(row=>row.storageCollection==="demo_patients"));
+  showDoctorCases(doctor.id,patient.discharge?"graduate":"resident");
+  alert("تم تسجيل خصم الإقامة وإثباته في سجل المراجعة. لم تتغير تكلفة المريض المستحقة أو نسبة طبيب التحويل الأساسية.");
+ }catch(error){alert("تعذر تسجيل خصم الإقامة: "+(error?.code||error?.message||"خطأ غير معروف"));}
+}
 window.saveDoctorCatalog=async function(refs,recs,receptionFee){
  if(!authenticatedOwner)throw new Error("يلزم تسجيل الدخول بحساب المالك.");
  if(!Array.isArray(refs)||!Array.isArray(recs)||!recs.length)throw new Error("قوائم الأطباء غير مكتملة.");
@@ -1785,16 +1885,18 @@ async function loadResidencePatients(){
   window.applyCanteenServicePrices?.(window.residenceCanteenPrices);
   const savedFee=Number(receptionFeeSnap.exists()?receptionFeeSnap.data().value:receptionDoctorSnap.docs[0]?.data()?.caseFee??500);
   window.applyResidenceDoctorCatalog?.(referralDoctorSnap.docs.map(x=>x.data()),receptionDoctorSnap.docs.map(x=>x.data()),savedFee);
-  const [paymentSnap,depositSnap,withdrawalSnap,expenseSnap,insuranceSnap,adjustmentSnap]=await Promise.all([
+  const [paymentSnap,depositSnap,withdrawalSnap,expenseSnap,insuranceSnap,adjustmentSnap,referralDiscountSnap]=await Promise.all([
     getDocs(collection(db,"demo_payments")),getDocs(collection(db,"demo_canteen_deposits")),
     getDocs(collection(db,"demo_canteen_transactions")),getDocs(collection(db,"demo_expense_entries")),
-    getDocs(collection(db,"demo_insurance_transactions")),getDocs(collection(db,"demo_financial_adjustments"))
+    getDocs(collection(db,"demo_insurance_transactions")),getDocs(collection(db,"demo_financial_adjustments")),
+    getDocs(collection(db,"demo_referral_residence_discounts"))
   ]);
   // Demo data is authoritative for the preview. Optional live reads must not block it.
   const liveResults=await Promise.allSettled([
     getDocs(collection(db,"payments")),getDocs(collection(db,"canteen_deposits")),
     getDocs(collection(db,"canteen_transactions")),getDocs(collection(db,"patient_expense_entries")),
-    getDocs(collection(db,"insurance_transactions")),getDocs(collection(db,"financial_adjustments"))
+    getDocs(collection(db,"insurance_transactions")),getDocs(collection(db,"financial_adjustments")),
+    getDocs(collection(db,"referral_residence_discounts"))
   ]);
   const liveDocs=liveResults.map(result=>result.status==="fulfilled"?result.value.docs:[]);
   const markRows=(docs,demo)=>docs.map(x=>({...x.data(),demoOnly:demo}));
@@ -1805,6 +1907,8 @@ async function loadResidencePatients(){
   window.residenceExpenseEntries=[...markRows(expenseSnap.docs,true),...markRows(liveDocs[3],false)];
   window.residenceInsuranceTransactions=[...markRows(insuranceSnap.docs,true),...markRows(liveDocs[4],false)];
   window.residenceFinancialAdjustmentEntries=[...markRows(adjustmentSnap.docs,true),...markRows(liveDocs[5],false)];
+  window.residenceReferralResidenceDiscounts=[...markRows(referralDiscountSnap.docs,true),...markRows(liveDocs[6],false)];
+  window.syncDemoDoctorPatients?.(demoRecords);
   window.residenceLedgerLoadedAt=Date.now();
   window.financialLedgerFresh=true;
   // The patient list is rendered before finance collections finish loading.
@@ -2222,7 +2326,7 @@ window.saveResidencePatient = async function(payload){
  });
 };
 
-const demoCollectionNames=["demo_settings","demo_insurance_transactions","demo_insurance_receipt_index","demo_exit_settlements","demo_test_batches","demo_expense_entries","demo_audit_logs","demo_referral_doctors","demo_reception_doctors","demo_patients","demo_stays","demo_payments","demo_canteen_transactions","demo_canteen_deposits","demo_grade_prices","demo_canteen_prices","demo_discounts","demo_referral_commissions","demo_reception_commissions","demo_patient_national_index","demo_system_counters","demo_financial_adjustments"];
+const demoCollectionNames=["demo_settings","demo_insurance_transactions","demo_insurance_receipt_index","demo_exit_settlements","demo_test_batches","demo_expense_entries","demo_audit_logs","demo_referral_doctors","demo_reception_doctors","demo_patients","demo_stays","demo_payments","demo_canteen_transactions","demo_canteen_deposits","demo_grade_prices","demo_canteen_prices","demo_discounts","demo_referral_commissions","demo_reception_commissions","demo_patient_national_index","demo_system_counters","demo_financial_adjustments","demo_referral_residence_discounts"];
 const purgeDemoButton=document.getElementById("purgeDemoFirestore");
 
 const diagnoseDemoFinanceButton=document.getElementById("diagnoseDemoFinance");
