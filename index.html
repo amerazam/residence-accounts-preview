@@ -72,11 +72,11 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 
 <section id="managerStayPrices">
 <div class="fin-title"><div><h2>لوحة المدير</h2><div class="meta">إدارة حسابات الإقامة الداخلية</div></div><button class="secondary" data-nav-page="home">شاشة الاستقبال والكانتين</button></div>
-<div class="manager-tabs"><button class="manager-tab active" data-nav-page="managerStayPrices">أسعار الإقامة الداخلية</button><button class="manager-tab" data-nav-page="managerServices">أسعار الخدمات والكانتين</button><button class="manager-tab" data-nav-page="managerPatients">بيانات المرضى المقيمين</button><button class="manager-tab" data-nav-page="managerDischarged">بيانات الخريجين</button><button class="manager-tab" data-nav-page="managerDoctors">أطباء التحويل والاستقبال</button></div>
+<div class="manager-tabs"><button class="manager-tab active" data-nav-page="managerStayPrices">أسعار الإقامة الداخلية</button><button class="manager-tab" data-nav-page="managerServices">أسعار الخدمات والكانتين</button><button class="manager-tab" data-nav-page="managerPatients">بيانات المرضى المقيمين</button><button class="manager-tab" data-nav-page="managerDischarged">بيانات الخريجين</button><button class="manager-tab" data-nav-page="managerDoctors">أطباء التحويل والاستقبال</button><button class="manager-tab" data-nav-page="managerReports">التقارير</button></div>
 <div class="card manager-pricing-card"><h3>أسعار الإقامة الداخلية (بدون الوجبات)</h3><p class="muted">تسجيل وتعديل أسعار الإقامة الأسبوعية وأيام كسر الأسبوع — 20 أسبوعًا لكل فئة</p><div class="grade-picker"><strong>اختر فئة الإقامة:</strong><div id="stayGradeButtons"><button class="grade-choice active" data-grade="private">جناح خاص</button><button class="grade-choice" data-grade="single">غرفة فردية مميزة</button><button class="grade-choice" data-grade="double">غرفة مزدوجة</button><button class="grade-choice" data-grade="shared">غرفة مشتركة</button></div></div><div class="week-tables"><div><h4>الأسابيع من 1 إلى 10</h4><div class="table-scroll"><table class="manager-price-table"><thead><tr><th>الأسبوع</th><th>سعر الأسبوع (ج.م)</th><th>سعر اليوم (كسر الأسبوع) (ج.م)</th></tr></thead><tbody id="stayWeeksA"></tbody></table></div></div><div><h4>الأسابيع من 11 إلى 20</h4><div class="table-scroll"><table class="manager-price-table"><thead><tr><th>الأسبوع</th><th>سعر الأسبوع (ج.م)</th><th>سعر اليوم (كسر الأسبوع)</th><th>السعر الحالي / تعديل</th></tr></thead><tbody id="stayWeeksB"></tbody></table></div></div></div><div class="actions"><button id="saveStayPricing">حفظ أسعار الإقامة الداخلية</button></div><p class="manager-footnote">الأسعار الظاهرة هنا من صورة التصميم المرجعية لفئة «جناح خاص». أسعار الفئات الأخرى لم يتم إدخالها. الحفظ الفعلي بقاعدة البيانات لم يُربط بعد.</p></div></section>
 <section id="managerServices">
 <div class="fin-title"><div><h2>لوحة المدير</h2><div class="meta">إدارة حسابات الإقامة الداخلية</div></div><button class="secondary" data-nav-page="home">شاشة الاستقبال والكانتين</button></div>
-<div class="manager-tabs"><button class="manager-tab" data-nav-page="managerStayPrices">أسعار الإقامة الداخلية</button><button class="manager-tab active" data-nav-page="managerServices">أسعار الخدمات والكانتين</button><button class="manager-tab" data-nav-page="managerPatients">بيانات المرضى المقيمين</button><button class="manager-tab" data-nav-page="managerDischarged">بيانات الخريجين</button><button class="manager-tab" data-nav-page="managerDoctors">أطباء التحويل والاستقبال</button></div>
+<div class="manager-tabs"><button class="manager-tab" data-nav-page="managerStayPrices">أسعار الإقامة الداخلية</button><button class="manager-tab active" data-nav-page="managerServices">أسعار الخدمات والكانتين</button><button class="manager-tab" data-nav-page="managerPatients">بيانات المرضى المقيمين</button><button class="manager-tab" data-nav-page="managerDischarged">بيانات الخريجين</button><button class="manager-tab" data-nav-page="managerDoctors">أطباء التحويل والاستقبال</button><button class="manager-tab" data-nav-page="managerReports">التقارير</button></div>
 <div class="card manager-pricing-card"><div class="manager-card-title"><div><h3>أسعار الخدمات والكانتين</h3><p class="muted">تسجيل وتعديل أسعار الخدمات وأصناف الكانتين المتاحة بالمركز</p></div><button id="addServiceItem">＋ إضافة صنف جديد</button></div><div class="service-search"><input id="serviceSearch" placeholder="ابحث عن صنف..."></div><div class="table-scroll"><table class="service-price-table"><thead><tr><th>الصنف</th><th>السعر (ج.م)</th><th>الإجراء</th></tr></thead><tbody id="servicePriceRows"></tbody></table></div><div class="actions"><button id="saveServicePrices">حفظ أسعار الخدمات والكانتين</button></div><div class="notice manager-info">الأصناف المضافة تظهر في صفحة تسجيل الكانتين اليومي. يتم إيقاف الصنف بدل حذفه للمحافظة على السجلات السابقة.</div><p class="manager-footnote">الأصناف والأسعار المعروضة من صورة التصميم المرجعية. الحفظ الفعلي بقاعدة البيانات لم يُربط بعد.</p></div></section>
 <section id="home">
 <div class="card" style="margin-bottom:14px"><h3>الاستقبال - إدارة حسابات الإقامة الداخلية</h3>
@@ -89,7 +89,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 </section>
 <section id="managerPatients">
 <div class="fin-title"><div><h2>لوحة المدير</h2><div class="meta">إدارة حسابات الإقامة الداخلية</div></div><button class="secondary" data-nav-page="home">شاشة الاستقبال والكانتين</button></div>
-<div class="manager-tabs"><button class="manager-tab" data-nav-page="managerStayPrices">أسعار الإقامة الداخلية</button><button class="manager-tab" data-nav-page="managerServices">أسعار الخدمات والكانتين</button><button class="manager-tab active" data-nav-page="managerPatients">بيانات المرضى المقيمين</button><button class="manager-tab" data-nav-page="managerDischarged">بيانات الخريجين</button><button class="manager-tab" data-nav-page="managerDoctors">أطباء التحويل والاستقبال</button></div>
+<div class="manager-tabs"><button class="manager-tab" data-nav-page="managerStayPrices">أسعار الإقامة الداخلية</button><button class="manager-tab" data-nav-page="managerServices">أسعار الخدمات والكانتين</button><button class="manager-tab active" data-nav-page="managerPatients">بيانات المرضى المقيمين</button><button class="manager-tab" data-nav-page="managerDischarged">بيانات الخريجين</button><button class="manager-tab" data-nav-page="managerDoctors">أطباء التحويل والاستقبال</button><button class="manager-tab" data-nav-page="managerReports">التقارير</button></div>
 <div class="fin-title"><div><h2>بيانات المرضى المقيمين</h2><div class="meta">الشاشة 22 / إدارة ومراجعة ملفات المرضى</div></div></div>
 <div class="grid" style="margin-bottom:14px">
 <button type="button" class="card manager-stat-card" data-manager-stat-filter="all"><div class="muted">إجمالي المرضى المقيمين</div><div class="value" id="managerTotal">0</div></button>
@@ -107,10 +107,10 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <p class="muted">ملاحظة: شاشة الإدارة تعرض البيانات المحفوظة في قاعدة البيانات. صلاحيات الموظفين وتسجيل التعديلات الدائم ستُفعّل ضمن مرحلة تأمين الأدوار وسجل المراجعة.</p>
 </div>
 </section>
-<section id="managerDischarged"><div class="fin-title"><div><h2>لوحة المدير</h2><div class="meta">إدارة حسابات الإقامة الداخلية</div></div><button class="secondary" data-nav-page="home">شاشة الاستقبال والكانتين</button></div><div class="manager-tabs"><button class="manager-tab" data-nav-page="managerStayPrices">أسعار الإقامة الداخلية</button><button class="manager-tab" data-nav-page="managerServices">أسعار الخدمات والكانتين</button><button class="manager-tab" data-nav-page="managerPatients">بيانات المرضى المقيمين</button><button class="manager-tab active" data-nav-page="managerDischarged">بيانات الخريجين</button><button class="manager-tab" data-nav-page="managerDoctors">أطباء التحويل والاستقبال</button><button class="manager-tab" data-nav-page="managerDoctors">أطباء التحويل والاستقبال</button></div><div class="fin-title"><div><h2>بيانات الخريجين (المرضى الذين تم خروجهم)</h2><div class="meta">سجل المرضى الذين أنهوا فترة العلاج وتمت تسوية حساباتهم والخروج من المركز</div></div></div><div class="card"><div class="manager-discharge-tools"><div class="muted">الأعمدة المطلوبة: الاسم، الكود، تاريخ الدخول والخروج، طبيب التحويل والاستقبال، إجمالي المدفوع، تكلفة الإقامة وإجمالي التكلفة.</div><button class="secondary" id="downloadDischargedTemplate">تحميل قالب إكسل فارغ (Template) ↓</button></div><div class="manager-discharge-summary"><div class="notice">إجمالي الخريجين: <b id="dischargedTotal">0 مريضًا</b></div><div class="notice">خارجو الشهر الحالي: <b id="dischargedMonth">0 مريضًا</b></div><div class="notice">إجمالي تسويات الإقامة: <b id="dischargedSettlement">0 ج.م</b></div></div><div class="service-search"><input id="dischargedSearch" placeholder="ابحث باسم الخارج أو الكود..." oninput="renderManagerDischarged()"></div><div class="table-scroll"><table class="discharged-table"><thead><tr><th>اسم المريض</th><th>الكود</th><th>السن</th><th>تاريخ الدخول</th><th>تاريخ الخروج</th><th>طبيب التحويل</th><th>مدة الإقامة (أسابيع / أيام)</th><th>تكلفة الإقامة المدفوعة فعليًا</th><th>الإجراءات</th></tr></thead><tbody id="managerDischargedRows"><tr><td colspan="9">لا توجد سجلات خروج محفوظة حتى الآن.</td></tr></tbody></table></div><div class="actions manager-discharge-footer"><button class="secondary" id="printDischargedList">طباعة قائمة الخريجين</button><button id="exportDischargedExcel">تصدير كشف الخريجين (Excel)</button></div><p class="muted">البيانات تُقرأ من سجلات الخروج المحفوظة. ربط سجل الخروج والتسويات بقاعدة البيانات لم يُفعّل بعد.</p></div></section>
+<section id="managerDischarged"><div class="fin-title"><div><h2>لوحة المدير</h2><div class="meta">إدارة حسابات الإقامة الداخلية</div></div><button class="secondary" data-nav-page="home">شاشة الاستقبال والكانتين</button></div><div class="manager-tabs"><button class="manager-tab" data-nav-page="managerStayPrices">أسعار الإقامة الداخلية</button><button class="manager-tab" data-nav-page="managerServices">أسعار الخدمات والكانتين</button><button class="manager-tab" data-nav-page="managerPatients">بيانات المرضى المقيمين</button><button class="manager-tab active" data-nav-page="managerDischarged">بيانات الخريجين</button><button class="manager-tab" data-nav-page="managerDoctors">أطباء التحويل والاستقبال</button><button class="manager-tab" data-nav-page="managerReports">التقارير</button><button class="manager-tab" data-nav-page="managerDoctors">أطباء التحويل والاستقبال</button><button class="manager-tab" data-nav-page="managerReports">التقارير</button></div><div class="fin-title"><div><h2>بيانات الخريجين (المرضى الذين تم خروجهم)</h2><div class="meta">سجل المرضى الذين أنهوا فترة العلاج وتمت تسوية حساباتهم والخروج من المركز</div></div></div><div class="card"><div class="manager-discharge-tools"><div class="muted">الأعمدة المطلوبة: الاسم، الكود، تاريخ الدخول والخروج، طبيب التحويل والاستقبال، إجمالي المدفوع، تكلفة الإقامة وإجمالي التكلفة.</div><button class="secondary" id="downloadDischargedTemplate">تحميل قالب إكسل فارغ (Template) ↓</button></div><div class="manager-discharge-summary"><div class="notice">إجمالي الخريجين: <b id="dischargedTotal">0 مريضًا</b></div><div class="notice">خارجو الشهر الحالي: <b id="dischargedMonth">0 مريضًا</b></div><div class="notice">إجمالي تسويات الإقامة: <b id="dischargedSettlement">0 ج.م</b></div></div><div class="service-search"><input id="dischargedSearch" placeholder="ابحث باسم الخارج أو الكود..." oninput="renderManagerDischarged()"></div><div class="table-scroll"><table class="discharged-table"><thead><tr><th>اسم المريض</th><th>الكود</th><th>السن</th><th>تاريخ الدخول</th><th>تاريخ الخروج</th><th>طبيب التحويل</th><th>مدة الإقامة (أسابيع / أيام)</th><th>تكلفة الإقامة المدفوعة فعليًا</th><th>الإجراءات</th></tr></thead><tbody id="managerDischargedRows"><tr><td colspan="9">لا توجد سجلات خروج محفوظة حتى الآن.</td></tr></tbody></table></div><div class="actions manager-discharge-footer"><button class="secondary" id="printDischargedList">طباعة قائمة الخريجين</button><button id="exportDischargedExcel">تصدير كشف الخريجين (Excel)</button></div><p class="muted">البيانات تُقرأ من سجلات الخروج المحفوظة. ربط سجل الخروج والتسويات بقاعدة البيانات لم يُفعّل بعد.</p></div></section>
 <section id="managerDoctors">
 <div class="fin-title"><div><h2>لوحة المدير</h2><div class="meta">إدارة حسابات الإقامة الداخلية</div></div><button class="secondary" data-nav-page="home">شاشة الاستقبال والكانتين</button></div>
-<div class="manager-tabs"><button class="manager-tab" data-nav-page="managerStayPrices">أسعار الإقامة الداخلية</button><button class="manager-tab" data-nav-page="managerServices">أسعار الخدمات والكانتين</button><button class="manager-tab" data-nav-page="managerPatients">بيانات المرضى المقيمين</button><button class="manager-tab" data-nav-page="managerDischarged">بيانات الخريجين</button><button class="manager-tab" data-nav-page="managerDoctors">أطباء التحويل والاستقبال</button><button class="manager-tab active" data-nav-page="managerDoctors">أطباء التحويل والاستقبال</button></div>
+<div class="manager-tabs"><button class="manager-tab" data-nav-page="managerStayPrices">أسعار الإقامة الداخلية</button><button class="manager-tab" data-nav-page="managerServices">أسعار الخدمات والكانتين</button><button class="manager-tab" data-nav-page="managerPatients">بيانات المرضى المقيمين</button><button class="manager-tab" data-nav-page="managerDischarged">بيانات الخريجين</button><button class="manager-tab" data-nav-page="managerDoctors">أطباء التحويل والاستقبال</button><button class="manager-tab" data-nav-page="managerReports">التقارير</button><button class="manager-tab active" data-nav-page="managerDoctors">أطباء التحويل والاستقبال</button></div>
 <div class="fin-title"><div><h2>إدارة أطباء التحويل والاستقبال</h2><div class="meta">متابعة أطباء التحويل (النسب المتغيرة والحالات) وأطباء الاستقبال (عمولة موحدة)</div></div><div><span id="seedDemoStatus" class="notice" style="display:inline-block;margin:0">بيانات التجربة تُجهّز وتُحدّث تلقائيًا عند دخول المالك</span> <button class="secondary" id="diagnoseDemoFinance">فحص سجلات الحركات</button> <button class="secondary" id="addPaginationDemoMovements">إضافة حركات اختبار لـ20 مريضًا</button> <button class="secondary" id="purgeDemoFirestore">مسح بيانات الاختبار</button> <button id="addDemoDoctor">＋ إضافة طبيب جديد</button></div></div><p class="muted">بيانات Firestore التجريبية تحفظ داخل مجموعات demo_ منفصلة ولا تلمس ملفات المرضى الفعلية.</p>
 <div class="doctor-summary"><div class="notice">إجمالي أطباء التحويل: <b id="refDoctorCount">0</b></div><div class="notice">إجمالي أطباء الاستقبال: <b id="recDoctorCount">0</b></div><div class="notice">إجمالي العمولات المستحقة: <b id="doctorCommissionTotal">0 ج.م</b></div></div>
 <div class="doctor-tables">
@@ -118,7 +118,25 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <div class="card"><div class="card-head"><h3>أطباء الاستقبال (عمولة موحدة)</h3></div><div class="reception-fee-setting">عمولة الحالة الواحدة لجميع الأطباء: <input id="receptionFeeInput" type="number" min="0" value="500"> ج.م <button id="saveReceptionFee">حفظ العمولة</button></div><p class="muted">جدول أطباء الاستقبال (عمولة ثابتة لكل حالة)</p><div class="table-scroll"><table class="doctor-table"><thead><tr><th>اسم الطبيب</th><th>عدد الحالات</th><th>عمولة الطبيب</th><th>الإجراءات</th></tr></thead><tbody id="recDoctorRows"></tbody></table></div></div>
 </div>
 <p class="muted">بيانات تجريبية للمعاينة فقط. الأعداد تفتح كشوف الحالات المرتبطة بكل طبيب. لا يتم تسجيل أي خصم أو عمولة فعلية في قاعدة البيانات حاليًا.</p><div class="card" style="margin-top:14px"><h3>تشخيص الحركات المالية التجريبية</h3><p class="muted">قراءة مباشرة من مجموعات Firestore مع فحص الربط بكود المريض. لا يغيّر هذا الفحص أي بيانات.</p><pre id="demoFinanceDiagnostics" style="white-space:pre-wrap;overflow-wrap:anywhere;direction:ltr;text-align:left;font-size:12px;background:#f7f9f8;padding:12px;border-radius:8px;max-height:420px;overflow:auto">لم يتم إجراء الفحص بعد.</pre></div>
+
 </section>
+<section id="managerReports">
+<div class="fin-title"><div><h2>التقارير والإحصائيات</h2><div class="meta">تقارير مالية وتشغيلية مجمعة لمرضى الإقامة الداخلية</div></div><button class="secondary" data-nav-page="home">شاشة الاستقبال والكانتين</button></div>
+<div class="manager-tabs"><button class="manager-tab" data-nav-page="managerStayPrices">أسعار الإقامة الداخلية</button><button class="manager-tab" data-nav-page="managerServices">أسعار الخدمات والكانتين</button><button class="manager-tab" data-nav-page="managerPatients">بيانات المرضى المقيمين</button><button class="manager-tab" data-nav-page="managerDischarged">بيانات الخريجين</button><button class="manager-tab" data-nav-page="managerDoctors">أطباء التحويل والاستقبال</button><button class="manager-tab active" data-nav-page="managerReports">التقارير</button></div>
+<div class="card manager-pricing-card">
+<div class="manager-card-title"><div><h3>مركز التقارير</h3><p class="muted">اختر التقرير والفترة، ثم حدّث البيانات أو اطبع التقرير أو صدّره CSV لفتحه في Excel.</p></div><div class="actions"><button id="refreshManagerReports">تحديث بيانات التقارير</button><button class="secondary" id="printManagerReport">طباعة / حفظ PDF</button><button class="secondary" id="exportManagerReport">تصدير Excel (CSV)</button></div></div>
+<div class="grid" style="margin:14px 0">
+<label class="field">نوع التقرير<select id="managerReportType"><option value="arrears">متأخرات المرضى</option><option value="residence">حسابات الإقامة</option><option value="canteen">حسابات الكانتين</option><option value="residents">المرضى المقيمون</option><option value="discharged">المرضى الخريجون</option><option value="payments">المدفوعات والتحصيل</option><option value="referrals">عمولات أطباء التحويل</option></select></label>
+<label class="field">القسم<select id="managerReportDepartment"><option value="">كل الأقسام</option><option>رجال</option><option>حريم</option></select></label>
+<label class="field">من تاريخ<input id="managerReportFrom" type="date"></label>
+<label class="field">إلى تاريخ<input id="managerReportTo" type="date"></label>
+<label class="field">بحث بالاسم أو الكود أو الضامن<input id="managerReportSearch" type="search" placeholder="اكتب جزءًا من الاسم أو الكود"></label>
+</div>
+<div class="notice" id="managerReportStatus">تعرض التقارير البيانات المتاحة بعد تحميل السجلات المالية. التأمين مستقل ولا يدخل ضمن متأخرات الإقامة أو الكانتين.</div>
+<div class="doctor-summary" id="managerReportStats"><div class="notice">عدد الحالات: <b id="reportCount">0</b></div><div class="notice">إجمالي المستحق: <b id="reportDue">0 ج.م</b></div><div class="notice">إجمالي المدفوع: <b id="reportPaid">0 ج.م</b></div></div>
+<div class="table-scroll"><table class="doctor-table" id="managerReportTable"><thead id="managerReportHead"></thead><tbody id="managerReportRows"></tbody><tfoot id="managerReportFoot"></tfoot></table></div>
+<p class="manager-footnote">ملاحظة: المتأخرات لا تشمل التأمين. خصم الإقامة المطبق على حساب المريض يُخصم من تكلفة الإقامة قبل احتساب المتأخر، بينما عمولات أطباء التحويل تظهر في تقرير مستقل ولا تخصم من مديونية المريض.</p>
+</div></section>
 <div id="doctorModal" class="doctor-modal" aria-hidden="true"><div class="doctor-modal-panel"><div class="doctor-modal-head"><h3 id="doctorModalTitle"></h3><button class="secondary" id="closeDoctorModal">إغلاق</button></div><div id="doctorModalSummary" class="doctor-modal-summary"></div><div class="table-scroll"><table class="doctor-detail-table"><thead id="doctorModalHead"></thead><tbody id="doctorModalRows"></tbody><tfoot id="doctorModalFoot"></tfoot></table></div><div class="doctor-modal-actions"><button class="secondary" id="doctorModalExport">تصدير Excel (CSV)</button><button id="doctorModalPrint">طباعة الكشف</button></div></div></div>
 
 <section id="new"><div class="card"><h3>تسجيل ملف إقامة جديد (بيانات مالية وإدارية)</h3>
@@ -745,6 +763,103 @@ async function openPatientByCode(code){
 }
 let managerStatsFilter='all';
 let managerPatientSort={key:'name',direction:1};
+
+let managerReportRows=[];
+let managerReportHeaders=[];
+const reportMoney=n=>Number(n||0).toLocaleString("ar-EG",{maximumFractionDigits:2})+" ج.م";
+const reportDate=d=>d?String(d).slice(0,10):"";
+function buildManagerReportRows(){
+ const type=document.getElementById("managerReportType")?.value||"arrears";
+ const department=document.getElementById("managerReportDepartment")?.value||"";
+ const from=document.getElementById("managerReportFrom")?.value||"";
+ const to=document.getElementById("managerReportTo")?.value||"";
+ const term=(document.getElementById("managerReportSearch")?.value||"").trim().toLowerCase();
+ const today=localDateValue();
+ const result=[];
+ for(const p of patientRecords){
+  const discharged=(p.status||"admitted")==="discharged";
+  const end=discharged?(p.dischargeDate||today):today;
+  const ledger=window.getPatientLedgerRows?.(p)||{stay:[],canteen:[],adjustments:[]};
+  const inRange=d=>{const x=reportDate(d);return (!from||x>=from)&&(!to||x<=to)};
+  const stayPayments=(ledger.stay||[]).filter(x=>inRange(x.date));
+  const canteenRows=(ledger.canteen||[]).filter(x=>inRange(x.date));
+  const adjustments=(ledger.adjustments||[]).filter(x=>inRange(x.transactionDate||x.adjustmentDate));
+  const paid=stayPayments.reduce((n,x)=>n+Number(x.amount||0),0);
+  const discount=adjustments.filter(x=>x.accountType==="residence_discount"||x.discountKey).reduce((n,x)=>n+Math.abs(Number(x.amount||0)),0);
+  const rawCost=calculateResidenceCharge(p,end,"settlement");
+  const residenceCost=Math.max(0,Number(rawCost?.settlement||0)-discount);
+  const residenceArrears=Math.max(0,residenceCost-paid);
+  const canteenPaid=canteenRows.filter(x=>x.deposit).reduce((n,x)=>n+Number(x.amount||0),0);
+  const canteenSpent=canteenRows.filter(x=>!x.deposit).reduce((n,x)=>n+Number(x.amount||0),0);
+  const canteenArrears=Math.max(0,canteenSpent-canteenPaid);
+  const arrears=residenceArrears+canteenArrears;
+  const matchesDepartment=!department||p.department===department;
+  const searchable=[p.fullName,p.code,p.guarantorFull,p.guarantorName,p.phone,p.guarantorPhone].join(" ").toLowerCase();
+  if(!matchesDepartment||(term&&!searchable.includes(term)))continue;
+  const base={name:p.fullName||p.name||"—",code:p.code||"—",department:(p.department||"—")+" / "+(p.ward||"—"),grade:p.grade||"—",admission:p.admissionDate||"—",discharge:discharged?(p.dischargeDate||"—"):"مقيم",guarantor:p.guarantorFull||p.guarantorName||p.guarantor||"—",phone:p.guarantorPhone||p.phone||p.guarantorMobile||"—",residenceCost,discount,residencePaid:paid,residenceArrears,canteenSpent,canteenPaid,canteenArrears,arrears,status:discharged?"خريج":"مقيم"};
+  if(type==="arrears"&&arrears>0)result.push(base);
+  else if(type==="residence")result.push(base);
+  else if(type==="canteen")result.push(base);
+  else if(type==="residents"&&!discharged)result.push(base);
+  else if(type==="discharged"&&discharged)result.push(base);
+  else if(type==="payments"&&(paid>0||canteenPaid>0))result.push(base);
+ }
+ if(type==="referrals"){
+  return (window.referralDoctors||[]).map(d=>{const cases=(window.doctorCases?.(d.id,"ref")||[]);const gross=cases.reduce((n,p)=>n+Number(p.residenceDue||0)*Number(d.rate||0)/100,0);const net=cases.reduce((n,p)=>n+Number(window.patientReferralCommission?.(p,d.rate)?.netCommission||0),0);return {doctor:d.name,rate:Number(d.rate||0)+"%",cases:cases.length,gross,net,deduction:Math.max(0,gross-net)};});
+ }
+ return result;
+}
+function renderManagerReports(){
+ const type=document.getElementById("managerReportType")?.value||"arrears";
+ const names={arrears:"تقرير متأخرات المرضى",residence:"تقرير حسابات الإقامة",canteen:"تقرير حسابات الكانتين",residents:"تقرير المرضى المقيمين",discharged:"تقرير المرضى الخريجين",payments:"تقرير المدفوعات والتحصيل",referrals:"تقرير عمولات أطباء التحويل"};
+ const columns={
+ arrears:[["name","اسم المريض"],["code","الكود"],["department","القسم / الجناح"],["grade","الدرجة"],["guarantor","اسم الضامن"],["phone","هاتف الضامن"],["residenceCost","تكلفة الإقامة بعد الخصم"],["residencePaid","مدفوعات الإقامة"],["residenceArrears","متأخرات الإقامة"],["canteenSpent","مصروفات الكانتين"],["canteenPaid","مدفوعات الكانتين"],["canteenArrears","متأخرات الكانتين"],["arrears","إجمالي المتأخرات"]],
+ residence:[["name","اسم المريض"],["code","الكود"],["department","القسم / الجناح"],["grade","الدرجة"],["admission","تاريخ الدخول"],["discharge","الحالة / الخروج"],["residenceCost","تكلفة الإقامة بعد الخصم"],["discount","الخصومات"],["residencePaid","المدفوع"],["residenceArrears","المتبقي"]],
+ canteen:[["name","اسم المريض"],["code","الكود"],["department","القسم / الجناح"],["guarantor","الضامن"],["phone","هاتف الضامن"],["canteenSpent","المصروفات والمسحوبات"],["canteenPaid","الشحن والمدفوعات"],["canteenArrears","متأخرات الكانتين"]],
+ residents:[["name","اسم المريض"],["code","الكود"],["department","القسم / الجناح"],["grade","الدرجة"],["admission","تاريخ الدخول"],["guarantor","الضامن"],["phone","هاتف الضامن"],["residenceArrears","متأخرات الإقامة"],["canteenArrears","متأخرات الكانتين"]],
+ discharged:[["name","اسم المريض"],["code","الكود"],["department","القسم / الجناح"],["admission","تاريخ الدخول"],["discharge","تاريخ الخروج"],["residenceCost","تكلفة الإقامة بعد الخصم"],["residencePaid","مدفوعات الإقامة"],["residenceArrears","متبقي الإقامة"],["canteenArrears","متبقي الكانتين"]],
+ payments:[["name","اسم المريض"],["code","الكود"],["residencePaid","مدفوعات الإقامة"],["canteenPaid","مدفوعات الكانتين"],["residenceCost","تكلفة الإقامة بعد الخصم"],["arrears","إجمالي المتأخرات"]],
+ referrals:[["doctor","طبيب التحويل"],["rate","النسبة"],["cases","عدد الحالات"],["gross","إجمالي العمولة"],["deduction","خصم الطبيب"],["net","صافي المستحق"]]
+ };
+ managerReportRows=buildManagerReportRows();
+ managerReportHeaders=columns[type]||columns.arrears;
+ const head=document.getElementById("managerReportHead"),body=document.getElementById("managerReportRows"),foot=document.getElementById("managerReportFoot");
+ if(!head||!body)return;
+ head.innerHTML="<tr>"+managerReportHeaders.map(x=>"<th>"+x[1]+"</th>").join("")+"</tr>";
+ const fmt=(key,value)=>["residenceCost","discount","residencePaid","residenceArrears","canteenSpent","canteenPaid","canteenArrears","arrears","gross","deduction","net"].includes(key)?reportMoney(value):escapeHtml(value??"—");
+ body.innerHTML=managerReportRows.map(row=>"<tr>"+managerReportHeaders.map(([key])=>"<td>"+fmt(key,row[key])+"</td>").join("")+"</tr>").join("")||'<tr><td colspan="'+managerReportHeaders.length+'">لا توجد بيانات مطابقة.</td></tr>';
+ const totalDue=managerReportRows.reduce((n,x)=>n+Number(x.arrears??x.residenceArrears??x.canteenArrears??x.net??0),0);
+ const totalPaid=managerReportRows.reduce((n,x)=>n+Number(x.residencePaid||0)+Number(x.canteenPaid||0),0);
+ document.getElementById("reportCount").textContent=managerReportRows.length;
+ document.getElementById("reportDue").textContent=reportMoney(totalDue);
+ document.getElementById("reportPaid").textContent=reportMoney(totalPaid);
+ if(foot)foot.innerHTML="";
+ document.getElementById("managerReportStatus").textContent=names[type]+" — "+managerReportRows.length+" سجل. التأمين مستقل ولا يدخل ضمن المتأخرات.";
+}
+function exportManagerReportCsv(){
+ const rows=[managerReportHeaders.map(x=>x[1]),...managerReportRows.map(row=>managerReportHeaders.map(([key])=>row[key]??""))];
+ const csv="\uFEFF"+rows.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+ const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="dar-alhayat-report-"+(document.getElementById("managerReportType")?.value||"report")+".csv";a.click();URL.revokeObjectURL(url);
+}
+function printManagerReport(){
+ const title=document.getElementById("managerReportType")?.selectedOptions?.[0]?.textContent||"تقرير";
+ const rows=managerReportRows,headers=managerReportHeaders;
+ const html='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>'+escapeHtml(title)+'</title><style>@page{size:A4 landscape;margin:12mm}body{font-family:Tahoma,Arial,sans-serif;color:#302923;font-size:10pt}h1{text-align:center;color:#755044;font-size:18pt}p{color:#666;text-align:center}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #aeb9b1;padding:6px;text-align:right}th{background:#edf6ef}tfoot{font-weight:bold}</style></head><body><h1>دار الحياة — '+escapeHtml(title)+'</h1><p>تاريخ استخراج التقرير: '+escapeHtml(localDateValue())+'</p><table><thead><tr>'+headers.map(x=>"<th>"+escapeHtml(x[1])+"</th>").join("")+'</tr></thead><tbody>'+rows.map(row=>"<tr>"+headers.map(([key])=>"<td>"+escapeHtml(row[key]??"—")+"</td>").join("")+"</tr>").join("")+'</tbody></table></body></html>';
+ const w=window.open("","_blank");if(!w){alert("اسمح بفتح نافذة الطباعة ثم حاول مرة أخرى.");return;}w.document.write(html);w.document.close();w.focus();w.print();
+}
+async function refreshManagerReportData(){
+ const button=document.getElementById("refreshManagerReports"),status=document.getElementById("managerReportStatus");
+ if(button)button.disabled=true;
+ if(status)status.textContent="جارٍ تحديث السجلات المالية لكل المرضى...";
+ try{
+  if(typeof window.refreshPatientFinancialLedger==="function"){
+   for(const p of patientRecords)await window.refreshPatientFinancialLedger(p,{force:true});
+  }
+  renderManagerReports();
+  if(status)status.textContent="تم تحديث البيانات المالية وإعادة احتساب التقارير.";
+ }catch(error){if(status)status.textContent="تعذر تحديث كل السجلات: "+(error?.code||error?.message||"خطأ غير معروف")+". راجع السجل قبل الاعتماد.";console.error(error);}
+ finally{if(button)button.disabled=false;}
+}
 function renderManagerPatients(){
  const q=(document.getElementById('managerSearch')?.value||'').trim().toLowerCase();
  const dept=document.getElementById('managerDepartment')?.value||'';
@@ -794,7 +909,7 @@ function page(id){
   calculate();
  }
  if(id==='exit'){prepareExitForm();}
- if(id==='managerPatients')renderManagerPatients(); if(id==='managerDischarged')renderManagerDischarged();
+ if(id==='managerPatients')renderManagerPatients(); if(id==='managerDischarged')renderManagerDischarged(); if(id==='managerReports')renderManagerReports();
  window.scrollTo(0,0);
 }
 window.page = page;
@@ -1143,6 +1258,12 @@ document.getElementById("servicePriceRows")?.addEventListener("click",e=>{const 
 document.getElementById("addServiceItem")?.addEventListener("click",()=>{const name=prompt("اكتب اسم الصنف الجديد:");if(!name||!name.trim())return;if(serviceItems.some(x=>x.name.trim().toLowerCase()===name.trim().toLowerCase())){alert("هذا الصنف موجود بالفعل.");return;}const price=prompt("اكتب سعر الصنف بالجنيه:","");if(price===null||price.trim()===""||!Number.isFinite(Number(price))||Number(price)<0){alert("أدخل سعرًا صحيحًا.");return;}serviceItems.push({id:"new-"+Date.now(),name:name.trim(),price:Number(price),active:true});renderServicePrices();});
 document.getElementById("saveServicePrices")?.addEventListener("click",async event=>{await persistServicePrices(event.currentTarget,true);});
 renderStayPrices();renderServicePrices();
+
+document.getElementById("managerReportType")?.addEventListener("change",renderManagerReports);
+["managerReportDepartment","managerReportFrom","managerReportTo","managerReportSearch"].forEach(id=>document.getElementById(id)?.addEventListener("input",renderManagerReports));
+document.getElementById("refreshManagerReports")?.addEventListener("click",refreshManagerReportData);
+document.getElementById("exportManagerReport")?.addEventListener("click",exportManagerReportCsv);
+document.getElementById("printManagerReport")?.addEventListener("click",printManagerReport);
 document.getElementById('exportDischargedExcel')?.addEventListener('click',exportManagerDischargedCsv);
 document.getElementById('downloadDischargedTemplate')?.addEventListener('click',downloadDischargedTemplate);
 document.getElementById('printDischargedList')?.addEventListener('click',()=>window.print());
