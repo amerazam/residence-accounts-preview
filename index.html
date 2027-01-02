@@ -2428,8 +2428,9 @@ onAuthStateChanged(auth, async user => {
       try {
         const scenario=await initializeResidenceDemoScenario();
         document.querySelectorAll("section").forEach(section => section.classList.remove("active"));
-        const managerHome = document.getElementById("managerStayPrices");
-        if (managerHome) managerHome.classList.add("active");
+        const residentLanding = document.getElementById("managerPatients");
+        if (residentLanding) residentLanding.classList.add("active");
+        if (typeof renderManagerPatients === "function") renderManagerPatients();
         window.scrollTo(0,0);
         showApp(true);
         if(scenario.alreadyCurrent) message.textContent="بيانات السيناريو التجريبي محدثة وتم تحميل الحسابات المالية.";
