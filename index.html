@@ -1596,7 +1596,6 @@ window.completeResidenceDischarge=async function(patient,payload){
   const insuranceDocs=new Map();
   insuranceSnaps.forEach(snapshot=>snapshot?.docs?.forEach(item=>insuranceDocs.set(item.id,item.data())));
   const insuranceCandidates=[...insuranceDocs.values()];
-  const ledgerPatient={...patient,...patientData,code:patientData.code,patientId:patientData.patientId??patient.patientId,firestoreDocId:patient.firestoreDocId,documentId:patient.firestoreDocId,storageCollection:patientCollection,demoOnly:isDemo};
   if(typeof window.isPatientLedgerEntryForPatient!=="function")throw new Error("تعذر التحقق من هوية حركات التأمين.");
   const patientIdentityIds=new Set([patient.firestoreDocId,patientData.patientId,patient.patientId].filter(value=>value!==undefined&&value!==null&&String(value)!=="").map(String));
   const conflictingIdentityRows=insuranceCandidates.filter(row=>{
