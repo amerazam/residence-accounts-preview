@@ -566,6 +566,16 @@ function openPatientEditDialog(){
  if(patient.status==="discharged"){alert("ملف الخريج للمعاينة فقط ولا يسمح بالتعديل.");return;}
  const agreement=patient.canteenAgreement||{};
  const set=(id,value)=>{const element=document.getElementById(id);if(element)element.value=value??"";};
+ set("editFullName",patient.fullName);
+ set("editNationalId",patient.nationalId);
+ set("editAge",patient.age);
+ set("editGender",patient.gender);
+ set("editDepartment",patient.department);
+ set("editWard",patient.ward);
+ set("editRoom",patient.room);
+ set("editAdmissionDate",patient.admissionDate);
+ set("editReferringDoctor",patient.referringDoctor);
+ set("editReceivingDoctor",patient.receivingDoctor);
  set("editGuarantorName",patient.guarantorName);
  set("editRelationship",patient.relationship);
  set("editPhone",patient.phone);
@@ -583,6 +593,16 @@ async function savePatientProfileEdits(){
  const wasLaundry=agreement.laundry==="غسيل",nextLaundry=laundry==="غسيل";
  const laundryStartDate=nextLaundry?(wasLaundry?(agreement.laundryStartDate||patient.admissionDate||localDateValue()):localDateValue()):"";
  const payload={
+  fullName:document.getElementById("editFullName").value.trim(),
+  nationalId:document.getElementById("editNationalId").value.trim(),
+  age:document.getElementById("editAge").value.trim(),
+  gender:document.getElementById("editGender").value,
+  department:document.getElementById("editDepartment").value,
+  ward:document.getElementById("editWard").value,
+  room:document.getElementById("editRoom").value.trim(),
+  admissionDate:document.getElementById("editAdmissionDate").value,
+  referringDoctor:document.getElementById("editReferringDoctor").value.trim(),
+  receivingDoctor:document.getElementById("editReceivingDoctor").value.trim(),
   guarantorName:document.getElementById("editGuarantorName").value.trim(),
   relationship:document.getElementById("editRelationship").value.trim(),
   phone:document.getElementById("editPhone").value.trim(),
@@ -592,7 +612,17 @@ async function savePatientProfileEdits(){
  try{
   if(typeof window.updateResidencePatientProfile!=="function")throw new Error("خدمة تعديل بيانات المريض غير متاحة.");
   await window.updateResidencePatientProfile(patient,payload);
-  Object.assign(patient,{guarantorName:payload.guarantorName,relationship:payload.relationship,phone:payload.phone,canteenAgreement:payload.canteenAgreement});
+  Object.assign(patient,payload);
+  document.getElementById("patientName").textContent=patient.fullName;
+  document.getElementById("financeNationalId").textContent=patient.nationalId;
+  document.getElementById("financeAge").textContent=patient.age;
+  document.getElementById("financeGender").textContent=patient.gender;
+  document.getElementById("financeAdmissionDate").textContent=patient.admissionDate;
+  document.getElementById("financeWard").textContent=patient.department+" / "+patient.ward;
+  document.getElementById("financeReferringDoctor").textContent=patient.referringDoctor;
+  document.getElementById("financeReceivingDoctor").textContent=patient.receivingDoctor;
+  document.getElementById("admissionDate").value=patient.admissionDate;
+  calculate();
   const put=(id,value)=>{const element=document.getElementById(id);if(element)element.textContent=value||"—";};
   put("financeGuarantor",patient.guarantorName);put("financeRelationship",patient.relationship);put("financePhone",patient.phone);
   put("financeCigarettes",payload.canteenAgreement.cigarettes);put("financeDailyLimit",payload.canteenAgreement.dailyLimit.toLocaleString("en-US")+" يوميًا");put("financeLaundry",payload.canteenAgreement.laundry);put("financeMeals",payload.canteenAgreement.extraMeals);
@@ -1934,23 +1964,32 @@ window.updateResidencePatientProfile=async function(patient,payload){
  if(!authenticatedOwner)throw new Error("انتهت جلسة المالك.");
  window.assertResidencePatientEditable?.(patient?.code);
  if(!patient?.firestoreDocId||!patient?.code)throw new Error("تعذر تحديد ملف المريض.");
- if(!/^\d{11}$/.test(String(payload.phone||"")))throw new Error("رقم الهاتف يجب أن يتكون من 11 رقمًا.");
+ if(!/^\\d{14}$/.test(String(payload.nationalId||"")))throw new Error("الرقم القومي يجب أن يتكون من 14 رقمًا.");
+ if(!String(payload.fullName||"").trim()||!String(payload.admissionDate||""))throw new Error("الاسم وتاريخ الدخول مطلوبان.");
+ if(!/^\\d{11}$/.test(String(payload.phone||"")))throw new Error("رقم الهاتف يجب أن يتكون من 11 رقمًا.");
  if(!String(payload.guarantorName||"").trim()||!String(payload.relationship||"").trim())throw new Error("اسم الضامن وصلة القرابة مطلوبان.");
  const dailyLimit=Number(payload.canteenAgreement?.dailyLimit);
  if(!Number.isFinite(dailyLimit)||dailyLimit<0)throw new Error("حد الإنفاق اليومي غير صالح.");
+ if(!["رجال","حريم"].includes(payload.department)||!["جناح نفسي","جناح تأهيل","جناح الحريم"].includes(payload.ward))throw new Error("القسم أو الجناح غير صحيح.");
+ if(payload.department==="حريم"&&payload.ward!=="جناح الحريم"||payload.department==="رجال"&&payload.ward==="جناح الحريم")throw new Error("الجناح لا يتوافق مع القسم.");
  const patientRef=doc(db,patient.storageCollection||"demo_patients",patient.firestoreDocId);
  const auditRef=doc(collection(db,"demo_audit_logs"));
+ const editableFields=["fullName","nationalId","age","gender","department","ward","room","admissionDate","referringDoctor","receivingDoctor","guarantorName","relationship","phone","canteenAgreement"];
+ const oldValue={},newValue={},changedFields=[];
+ editableFields.forEach(key=>{const before=patient[key]??null,after=payload[key]??null;if(JSON.stringify(before)!==JSON.stringify(after)){oldValue[key]=before;newValue[key]=after;changedFields.push(key);}});
  await runTransaction(db,async tx=>{
   const snapshot=await tx.get(patientRef);
   if(!snapshot.exists()||snapshot.data().code!==patient.code)throw new Error("تعذر مطابقة ملف المريض.");
   if(snapshot.data().status!=="admitted")throw new Error("لا يمكن تعديل ملف خريج.");
+  if(payload.admissionDate>localDateValue())throw new Error("تاريخ الدخول لا يمكن أن يكون في المستقبل.");
   const nextLedgerVersion=Number(snapshot.data().financialLedgerVersion||0)+1;
-  tx.set(patientRef,{guarantorName:payload.guarantorName,relationship:payload.relationship,phone:payload.phone,canteenAgreement:payload.canteenAgreement,financialLedgerVersion:nextLedgerVersion,financialLedgerUpdatedAt:serverTimestamp(),updatedAt:serverTimestamp(),updatedBy:authenticatedOwner.uid},{merge:true});
+  tx.set(patientRef,{...Object.fromEntries(editableFields.map(key=>[key,payload[key]])),financialLedgerVersion:nextLedgerVersion,financialLedgerUpdatedAt:serverTimestamp(),updatedAt:serverTimestamp(),updatedBy:authenticatedOwner.uid},{merge:true});
+  tx.set(auditRef,{action:"patient_profile_updated",entityType:"patient",entityId:patient.firestoreDocId,patientId:patient.id,patientCode:patient.code,changedFields,oldValue,newValue,actorUid:authenticatedOwner.uid,reason:payload.auditReason||"تعديل بيانات الملف بواسطة المالك",createdAt:serverTimestamp()});
   patient.financialLedgerVersion=nextLedgerVersion;
-  tx.set(auditRef,{action:"patient_profile_updated",entityType:"patient",entityId:patient.firestoreDocId,patientId:patient.id,patientCode:patient.code,changedFields:["guarantorName","relationship","phone","canteenAgreement"],canteenAgreement:payload.canteenAgreement,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()});
  });
  return true;
 };
+
 window.saveResidencePatient = async function(payload){
  if(!authenticatedOwner)throw new Error("انتهت جلسة الدخول. سجّل الدخول مرة أخرى.");
  if(!payload?.nationalId||!/^\d{14}$/.test(String(payload.nationalId)))throw new Error("الرقم القومي غير صالح.");
@@ -2514,10 +2553,20 @@ onAuthStateChanged(auth, async user => {
 
 
 </script><dialog id="patientEditDialog" dir="rtl" aria-labelledby="patientEditTitle">
- <div class="dialog-head"><h3 id="patientEditTitle">تعديل بيانات الضامن واتفاق الكانتين</h3><button type="button" class="secondary" onclick="document.getElementById('patientEditDialog').close()">إغلاق</button></div>
+ <div class="dialog-head"><h3 id="patientEditTitle">تعديل البيانات الأساسية والكانتين</h3><button type="button" class="secondary" onclick="document.getElementById('patientEditDialog').close()">إغلاق</button></div>
  <div class="dialog-body">
-  <p class="muted">التعديلات تحفظ مباشرة في ملف المريض وتسجل في سجل المراجعة. بيانات الإقامة الأساسية والدفعات لا تتغير من هذه الشاشة.</p>
+  <p class="muted">التعديلات تسجل في سجل المراجعة. تصحيح تاريخ الدخول وبيانات الأطباء متاح للمالك فقط ويستلزم سببًا.</p>
   <div class="dialog-grid">
+   <label class="field">الاسم الكامل<input id="editFullName" maxlength="180"></label>
+   <label class="field">الرقم القومي<input id="editNationalId" inputmode="numeric" maxlength="14"></label>
+   <label class="field">السن<input id="editAge" maxlength="30"></label>
+   <label class="field">النوع<select id="editGender"><option>ذكر</option><option>أنثى</option></select></label>
+   <label class="field">القسم<select id="editDepartment"><option>رجال</option><option>حريم</option></select></label>
+   <label class="field">الجناح<select id="editWard"><option>جناح نفسي</option><option>جناح تأهيل</option><option>جناح الحريم</option></select></label>
+   <label class="field">الغرفة<input id="editRoom" maxlength="40"></label>
+   <label class="field">تاريخ الدخول<input id="editAdmissionDate" type="date"></label>
+   <label class="field">طبيب التحويل<input id="editReferringDoctor" maxlength="140"></label>
+   <label class="field">طبيب الاستقبال<input id="editReceivingDoctor" maxlength="140"></label>
    <label class="field">اسم الضامن<input id="editGuarantorName" maxlength="120"></label>
    <label class="field">صلة القرابة<input id="editRelationship" maxlength="60"></label>
    <label class="field">رقم التليفون<input id="editPhone" inputmode="numeric" maxlength="11"></label>
