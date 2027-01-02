@@ -1242,7 +1242,7 @@ function showDoctorCases(id,kind){
 }
 document.getElementById("managerDoctors")?.addEventListener("click",async e=>{
  const discountButton=e.target.closest("[data-referral-discount]");
- if(discountButton){await applyReferralResidenceDiscount(discountButton.dataset.referralDiscount);return;}
+ if(discountButton){await window.applyReferralResidenceDiscount(discountButton.dataset.referralDiscount);return;}
  const link=e.target.closest("[data-doctor-kind]");
  if(link){showDoctorCases(link.dataset.doctorId,link.dataset.doctorKind);return;}
  const edit=e.target.closest("[data-edit-doctor]");
@@ -1738,7 +1738,7 @@ window.saveReferralResidenceDiscount=async function(patient,data){
  patient.financialLedgerVersion=currentVersion+1;
  return {...row,id:key,createdAt:new Date().toISOString()};
 };
-async function applyReferralResidenceDiscount(patientCode){
+window.applyReferralResidenceDiscount=async function(patientCode){
  if(!authenticatedOwner){alert("تسجيل خصم الإقامة متاح للمالك فقط.");return;}
  const patient=doctorDemoPatients.find(row=>String(row.code)===String(patientCode));
  if(!patient?.source||!patient.billingAvailable){alert("تعذر حساب إجمالي تكلفة الإقامة المستحقة لهذه الحالة من أسعار الإقامة المحفوظة؛ لم نسمح بتسجيل خصم على أساس غير موثوق.");return;}
