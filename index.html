@@ -1717,7 +1717,7 @@ window.saveReferralResidenceDiscount=async function(patient,data){
  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(identity));
  const key="rd_"+Array.from(new Uint8Array(digest)).map(value=>value.toString(16).padStart(2,"0")).join("").slice(0,48);
  const discountRef=doc(db,discountCollection,key),patientName=String(patient.fullName||patient.name||""),doctorName=String(data.referralDoctorName||"");
- const residenceAdjustmentRef=doc(db,isDemo?"demo_financial_adjustments":"financial_adjustments");
+ const residenceAdjustmentRef=doc(collection(db,isDemo?"demo_financial_adjustments":"financial_adjustments"));
  const gradePeriods=Array.isArray(patient.residenceGradePeriods)&&patient.residenceGradePeriods.length?patient.residenceGradePeriods:[{grade:patient.grade,startDate:patient.admissionDate,endDate:null}];
  const gradePriceSnapshot=[...new Set(gradePeriods.map(period=>String(period.grade||"").trim()))].map(grade=>({grade,...(window.residenceGradePriceMap?.[grade]||{})}));
  const row={patientId:patient.firestoreDocId,patientDocumentId:patient.firestoreDocId,patientCode:patient.code,patientName,referralDoctorId:doctorId,referralDoctorName:doctorName,commissionRate:rate,calculationBase:"total_residence_cost_due",residenceDueAmount:due,grossCommissionAmount:grossCommission,discountMode:String(data.discountMode||"amount"),discountInputValue:Number(data.discountInputValue??total),discountTotalAmount:total,doctorShareAmount:doctorShare,centerShareAmount:centerShare,residenceGradePeriods:gradePeriods,gradePriceSnapshot,effectiveDate,reason,discountKey:key,demoOnly:isDemo,createdBy:authenticatedOwner.uid,createdAt:serverTimestamp()};
