@@ -1691,6 +1691,7 @@ window.saveResidencePriceSchedules=async function(rows){
 window.saveReferralResidenceDiscount=async function(patient,data){
  if(!authenticatedOwner)throw new Error("تسجيل خصم الإقامة متاح للمالك فقط.");
  if(!patient?.code||!patient?.firestoreDocId)throw new Error("تعذر تحديد ملف المريض الأصلي.");
+ if(typeof patient.firestoreDocId!=="string"||!patient.firestoreDocId.trim()||patient.firestoreDocId.includes("/"))throw new Error("معرّف مستند المريض غير صالح؛ أعد تحميل بيانات الحالة.");
  const patientCollection=patient.storageCollection||(patient.demoOnly?"demo_patients":"patients");
  const isDemo=patientCollection==="demo_patients";
  const discountCollection=isDemo?"demo_referral_residence_discounts":"referral_residence_discounts";
@@ -1720,6 +1721,7 @@ window.saveReferralResidenceDiscount=async function(patient,data){
  const gradePeriods=Array.isArray(patient.residenceGradePeriods)&&patient.residenceGradePeriods.length?patient.residenceGradePeriods:[{grade:patient.grade,startDate:patient.admissionDate,endDate:null}];
  const gradePriceSnapshot=[...new Set(gradePeriods.map(period=>String(period.grade||"").trim()))].map(grade=>({grade,...(window.residenceGradePriceMap?.[grade]||{})}));
  const row={patientId:patient.firestoreDocId,patientDocumentId:patient.firestoreDocId,patientCode:patient.code,patientName,referralDoctorId:doctorId,referralDoctorName:doctorName,commissionRate:rate,calculationBase:"total_residence_cost_due",residenceDueAmount:due,grossCommissionAmount:grossCommission,discountMode:String(data.discountMode||"amount"),discountInputValue:Number(data.discountInputValue??total),discountTotalAmount:total,doctorShareAmount:doctorShare,centerShareAmount:centerShare,residenceGradePeriods:gradePeriods,gradePriceSnapshot,effectiveDate,reason,discountKey:key,demoOnly:isDemo,createdBy:authenticatedOwner.uid,createdAt:serverTimestamp()};
+ const undefinedFields=Object.entries(row).filter(([,value])=>value===undefined).map(([field])=>field);if(undefinedFields.length)throw new Error("بيانات غير مكتملة قبل الحفظ: "+undefinedFields.join("، "));
  const audit={action:"referral_residence_discount_added",entityType:"referral_residence_discount",entityId:key,patientId:patient.firestoreDocId,patientCode:patient.code,referralDoctorId:doctorId,oldValue:{residenceDueAmount:due,grossCommissionAmount:grossCommission,priorDoctorDiscount,availableDoctorEntitlement:available},newValue:{discountMode:String(data.discountMode||"amount"),discountInputValue:Number(data.discountInputValue??total),discountTotalAmount:total,doctorShareAmount:doctorShare,centerShareAmount:centerShare,netDoctorEntitlement:Math.round((grossCommission-priorDoctorDiscount-doctorShare)*100)/100},effectiveDate,reason,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()};
  await runTransaction(db,async tx=>{
   const [patientSnapshot,existingSnapshot]=await Promise.all([tx.get(patientRef),tx.get(discountRef)]);
