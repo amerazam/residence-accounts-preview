@@ -1416,11 +1416,15 @@ window.completeResidenceDischarge=async function(patient,payload){
  if(!payload?.dischargeDate||!/^\d{4}-\d{2}-\d{2}$/.test(payload.dischargeDate))throw new Error("تاريخ الخروج غير صالح.");
  const patientCollection=patient.storageCollection||"demo_patients";
  const isDemo=patientCollection==="demo_patients";
- const collectionNames=isDemo?{stays:"demo_stays",payments:"demo_payments",canteenDeposits:"demo_canteen_deposits",canteenTransactions:"demo_canteen_transactions",expenses:"demo_expense_entries",insurance:"demo_insurance_transactions",insuranceReceiptIndex:"demo_insurance_receipt_index",settlements:"demo_exit_settlements",audit:"demo_audit_logs"}:{stays:"stays",payments:"payments",canteenDeposits:"canteen_deposits",canteenTransactions:"canteen_transactions",expenses:"patient_expense_entries",insurance:"insurance_transactions",insuranceReceiptIndex:"insurance_receipt_index",settlements:"exit_settlements",audit:"audit_logs"};
+ const collectionNames=isDemo?{stays:"demo_stays",payments:"demo_payments",canteenDeposits:"demo_canteen_deposits",canteenTransactions:"demo_canteen_transactions",expenses:"demo_expense_entries",adjustments:"demo_financial_adjustments",insurance:"demo_insurance_transactions",insuranceReceiptIndex:"demo_insurance_receipt_index",settlements:"demo_exit_settlements",audit:"demo_audit_logs"}:{stays:"stays",payments:"payments",canteenDeposits:"canteen_deposits",canteenTransactions:"canteen_transactions",expenses:"patient_expense_entries",adjustments:"financial_adjustments",insurance:"insurance_transactions",insuranceReceiptIndex:"insurance_receipt_index",settlements:"exit_settlements",audit:"audit_logs"};
  const patientRef=doc(db,patientCollection,patient.firestoreDocId);
  const stayRef=patient.stayDocumentId?doc(db,collectionNames.stays,patient.stayDocumentId):null;
  const stayLookupQuery=stayRef?null:query(collection(db,collectionNames.stays),where("patientCode","==",patient.code));
- const ledgerQueries=[collectionNames.payments,collectionNames.canteenDeposits,collectionNames.canteenTransactions,collectionNames.expenses].map(name=>query(collection(db,name),where("patientCode","==",patient.code)));
+ const ledgerQueries=[collectionNames.payments,collectionNames.canteenDeposits,collectionNames.canteenTransactions,collectionNames.expenses,collectionNames.adjustments].map(name=>query(collection(db,name),where("patientCode","==",patient.code)));
+ const settlementGradePeriods=(Array.isArray(patient.residenceGradePeriods)&&patient.residenceGradePeriods.length?patient.residenceGradePeriods:[{grade:patient.grade,startDate:patient.admissionDate,endDate:null}]).map(row=>({...row,grade:String(row.grade||"").trim(),startDate:String(row.startDate||patient.admissionDate||""),endDate:row.endDate?String(row.endDate):null})).sort((a,b)=>a.startDate.localeCompare(b.startDate));
+ const settlementGradeNames=[...new Set(settlementGradePeriods.map(row=>row.grade).filter(Boolean))];
+ if(!settlementGradeNames.length)throw new Error("لا توجد درجات إقامة مسجلة يمكن استخدامها في التصفية.");
+ const gradePriceQueries=settlementGradeNames.map(grade=>query(collection(db,isDemo?"demo_grade_prices":"grade_prices"),where("grade","==",grade)));
  const insuranceIdentityFilters=[["patientCode",patient.code],["code",patient.code],["patientDocumentId",patient.firestoreDocId],["patientRef",patient.firestoreDocId],["patientDbId",patient.firestoreDocId],["patientId",patient.firestoreDocId]];
  if(patient.patientId!==undefined&&patient.patientId!==null&&String(patient.patientId)!==String(patient.firestoreDocId))insuranceIdentityFilters.push(["patientId",patient.patientId]);
  const insuranceIdentityQueries=insuranceIdentityFilters.map(([field,value])=>query(collection(db,collectionNames.insurance),where(field,"==",value)));
@@ -1470,8 +1474,10 @@ window.completeResidenceDischarge=async function(patient,payload){
   insuranceReceiptLegacyScan?getDocs(insuranceReceiptLegacyScan):Promise.resolve(null),
   Promise.all(insuranceReceiptQueries.map(ref=>getDocs(ref))),
   stayRef?Promise.resolve(null):getDocs(stayLookupQuery),
-  getDocs(query(collection(db,isDemo?"demo_grade_prices":"grade_prices"),where("grade","==",String(patient.grade||""))))
+  Promise.all(gradePriceQueries.map(ref=>getDocs(ref)))
  ]);
+ if(gradePriceMatches.some((snapshot,index)=>snapshot.docs.length!==1))throw new Error("تعذر العثور على سجل سعر واحد فقط لكل درجة إقامة مستخدمة؛ أوقفنا التصفية لحماية الحساب.");
+ const gradePriceRefs=gradePriceMatches.map(snapshot=>snapshot.docs[0].ref);
  const resolvedStayRef=stayRef||(stayLookupSnap?.docs?.length===1?stayLookupSnap.docs[0].ref:null);
  const stayFound=stayRef?true:Boolean(stayLookupSnap?.docs?.length===1);
  const insuranceReceiptRegistryRead=insuranceReceiptRegistryRef;
@@ -1481,10 +1487,12 @@ window.completeResidenceDischarge=async function(patient,payload){
    tx.get(patientRef),tx.get(settlementRef),
    resolvedStayRef?tx.get(resolvedStayRef):Promise.resolve(null),
    insuranceReceiptRegistryRead?tx.get(insuranceReceiptRegistryRead):Promise.resolve(null),
-   gradePriceMatches.docs[0]?tx.get(gradePriceMatches.docs[0].ref):Promise.resolve(null)
+   ...gradePriceRefs.map(ref=>tx.get(ref))
   ]);
   const currentSnap=primaryReads[0],settlementSnap=primaryReads[1],stayDocSnap=primaryReads[2];
-  const insuranceReceiptRegistrySnap=primaryReads[3],gradePriceSnapshot=primaryReads[4];
+  const insuranceReceiptRegistrySnap=primaryReads[3];
+  const gradePriceSnapshots=primaryReads.slice(4);
+  const gradePriceRows=new Map(settlementGradeNames.map((grade,index)=>[grade,gradePriceSnapshots[index]?.data()]));
   if(!currentSnap.exists())throw new Error("ملف المريض غير موجود في قاعدة البيانات.");
   const patientData=currentSnap.data();
   if(!stayFound||!resolvedStayRef||!stayDocSnap?.exists())throw new Error("تعذر العثور على سجل إقامة واحد مطابق للمريض؛ لم يتم حفظ الخروج.");
@@ -1497,26 +1505,69 @@ window.completeResidenceDischarge=async function(patient,payload){
   const admissionDate=String(currentSnap.data().admissionDate||"");
   const dateParts=value=>{const [year,month,day]=String(value||"").split("-").map(Number);return Date.UTC(year,month-1,day);};
   if(!/^\d{4}-\d{2}-\d{2}$/.test(admissionDate)||dateParts(payload.dischargeDate)<dateParts(admissionDate))throw new Error("تاريخ الدخول أو الخروج غير صالح.");
-  if(!gradePriceSnapshot?.exists())throw new Error("تعذر العثور على جدول أسعار درجة الإقامة الحالية؛ أوقفنا التصفية لحماية الحساب.");
-  const rateRow=gradePriceSnapshot.data();
-  const weeklyPrices=Array.isArray(rateRow.weeklyPrices)?rateRow.weeklyPrices:[];
-  const dailyPrices=Array.isArray(rateRow.dailyPrices)?rateRow.dailyPrices:[];
-  const weeklyAt=index=>{const value=Number(weeklyPrices[Math.min(index,19)]??rateRow.weeklyPrice);if(!Number.isFinite(value)||value<=0)throw new Error("جدول سعر الأسبوع غير مكتمل لدرجة الإقامة الحالية.");return value;};
-  const dailyAt=index=>{const value=Number(dailyPrices[Math.min(index,19)]??rateRow.dailyPrice);if(!Number.isFinite(value)||value<=0)throw new Error("جدول سعر اليوم غير مكتمل لدرجة الإقامة الحالية.");return value;};
+  const dateBefore=value=>new Date(dateParts(value)-86400000).toISOString().slice(0,10);
+  const dateAfterDays=(value,count)=>new Date(dateParts(value)+count*86400000).toISOString().slice(0,10);
   const billingDays=Math.floor((dateParts(payload.dischargeDate)-dateParts(admissionDate))/86400000)+1;
-  const completedWeeks=Math.floor(billingDays/7),extraDays=billingDays%7;
-  const computedStayTotal=payload.medicalException?0:Math.max(weeklyAt(0),Array.from({length:completedWeeks},(_,index)=>weeklyAt(index)).reduce((sum,value)=>sum+value,0)+extraDays*dailyAt(completedWeeks));
-  if(!sameMoney(payload.stayTotal,computedStayTotal))throw new Error("تكلفة الإقامة تغيرت أو لا تطابق جدول الأسعار الحالي. أعد فتح التصفية لمراجعة المبلغ الصحيح.");
+  const normalizedPeriods=settlementGradePeriods.map((period,index)=>{
+   if(!period.grade||!/^\\d{4}-\\d{2}-\\d{2}$/.test(period.startDate)||period.endDate&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(period.endDate))throw new Error("بيانات إحدى فترات درجة الإقامة غير مكتملة.");
+   const next=settlementGradePeriods[index+1];
+   if(next&&period.endDate&&(period.endDate>=next.startDate||dateParts(period.endDate)+86400000<dateParts(next.startDate)))throw new Error("فترات درجات الإقامة بها تداخل أو فجوة؛ صحح تواريخ النقل قبل التصفية.");
+   const end=period.endDate||(next?dateBefore(next.startDate):payload.dischargeDate);
+   return {...period,endDate:end};
+  }).filter(period=>period.startDate<=payload.dischargeDate&&period.endDate>=admissionDate);
+  if(!normalizedPeriods.length||normalizedPeriods[0].startDate>admissionDate||normalizedPeriods[0].endDate<admissionDate||normalizedPeriods[normalizedPeriods.length-1].endDate<payload.dischargeDate)throw new Error("فترات درجات الإقامة لا تغطي كامل مدة الإقامة حتى تاريخ الخروج.");
+  for(let i=1;i<normalizedPeriods.length;i++)if(dateParts(normalizedPeriods[i-1].endDate)+86400000!==dateParts(normalizedPeriods[i].startDate))throw new Error("فترات درجات الإقامة غير متصلة؛ لا يمكن اعتماد التصفية.");
+  const weeklyPrice=(grade,index)=>{
+   const row=gradePriceRows.get(grade);if(!row)throw new Error("جدول أسعار درجة "+grade+" غير متاح.");
+   const values=Array.isArray(row.weeklyPrices)?row.weeklyPrices:[];
+   const value=Number(values[Math.min(index,19)]??row.weeklyPrice);
+   if(!Number.isFinite(value)||value<=0)throw new Error("سعر الأسبوع غير مكتمل لدرجة "+grade+".");
+   return value;
+  };
+  const dailyPrice=(grade,index)=>{
+   const row=gradePriceRows.get(grade);if(!row)throw new Error("جدول أسعار درجة "+grade+" غير متاح.");
+   const values=Array.isArray(row.dailyPrices)?row.dailyPrices:[];
+   const value=Number(values[Math.min(index,19)]??row.dailyPrice);
+   if(!Number.isFinite(value)||value<=0)throw new Error("سعر اليوم غير مكتمل لدرجة "+grade+".");
+   return value;
+  };
+  let computedStayTotal=0;
+  if(!payload.medicalException){
+   normalizedPeriods.forEach(period=>{
+    const from=period.startDate<admissionDate?admissionDate:period.startDate;
+    const to=period.endDate>payload.dischargeDate?payload.dischargeDate:period.endDate;
+    if(to<from)return;
+    const count=Math.floor((dateParts(to)-dateParts(from))/86400000)+1;
+    const fullWeeks=Math.floor(count/7),remainingDays=count%7;
+    for(let week=0;week<fullWeeks;week++)computedStayTotal+=weeklyPrice(period.grade,week);
+    if(remainingDays)computedStayTotal+=remainingDays*dailyPrice(period.grade,fullWeeks);
+   });
+   if(billingDays<7){
+    const firstWeekEnd=payload.dischargeDate<dateAfterDays(admissionDate,6)?payload.dischargeDate:dateAfterDays(admissionDate,6);
+    const firstWeekPeriods=normalizedPeriods.filter(period=>period.startDate<=firstWeekEnd&&period.endDate>=admissionDate);
+    const highestWeeklyPrice=Math.max(...firstWeekPeriods.map(period=>weeklyPrice(period.grade,0)));
+    computedStayTotal=highestWeeklyPrice;
+   }
+  }
+  if(!sameMoney(payload.stayTotal,computedStayTotal))throw new Error("تكلفة الإقامة لا تطابق فترات الدرجات وأسعارها الحالية. أعد فتح التصفية لمراجعة المبلغ الصحيح.");
   const stayDays=Math.floor((dateParts(payload.dischargeDate)-dateParts(admissionDate))/86400000)+1;
   if(payload.medicalException&&stayDays>2)throw new Error("استثناء الخروج الطبي متاح فقط في يوم الدخول أو اليوم التالي.");
   if(insuranceReceiptRegistrySnap?.exists()||legacyReceiptAlreadyUsed||insuranceReceiptQuerySnapsOutside.some(snapshot=>snapshot?.docs?.length))throw new Error("رقم إيصال رد التأمين مستخدم بالفعل. راجع رقم الإيصال قبل اعتماد الخروج.");
   const ledgerRows=ledgerSnaps.map(snap=>snap.docs.map(item=>item.data()));
   const sum=(rows)=>rows.reduce((total,row)=>total+Number(row.amount||0),0);
-  const [stayRows,canteenDepositRows,canteenWithdrawalRows,expenseRows]=ledgerRows;
-  const currentStayPaid=sum(stayRows);
-  const currentCanteenDeposited=sum(canteenDepositRows);
+  const [stayRows,canteenDepositRows,canteenWithdrawalRows,expenseRows,adjustmentRows]=ledgerRows;
+  const ledgerPatient={...patient,...patientData,code:patientData.code,patientId:patientData.patientId??patient.patientId,firestoreDocId:patient.firestoreDocId,documentId:patient.firestoreDocId,storageCollection:patientCollection,demoOnly:isDemo};
+  const allLedgerRows=[...stayRows,...canteenDepositRows,...canteenWithdrawalRows,...expenseRows,...adjustmentRows];
+  const invalidLedgerRows=allLedgerRows.filter(row=>!window.isPatientLedgerEntryForPatient?.(row,ledgerPatient));
+  if(invalidLedgerRows.length)throw new Error("توجد حركات مالية بكود المريض نفسه لكن بهوية أو بيئة مختلفة؛ أوقفنا الخروج حتى لا تُنسب حركة لملف آخر.");
+  const residenceAdjustments=adjustmentRows.filter(row=>row.accountType==="residence");
+  const canteenFundingAdjustments=adjustmentRows.filter(row=>row.accountType==="canteen_funding");
+  const canteenSpendingAdjustments=adjustmentRows.filter(row=>row.accountType==="canteen_spending");
+  if(adjustmentRows.some(row=>!["residence","canteen_funding","canteen_spending"].includes(row.accountType)||!Number.isFinite(Number(row.amount))||Number(row.amount)===0||!String(row.reason||"").trim()))throw new Error("توجد تسوية مالية غير صالحة أو غير مكتملة؛ أوقفنا الخروج.");
+  const currentStayPaid=sum(stayRows)+sum(residenceAdjustments);
+  const currentCanteenDeposited=sum(canteenDepositRows)+sum(canteenFundingAdjustments);
   const automaticLaundry=window.getAutomaticLaundryEntries?.({...patient,...patientData},expenseRows)||[];
-  const currentCanteenSpent=sum(canteenWithdrawalRows)+sum(expenseRows)+sum(automaticLaundry);
+  const currentCanteenSpent=sum(canteenWithdrawalRows)+sum(expenseRows)+sum(automaticLaundry)+sum(canteenSpendingAdjustments);
   if(!sameMoney(currentStayPaid,payload.stayPaid))throw new Error("تغير رصيد الإقامة منذ فتح شاشة الخروج. حدّث الحساب وأعد المراجعة.");
   if(!sameMoney(currentCanteenDeposited,payload.canteenDeposited)||!sameMoney(currentCanteenSpent,payload.canteenSpent))throw new Error("تغير رصيد الكانتين منذ فتح شاشة الخروج. حدّث الحساب وأعد المراجعة.");
   const insuranceDocs=new Map();
