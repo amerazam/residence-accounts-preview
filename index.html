@@ -665,7 +665,8 @@ function renderManagerPatients(){
  const statFilter=managerStatsFilter==='psych'?p=>p.department==='رجال'&&p.ward==='جناح نفسي':managerStatsFilter==='rehab'?p=>p.department==='رجال'&&p.ward==='جناح تأهيل':managerStatsFilter==='women'?p=>p.department==='حريم':()=>true;
  let rows=active.filter(p=>statFilter(p)&&(!dept||p.department===dept)&&(!q||[p.fullName,p.code].some(v=>String(v||'').toLowerCase().includes(q))));
  const key=managerPatientSort.key,dir=managerPatientSort.direction;
- rows.sort((a,b)=>String(key==='department'?(a.department||'')+' '+(a.ward||''):a[key]||'').localeCompare(String(key==='department'?(b.department||'')+' '+(b.ward||''):b[key]||''),'ar',{numeric:true,sensitivity:'base'})*dir);
+ const sortValue=p=>key==='name'?p.fullName||'':key==='department'?(p.department||'')+' '+(p.ward||''):p[key]||'';
+ rows.sort((a,b)=>String(sortValue(a)).localeCompare(String(sortValue(b)),'ar',{numeric:true,sensitivity:'base'})*dir);
  const body=document.getElementById('managerPatientRows');
  if(!body)return;
  body.innerHTML=rows.map(p=>'<tr><td>'+escapeHtml(p.fullName||'—')+'</td><td>'+escapeHtml(p.code||'—')+'</td><td>'+escapeHtml(p.department||'—')+' / '+escapeHtml(p.ward||'—')+'</td><td>'+escapeHtml(p.grade||'—')+'</td><td>'+escapeHtml(p.admissionDate||'—')+'</td><td>'+escapeHtml(p.referringDoctor||'—')+'</td><td><button class="secondary" data-code="'+escapeHtml(p.code)+'" onclick="openPatientByCode(this.dataset.code)">فتح الملف</button></td></tr>').join('')||'<tr><td colspan="7">لا توجد نتائج مطابقة.</td></tr>';
