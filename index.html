@@ -2056,7 +2056,7 @@ window.saveFinancialAdjustment=async function(patient,payload){
  });
  return adjustmentRef.id;
 };
-async function correctFinancialLedger(){
+window.correctFinancialLedger=async function(){
  const patient=selectedPatient||window.currentFinancialPatient;
  if(!patient){alert("افتح ملف المريض أولًا.");return;}
  if(patient.status!=="admitted"){alert("لا يمكن تعديل حساب ملف تم اعتماد خروجه.");return;}
@@ -2085,7 +2085,7 @@ async function correctFinancialLedger(){
   await window.refreshPatientFinancialLedger?.(patient,{force:true});
   alert("تم تسجيل التصحيح كحركة مالية جديدة وربطه بدفتر الحساب وسجل المراجعة دون تعديل أي حركة أصلية.");
  }catch(error){alert("تعذر تسجيل التصحيح المالي: "+(error?.code||error?.message||"خطأ غير معروف"));}
-}
+};
 window.savePatientExpenseEntry=async function(entry){
  if(!authenticatedOwner)throw new Error("انتهت جلسة المالك.");
  window.assertResidencePatientEditable?.(entry?.patientCode);
