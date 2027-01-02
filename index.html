@@ -1290,6 +1290,7 @@ document.getElementById("addDemoDoctor")?.addEventListener("click",async()=>{
  }else receptionDoctors.push({id,name:name.trim()});
  renderDoctors();await persistDoctorCatalog(before);
 });
+document.getElementById("doctorModal")?.addEventListener("click",async e=>{const discountButton=e.target.closest("[data-referral-discount]");if(!discountButton)return;discountButton.disabled=true;const oldLabel=discountButton.textContent;discountButton.textContent="جارٍ التسجيل...";try{await applyReferralResidenceDiscount(discountButton.dataset.referralDiscount);}finally{discountButton.disabled=false;discountButton.textContent=oldLabel;}});
 document.getElementById("closeDoctorModal")?.addEventListener("click",()=>document.getElementById("doctorModal").classList.remove("open"));
 document.getElementById("doctorModal")?.addEventListener("click",e=>{if(e.target.id==="doctorModal")document.getElementById("doctorModal").classList.remove("open")});
 document.getElementById("doctorModalPrint")?.addEventListener("click",()=>{const panel=document.querySelector(".doctor-modal-panel");const w=window.open("","_blank");if(!w)return;w.document.write("<html dir=\"rtl\"><head><title>كشف الطبيب</title></head><body>"+panel.innerHTML+"</body></html>");w.document.close();w.print()});
@@ -1770,7 +1771,7 @@ async function applyReferralResidenceDiscount(patientCode){
   window.residenceReferralResidenceDiscounts=(window.residenceReferralResidenceDiscounts||[]).concat(saved);
   window.syncDemoDoctorPatients?.(patientRecords.filter(row=>row.storageCollection==="demo_patients"));
   showDoctorCases(doctor.id,patient.discharge?"graduate":"resident");
-  alert("تم تسجيل خصم الإقامة وإثباته في سجل المراجعة. لم تتغير تكلفة المريض المستحقة أو نسبة طبيب التحويل الأساسية.");
+  alert("تم تسجيل الخصم في حساب المريض وخفض مديونية الإقامة، مع توزيع قيمته بين طبيب التحويل والمركز حسب الاتفاق. لم تتغير نسبة الطبيب الأساسية.");
  }catch(error){alert("تعذر تسجيل خصم الإقامة: "+(error?.code||error?.message||"خطأ غير معروف"));}
 }
 window.saveDoctorCatalog=async function(refs,recs,receptionFee){
