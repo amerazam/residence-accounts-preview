@@ -54,6 +54,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 #patientEditDialog .dialog-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 @media(max-width:560px){#patientEditDialog .dialog-grid{grid-template-columns:1fr}}
 #financeLedgerLoadStatus{display:none!important}
+.manager-stat-card{cursor:pointer;text-align:inherit;width:100%;font:inherit;color:inherit}.manager-stat-card:focus-visible,.table-sort:focus-visible{outline:2px solid #4fa66a;outline-offset:2px}.table-sort{border:0;background:transparent;color:inherit;font:inherit;font-weight:700;padding:4px 2px;cursor:pointer;white-space:nowrap}
 </style></head>
 <body>
 <div id="authGate">
@@ -91,18 +92,18 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <div class="manager-tabs"><button class="manager-tab" data-nav-page="managerStayPrices">أسعار الإقامة الداخلية</button><button class="manager-tab" data-nav-page="managerServices">أسعار الخدمات والكانتين</button><button class="manager-tab active" data-nav-page="managerPatients">بيانات المرضى المقيمين</button><button class="manager-tab" data-nav-page="managerDischarged">بيانات الخريجين</button><button class="manager-tab" data-nav-page="managerDoctors">أطباء التحويل والاستقبال</button></div>
 <div class="fin-title"><div><h2>بيانات المرضى المقيمين</h2><div class="meta">الشاشة 22 / إدارة ومراجعة ملفات المرضى</div></div></div>
 <div class="grid" style="margin-bottom:14px">
-<div class="card"><div class="muted">إجمالي المرضى المقيمين</div><div class="value" id="managerTotal">0</div></div>
-<div class="card"><div class="muted">رجال / جناح نفسي</div><div class="value" id="managerPsych">0</div></div>
-<div class="card"><div class="muted">رجال / جناح تأهيل</div><div class="value" id="managerRehab">0</div></div>
-<div class="card"><div class="muted">قسم الحريم</div><div class="value" id="managerWomen">0</div></div>
+<button type="button" class="card manager-stat-card" data-manager-stat-filter="all"><div class="muted">إجمالي المرضى المقيمين</div><div class="value" id="managerTotal">0</div></button>
+<button type="button" class="card manager-stat-card" data-manager-stat-filter="psych"><div class="muted">رجال / جناح نفسي</div><div class="value" id="managerPsych">0</div></button>
+<button type="button" class="card manager-stat-card" data-manager-stat-filter="rehab"><div class="muted">رجال / جناح تأهيل</div><div class="value" id="managerRehab">0</div></button>
+<button type="button" class="card manager-stat-card" data-manager-stat-filter="women"><div class="muted">قسم الحريم</div><div class="value" id="managerWomen">0</div></button>
 </div>
 <div class="card">
 <div class="grid" style="align-items:end">
 <label class="field">بحث بالاسم أو الكود<input id="managerSearch" oninput="renderManagerPatients()" placeholder="اكتب الاسم أو الكود"></label>
 <label class="field">القسم<select id="managerDepartment" onchange="renderManagerPatients()"><option value="">كل الأقسام</option><option>رجال</option><option>حريم</option></select></label>
-<label class="field">حالة المريض<select id="managerStatus" onchange="renderManagerPatients()"><option value="admitted">مقيم حاليًا</option><option value="discharged">خرج</option><option value="">الكل</option></select></label>
+<div class="field muted" style="padding:10px 0">يعرض هذا الجدول المرضى المقيمين حاليًا فقط.</div>
 </div>
-<div style="overflow-x:auto;margin-top:12px"><table><thead><tr><th>اسم المريض</th><th>الكود</th><th>القسم / الجناح</th><th>درجة الإقامة</th><th>تاريخ الدخول</th><th>طبيب التحويل</th><th>الإجراء</th></tr></thead><tbody id="managerPatientRows"><tr><td colspan="7">لا توجد بيانات مرضى.</td></tr></tbody></table></div>
+<div style="overflow-x:auto;margin-top:12px"><table><thead><tr><th><button type="button" class="table-sort" data-manager-sort="name">اسم المريض ↕</button></th><th><button type="button" class="table-sort" data-manager-sort="code">الكود ↕</button></th><th><button type="button" class="table-sort" data-manager-sort="department">القسم / الجناح ↕</button></th><th><button type="button" class="table-sort" data-manager-sort="grade">درجة الإقامة ↕</button></th><th><button type="button" class="table-sort" data-manager-sort="admissionDate">تاريخ الدخول ↕</button></th><th><button type="button" class="table-sort" data-manager-sort="referringDoctor">طبيب التحويل ↕</button></th><th>الإجراء</th></tr></thead><tbody id="managerPatientRows"><tr><td colspan="7">لا توجد بيانات مرضى.</td></tr></tbody></table></div>
 <p class="muted">ملاحظة: شاشة الإدارة تعرض البيانات المحفوظة في قاعدة البيانات. صلاحيات الموظفين وتسجيل التعديلات الدائم ستُفعّل ضمن مرحلة تأمين الأدوار وسجل المراجعة.</p>
 </div>
 </section>
@@ -651,16 +652,20 @@ async function openPatientByCode(code){
   if(ledgerStatus)ledgerStatus.textContent='تعذر بدء تحميل الحسابات المالية. أعد فتح الملف بعد لحظات.';
  }
 }
+let managerStatsFilter='all';
+let managerPatientSort={key:'name',direction:1};
 function renderManagerPatients(){
  const q=(document.getElementById('managerSearch')?.value||'').trim().toLowerCase();
  const dept=document.getElementById('managerDepartment')?.value||'';
- const status=document.getElementById('managerStatus')?.value??'admitted';
  const active=patientRecords.filter(p=>(p.status||'admitted')==='admitted');
  const psych=active.filter(p=>p.department==='رجال'&&p.ward==='جناح نفسي').length;
  const rehab=active.filter(p=>p.department==='رجال'&&p.ward==='جناح تأهيل').length;
  const women=active.filter(p=>p.department==='حريم').length;
  [['managerTotal',active.length],['managerPsych',psych],['managerRehab',rehab],['managerWomen',women]].forEach(([id,v])=>{const el=document.getElementById(id);if(el)el.textContent=v;});
- const rows=patientRecords.filter(p=>(!status||(p.status||'admitted')===status)&&(!dept||p.department===dept)&&(!q||[p.fullName,p.code].some(v=>String(v||'').toLowerCase().includes(q))));
+ const statFilter=managerStatsFilter==='psych'?p=>p.department==='رجال'&&p.ward==='جناح نفسي':managerStatsFilter==='rehab'?p=>p.department==='رجال'&&p.ward==='جناح تأهيل':managerStatsFilter==='women'?p=>p.department==='حريم':()=>true;
+ let rows=active.filter(p=>statFilter(p)&&(!dept||p.department===dept)&&(!q||[p.fullName,p.code].some(v=>String(v||'').toLowerCase().includes(q))));
+ const key=managerPatientSort.key,dir=managerPatientSort.direction;
+ rows.sort((a,b)=>String(key==='department'?(a.department||'')+' '+(a.ward||''):a[key]||'').localeCompare(String(key==='department'?(b.department||'')+' '+(b.ward||''):b[key]||''),'ar',{numeric:true,sensitivity:'base'})*dir);
  const body=document.getElementById('managerPatientRows');
  if(!body)return;
  body.innerHTML=rows.map(p=>'<tr><td>'+escapeHtml(p.fullName||'—')+'</td><td>'+escapeHtml(p.code||'—')+'</td><td>'+escapeHtml(p.department||'—')+' / '+escapeHtml(p.ward||'—')+'</td><td>'+escapeHtml(p.grade||'—')+'</td><td>'+escapeHtml(p.admissionDate||'—')+'</td><td>'+escapeHtml(p.referringDoctor||'—')+'</td><td><button class="secondary" data-code="'+escapeHtml(p.code)+'" onclick="openPatientByCode(this.dataset.code)">فتح الملف</button></td></tr>').join('')||'<tr><td colspan="7">لا توجد نتائج مطابقة.</td></tr>';
@@ -986,22 +991,30 @@ function renderServicePrices(){
   const tr=document.createElement("tr");if(!item.active)tr.classList.add("archived-row");
   const name=document.createElement("td");name.textContent=String(item.name||"");tr.append(name);
   const priceCell=document.createElement("td"),price=document.createElement("input");price.type="number";price.min="0";price.dataset.servicePrice=String(item.id||"");price.value=String(Number(item.price||0));price.disabled=!item.active;priceCell.append(price);tr.append(priceCell);
-  const actionCell=document.createElement("td"),button=document.createElement("button");button.type="button";button.className="secondary";button.dataset.serviceToggle=String(item.id||"");button.textContent=item.active?"إيقاف الصنف":"إعادة تفعيل";actionCell.append(button);tr.append(actionCell);
+  const actionCell=document.createElement("td"),saveButton=document.createElement("button"),button=document.createElement("button");saveButton.type="button";saveButton.dataset.serviceSave=String(item.id||"");saveButton.textContent="حفظ";saveButton.style.marginInlineEnd="6px";button.type="button";button.className="secondary";button.dataset.serviceToggle=String(item.id||"");button.textContent=item.active?"إيقاف الصنف":"إعادة تفعيل";actionCell.append(saveButton,button);tr.append(actionCell);
   body.append(tr);
  });
 }
 document.getElementById("serviceSearch")?.addEventListener("input",renderServicePrices);
-document.getElementById("servicePriceRows")?.addEventListener("change",e=>{const id=e.target.dataset.servicePrice;if(id){const item=serviceItems.find(x=>x.id===id);if(item)item.price=Math.max(0,Number(e.target.value)||0);}});
+document.getElementById("servicePriceRows")?.addEventListener("input",e=>{const id=e.target.dataset.servicePrice;if(id){const item=serviceItems.find(x=>x.id===id);if(item)item.price=Math.max(0,Number(e.target.value)||0);}});
+async function persistServicePrices(button,showAlert=true){
+ const oldText=button?.textContent||"حفظ";if(button){button.disabled=true;button.textContent="جارٍ الحفظ...";}
+ const rows=serviceItems.map((item,index)=>({item:item.name,price:Number(item.price),active:item.active!==false,category:item.category||(item.id.startsWith("cigarette")||item.name.includes("سجائر")?"cigarettes":"canteen"),sortOrder:Number(item.sortOrder??index)}));
+ try{await window.saveCanteenPriceCatalog(rows);window.residenceCanteenPrices=rows;window.applyCanteenServicePrices?.(rows);if(showAlert)alert("تم حفظ الصنف والأسعار بنجاح.");return true;}
+ catch(error){console.error("Canteen price save failed:",error);alert("تعذر حفظ أسعار الصنف: "+(error?.code||error?.message||"خطأ غير معروف"));return false;}
+ finally{if(button){button.disabled=false;button.textContent=oldText;}}
+}
+document.getElementById("servicePriceRows")?.addEventListener("click",async e=>{
+ const saveId=e.target.dataset.serviceSave;
+ if(saveId){const item=serviceItems.find(x=>x.id===saveId);if(item){const button=e.target;await persistServicePrices(button,true);}return;}
+ const id=e.target.dataset.serviceToggle;if(id){const item=serviceItems.find(x=>x.id===id);if(item){item.active=!item.active;renderServicePrices();}}
+});
+document.querySelectorAll("[data-manager-stat-filter]").forEach(button=>button.addEventListener("click",()=>{managerStatsFilter=button.dataset.managerStatFilter||"all";renderManagerPatients();}));
+document.querySelectorAll("[data-manager-sort]").forEach(button=>button.addEventListener("click",()=>{const key=button.dataset.managerSort;if(managerPatientSort.key===key)managerPatientSort.direction*=-1;else managerPatientSort={key,direction:1};document.querySelectorAll("[data-manager-sort]").forEach(b=>b.textContent=b.textContent.replace(/[↑↓↕]/g,"").trim()+" ↕");button.textContent=button.textContent.replace("↕",managerPatientSort.direction===1?"↑":"↓");renderManagerPatients();}));
+
 document.getElementById("servicePriceRows")?.addEventListener("click",e=>{const id=e.target.dataset.serviceToggle;if(id){const item=serviceItems.find(x=>x.id===id);if(item){item.active=!item.active;renderServicePrices();}}});
 document.getElementById("addServiceItem")?.addEventListener("click",()=>{const name=prompt("اكتب اسم الصنف الجديد:");if(!name||!name.trim())return;if(serviceItems.some(x=>x.name.trim().toLowerCase()===name.trim().toLowerCase())){alert("هذا الصنف موجود بالفعل.");return;}const price=prompt("اكتب سعر الصنف بالجنيه:","");if(price===null||price.trim()===""||!Number.isFinite(Number(price))||Number(price)<0){alert("أدخل سعرًا صحيحًا.");return;}serviceItems.push({id:"new-"+Date.now(),name:name.trim(),price:Number(price),active:true});renderServicePrices();});
-document.getElementById("saveServicePrices")?.addEventListener("click",async event=>{
- const button=event.currentTarget,oldText=button.textContent;
- const rows=serviceItems.map((item,index)=>({item:item.name,price:Number(item.price),active:item.active!==false,category:item.category||(item.id.startsWith("cigarette")||item.name.includes("سجائر")?"cigarettes":"canteen"),sortOrder:Number(item.sortOrder??index)}));
- button.disabled=true;button.textContent="جارٍ حفظ الأسعار...";
- try{await window.saveCanteenPriceCatalog(rows);window.residenceCanteenPrices=rows;window.applyCanteenServicePrices?.(rows);alert("تم حفظ قائمة أسعار الكانتين والسجائر بنجاح.");}
- catch(error){console.error("Canteen price save failed:",error);alert("تعذر حفظ أسعار الكانتين: "+(error?.code||error?.message||"خطأ غير معروف"));}
- finally{button.disabled=false;button.textContent=oldText;}
-});
+document.getElementById("saveServicePrices")?.addEventListener("click",async event=>{await persistServicePrices(event.currentTarget,true);});
 renderStayPrices();renderServicePrices();
 document.getElementById('exportDischargedExcel')?.addEventListener('click',exportManagerDischargedCsv);
 document.getElementById('downloadDischargedTemplate')?.addEventListener('click',downloadDischargedTemplate);
