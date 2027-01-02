@@ -608,6 +608,8 @@ async function savePatientProfileEdits(){
   phone:document.getElementById("editPhone").value.trim(),
   canteenAgreement:{...agreement,cigarettes:document.getElementById("editCigarettes").value,dailyLimit:Number(document.getElementById("editDailyLimit").value||0),extraMeals:document.getElementById("editExtraMeals").value,laundry,laundryStartDate}
  };
+ const sensitiveChanged=payload.admissionDate!==patient.admissionDate||payload.referringDoctor!==patient.referringDoctor||payload.receivingDoctor!==patient.receivingDoctor;
+ if(sensitiveChanged){payload.auditReason=prompt("سبب تعديل تاريخ الدخول أو بيانات الأطباء (إلزامي):")||"";if(!payload.auditReason){alert("تم إلغاء الحفظ لعدم إدخال سبب التعديل.");return;}}
  if(button){button.disabled=true;button.textContent="جارٍ الحفظ...";}
  try{
   if(typeof window.updateResidencePatientProfile!=="function")throw new Error("خدمة تعديل بيانات المريض غير متاحة.");
@@ -1012,7 +1014,7 @@ async function register(){
   birthDate,age:document.getElementById("age").value,gender:document.getElementById("gender").value,
   guarantorName:document.getElementById("guarantorFull").value.trim(),relationship:document.getElementById("relation").value.trim(),phone:document.getElementById("phone").value.trim(),
   department:document.getElementById("dept").value,grade:gradeText,gradeCode,ward:document.getElementById("ward").value,room:document.getElementById("room").value.trim(),
-  admissionDate:document.getElementById("newAdmission").value,referringDoctor:referralDoctor?.name||externalDoctor,receivingDoctor:receptionDoctor.name,externalDoctor,
+  admissionDate:document.getElementById("newAdmission").value,residenceGradePeriods:[{grade:gradeText,startDate:document.getElementById("newAdmission").value,endDate:null,changeType:"initial"}],referringDoctor:referralDoctor?.name||externalDoctor,receivingDoctor:receptionDoctor.name,externalDoctor,
   referralDoctorId,receptionDoctorId,ref:referralDoctorId,rec:receptionDoctorId,
   insuranceAmount:configuredInsuranceAmount,insurancePaid,insurancePaidAmount:insurancePaid?insuranceAmount:0,
   initialStayPayment:{amount:stay,method:stayMethod,receiptNumber:stayReceipt},
