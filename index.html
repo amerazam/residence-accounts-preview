@@ -142,11 +142,12 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <div><h4>الإقامة والأطباء</h4><p>تاريخ الدخول: <b id="financeAdmissionDate">—</b></p><p>القسم والجناح: <b id="financeWard">—</b></p><p>درجة الإقامة: <b id="financeGrade">—</b></p><p>طبيب التحويل: <b id="financeReferringDoctor">—</b></p><p>طبيب الاستقبال: <b id="financeReceivingDoctor">—</b></p></div>
 <div><h4>بيانات الضامن</h4><p>الاسم: <b id="financeGuarantor">—</b></p><p>صلة القرابة: <b id="financeRelationship">—</b></p><p>رقم التليفون: <b id="financePhone">—</b></p></div>
 <div><h4>اتفاق الكانتين</h4><p>السجائر: <b id="financeCigarettes">—</b></p><p>حد الإنفاق اليومي: <b id="financeDailyLimit">—</b></p><p>خدمة الغسيل: <b id="financeLaundry">—</b></p><p>الوجبات: <b id="financeMeals">—</b></p></div></div></div>
-<div class="card" style="margin:12px 0"><h3>تاريخ احتساب الإقامة (للمعاينة)</h3><div class="grid"><label class="field">تاريخ الدخول<input id="admissionDate" type="date"></label><label class="field">احتساب حتى تاريخ<input id="asOfDate" type="date"></label></div><p class="muted">الأسعار الحالية في هذا النموذج تجريبية وليست أسعارًا معتمدة.</p><div class="grid"><div><span class="muted">تكلفة الإقامة أثناء استمرارها</span><div id="runningCost" class="value">—</div><p id="runningDetail" class="muted"></p><p id="gradePeriodDetails" class="muted">فترات درجات الإقامة تظهر هنا.</p></div><div><span class="muted">تكلفة الإقامة عند التصفية</span><div id="settlementCost" class="value">—</div><p id="settlementDetail" class="muted"></p></div></div></div><h3>الحسابات المالية حتى اليوم</h3><div class="actions" style="margin:8px 0"><button class="secondary" id="refreshPatientLedgerButton" type="button">تحديث الحسابات المالية</button></div><p id="financeLedgerLoadStatus" class="muted" hidden style="display:none!important;margin:6px 0">لم يتم تحميل الحركات بعد.</p>
+<div class="card" style="margin:12px 0"><h3>تاريخ احتساب الإقامة (للمعاينة)</h3><div class="grid"><label class="field">تاريخ الدخول<input id="admissionDate" type="date"></label><label class="field">احتساب حتى تاريخ<input id="asOfDate" type="date"></label></div><p class="muted">الأسعار الحالية في هذا النموذج تجريبية وليست أسعارًا معتمدة.</p><div class="grid"><div><span class="muted">تكلفة الإقامة أثناء استمرارها</span><div id="runningCost" class="value">—</div><p id="runningDetail" class="muted"></p><p id="gradePeriodDetails" class="muted">فترات درجات الإقامة تظهر هنا.</p></div><div><span class="muted">تكلفة الإقامة عند التصفية</span><div id="settlementCost" class="value">—</div><p id="settlementDetail" class="muted"></p></div></div></div><h3>الحسابات المالية حتى اليوم</h3><div class="actions" style="margin:8px 0"><button class="secondary" id="refreshPatientLedgerButton" type="button">تحديث الحسابات المالية</button><button class="secondary" id="correctFinancialLedgerButton" type="button" onclick="correctFinancialLedger()">تصحيح / تسوية حركة مالية</button></div><p id="financeLedgerLoadStatus" class="muted" hidden style="display:none!important;margin:6px 0">لم يتم تحميل الحركات بعد.</p>
 <div class="account-grid">
 <div class="card account-card"><h3>▣ حساب الإقامة (محاسبة أسبوعية)</h3><div class="stats"><div class="stat"><span>تكلفة الإقامة المستحقة (حتى اليوم، الأسبوع الجاري كاملًا)</span><strong id="financeStayDue">0 ج.م</strong></div><div class="stat"><span>إجمالي المدفوع</span><strong id="financeStayPaid">0 ج.م</strong></div><div class="stat"><span>المتبقي للتحصيل</span><strong id="financeStayRemaining">0 ج.م</strong></div></div><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody id="financeStayRows"><tr><td colspan="3">لا توجد دفعات إقامة مسجلة لهذا الملف.</td></tr></tbody></table></div>
 <div class="card account-card"><h3>▣ حساب الكانتين والمصاريف الشخصية</h3><div class="stats"><div class="stat"><span>إجمالي مدفوعات الكانتين</span><strong id="financeCanteenDeposited">0 ج.م</strong></div><div class="stat"><span>إجمالي المسحوبات</span><strong id="financeCanteenSpent">0 ج.م</strong></div><div class="stat"><span>الرصيد المتبقي</span><strong id="financeCanteenBalance">0 ج.م</strong></div></div><table><thead><tr><th>التاريخ</th><th>المبلغ المدفوع</th></tr></thead><tbody id="financeCanteenRows"><tr><td colspan="2">لا توجد مدفوعات كانتين مسجلة لهذا الملف.</td></tr></tbody></table></div></div>
 <div class="card account-card" style="margin:12px 0"><h3>▣ حساب التأمين (مستقل عن الإقامة والكانتين)</h3><div class="stats"><div class="stat"><span>إجمالي التأمين المسدد</span><strong id="financeInsuranceDeposited">0 ج.م</strong></div><div class="stat"><span>إجمالي التأمين المسترد</span><strong id="financeInsuranceRefunded">0 ج.م</strong></div><div class="stat"><span>رصيد التأمين</span><strong id="financeInsuranceBalance">0 ج.م</strong></div></div><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody id="financeInsuranceRows"><tr><td colspan="3">لا توجد حركات تأمين مسجلة لهذا الملف.</td></tr></tbody></table></div>
+<div class="card account-card" style="margin:12px 0"><h3>سجل التصحيحات والتسويات المالية</h3><table><thead><tr><th>التاريخ</th><th>الحساب</th><th>سبب التصحيح</th><th>المبلغ</th></tr></thead><tbody id="financeAdjustmentRows"><tr><td colspan="4">لا توجد تصحيحات مالية مسجلة.</td></tr></tbody></table></div>
 <div class="lower-grid">
 <div class="card"><h3>▦ إضافة دفعات مالية جديدة</h3>
 <div class="payment-block"><h4>الإقامة</h4><div class="payment-row">
@@ -941,6 +942,7 @@ function printAccountStatement(){
  const p=selectedPatient;if(!p){alert('اختر ملف المريض أولًا.');return;}
  const rows=window.getPatientLedgerRows?window.getPatientLedgerRows(p):{stay:[],canteen:[]};
  const canteenPayments=(rows.canteen||[]).filter(x=>x.deposit===true);
+ const adjustmentRows=(rows.adjustments||[]).map(x=>({date:x.transactionDate||x.adjustmentDate,description:(x.accountType==="residence"?"الإقامة":x.accountType==="canteen_funding"?"إيداع كانتين":"مصروف كانتين")+" — "+(x.reason||"تسوية مالية"),amount:x.amount}));
  const insurance=window.getPatientInsuranceAccount?.(p)||{transactions:[],deposited:0,refunded:0,balance:0};
  if(insurance.valid===false){alert("تعذر طباعة كشف الحساب؛ توجد مشكلة في سلامة التأمين: "+(insurance.errors||[]).join(" — "));return;}
  const fmt=d=>d?String(d).split('-').reverse().join('/'): '—';
@@ -954,7 +956,7 @@ function printAccountStatement(){
  const gradePeriods=Array.isArray(p.residenceGradePeriods)&&p.residenceGradePeriods.length?p.residenceGradePeriods:[{grade:p.grade,startDate:p.admissionDate,endDate:p.dischargeDate||localDateValue()}];
  const gradePeriodRows=gradePeriods.map(x=>"<tr><td>"+fmt(x.startDate)+"</td><td>"+fmt(x.endDate||p.dischargeDate||localDateValue())+"</td><td>"+esc(x.grade||"—")+"</td></tr>").join("");
  const w=window.open('','_blank');if(!w){alert('اسمح بفتح نافذة الطباعة لهذا الموقع ثم حاول مرة أخرى.');return;}
- w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>بيان تكاليف</title><style>body{font-family:Tahoma,Arial,sans-serif;color:#302923;margin:25px;font-size:14px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:4px solid #4fa66a;padding-bottom:12px;margin-bottom:20px}h1{text-align:center;font-size:23px;margin:0}.stay-note{margin:12px 0 18px;line-height:2;font-size:16px;font-weight:700;color:#302923;background:#f5f8f5;border-right:4px solid #4fa66a;padding:10px 12px}h2{font-size:17px;margin:22px 0 8px}table{width:100%;border-collapse:collapse;margin:8px 0 18px}td,th{border:1px solid #b9c8bd;padding:9px;text-align:right}th{background:#edf6ef}.empty{text-align:center;color:#777}.sign{margin-top:55px;text-align:left}.identity{font-weight:bold;color:#755044}.stay-note{margin:6px 0 10px;line-height:1.8}@media print{body{margin:12mm}}</style></head><body><header><div class="identity">دار الحياة<br>حسابات الإقامة الداخلية</div><h1>بيان تكاليف</h1><div>تاريخ الإصدار: '+fmt(localDateValue())+'</div></header><h2>بيانات الحالة</h2><table><tr><th>اسم المريض</th><td>'+esc(patientName)+'</td><th>كود المريض</th><td>'+esc(p.code||'—')+'</td></tr><tr><th>درجة الإقامة</th><td>'+esc(grade)+'</td><th>تاريخ الدخول</th><td>'+fmt(p.admissionDate)+'</td></tr><tr><th>تاريخ الخروج</th><td colspan="3">'+esc(stayStatus)+'</td></tr></table><h2>فترات درجات الإقامة</h2><table><thead><tr><th>من</th><th>إلى</th><th>الدرجة</th></tr></thead><tbody>'+gradePeriodRows+'</tbody></table><h2>مدفوعات الإقامة</h2><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>'+tableRows(rows.stay||[])+'</tbody></table><p class="stay-note">المبالغ المدفوعة تحت حساب:<br>الإقامة الداخلية - الإشراف الطبي - الرعاية التمريضية - الأدوية والمستلزمات الطبية - الفحوصات المعملية - رسوم المجلس الإقليمي.</p><h2>مدفوعات كانتين</h2><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>'+tableRows(canteenPayments)+'</tbody></table><h2>حساب التأمين المستقل</h2><p>المسدد: '+money(insurance.deposited)+' — المسترد: '+money(insurance.refunded)+' — الرصيد: '+money(insurance.balance)+'</p><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>'+tableRows(insurance.transactions.map(x=>({date:x.transactionDate||x.paymentDate||x.depositDate,description:x.transactionType==="insurance_refund"||x.transactionType==="refund"?"رد التأمين":"إيداع التأمين",amount:x.amount})))+'</tbody></table><div class="sign">توقيع موظف الاستقبال: ....................................</div><script>window.onload=function(){window.print()}<\\/script></body></html>');
+ w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>بيان تكاليف</title><style>body{font-family:Tahoma,Arial,sans-serif;color:#302923;margin:25px;font-size:14px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:4px solid #4fa66a;padding-bottom:12px;margin-bottom:20px}h1{text-align:center;font-size:23px;margin:0}.stay-note{margin:12px 0 18px;line-height:2;font-size:16px;font-weight:700;color:#302923;background:#f5f8f5;border-right:4px solid #4fa66a;padding:10px 12px}h2{font-size:17px;margin:22px 0 8px}table{width:100%;border-collapse:collapse;margin:8px 0 18px}td,th{border:1px solid #b9c8bd;padding:9px;text-align:right}th{background:#edf6ef}.empty{text-align:center;color:#777}.sign{margin-top:55px;text-align:left}.identity{font-weight:bold;color:#755044}.stay-note{margin:6px 0 10px;line-height:1.8}@media print{body{margin:12mm}}</style></head><body><header><div class="identity">دار الحياة<br>حسابات الإقامة الداخلية</div><h1>بيان تكاليف</h1><div>تاريخ الإصدار: '+fmt(localDateValue())+'</div></header><h2>بيانات الحالة</h2><table><tr><th>اسم المريض</th><td>'+esc(patientName)+'</td><th>كود المريض</th><td>'+esc(p.code||'—')+'</td></tr><tr><th>درجة الإقامة</th><td>'+esc(grade)+'</td><th>تاريخ الدخول</th><td>'+fmt(p.admissionDate)+'</td></tr><tr><th>تاريخ الخروج</th><td colspan="3">'+esc(stayStatus)+'</td></tr></table><h2>فترات درجات الإقامة</h2><table><thead><tr><th>من</th><th>إلى</th><th>الدرجة</th></tr></thead><tbody>'+gradePeriodRows+'</tbody></table><h2>مدفوعات الإقامة</h2><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>'+tableRows(rows.stay||[])+'</tbody></table><p class="stay-note">المبالغ المدفوعة تحت حساب:<br>الإقامة الداخلية - الإشراف الطبي - الرعاية التمريضية - الأدوية والمستلزمات الطبية - الفحوصات المعملية - رسوم المجلس الإقليمي.</p><h2>مدفوعات كانتين</h2><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>'+tableRows(canteenPayments)+'</tbody></table><h2>التصحيحات والتسويات المالية</h2><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>'+tableRows(adjustmentRows)+'</tbody></table><h2>حساب التأمين المستقل</h2><p>المسدد: '+money(insurance.deposited)+' — المسترد: '+money(insurance.refunded)+' — الرصيد: '+money(insurance.balance)+'</p><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>'+tableRows(insurance.transactions.map(x=>({date:x.transactionDate||x.paymentDate||x.depositDate,description:x.transactionType==="insurance_refund"||x.transactionType==="refund"?"رد التأمين":"إيداع التأمين",amount:x.amount})))+'</tbody></table><div class="sign">توقيع موظف الاستقبال: ....................................</div><script>window.onload=function(){window.print()}<\\/script></body></html>');
  w.document.close();
 }
 async function quickExpense(type,amountId,descId,extraId){
@@ -1709,16 +1711,16 @@ async function loadResidencePatients(){
   window.applyCanteenServicePrices?.(window.residenceCanteenPrices);
   const savedFee=Number(receptionFeeSnap.exists()?receptionFeeSnap.data().value:receptionDoctorSnap.docs[0]?.data()?.caseFee??500);
   window.applyResidenceDoctorCatalog?.(referralDoctorSnap.docs.map(x=>x.data()),receptionDoctorSnap.docs.map(x=>x.data()),savedFee);
-  const [paymentSnap,depositSnap,withdrawalSnap,expenseSnap,insuranceSnap]=await Promise.all([
+  const [paymentSnap,depositSnap,withdrawalSnap,expenseSnap,insuranceSnap,adjustmentSnap]=await Promise.all([
     getDocs(collection(db,"demo_payments")),getDocs(collection(db,"demo_canteen_deposits")),
     getDocs(collection(db,"demo_canteen_transactions")),getDocs(collection(db,"demo_expense_entries")),
-    getDocs(collection(db,"demo_insurance_transactions"))
+    getDocs(collection(db,"demo_insurance_transactions")),getDocs(collection(db,"demo_financial_adjustments"))
   ]);
   // Demo data is authoritative for the preview. Optional live reads must not block it.
   const liveResults=await Promise.allSettled([
     getDocs(collection(db,"payments")),getDocs(collection(db,"canteen_deposits")),
     getDocs(collection(db,"canteen_transactions")),getDocs(collection(db,"patient_expense_entries")),
-    getDocs(collection(db,"insurance_transactions"))
+    getDocs(collection(db,"insurance_transactions")),getDocs(collection(db,"financial_adjustments"))
   ]);
   const liveDocs=liveResults.map(result=>result.status==="fulfilled"?result.value.docs:[]);
   const markRows=(docs,demo)=>docs.map(x=>({...x.data(),demoOnly:demo}));
@@ -1728,6 +1730,7 @@ async function loadResidencePatients(){
   window.residenceCanteenPrices=canteenPriceSnap.docs.map(x=>x.data());
   window.residenceExpenseEntries=[...markRows(expenseSnap.docs,true),...markRows(liveDocs[3],false)];
   window.residenceInsuranceTransactions=[...markRows(insuranceSnap.docs,true),...markRows(liveDocs[4],false)];
+  window.residenceFinancialAdjustmentEntries=[...markRows(adjustmentSnap.docs,true),...markRows(liveDocs[5],false)];
   window.residenceLedgerLoadedAt=Date.now();
   window.financialLedgerFresh=true;
   // The patient list is rendered before finance collections finish loading.
@@ -1926,7 +1929,14 @@ window.getPatientLedgerRows=function(p){
  const expenses=(window.residenceExpenseEntries||[]).filter(match);
  expenses.forEach(x=>canteen.push({date:x.transactionDate,description:(x.type==="أدوية"?"أدوية ومستلزمات عضوية: "+x.description:(x.type+": "+x.description))+(x.nurseName?" — الممرض: "+x.nurseName:""),printDescription:x.type==="أدوية"?"أدوية ومستلزمات عضوية":x.type+": "+x.description,amount:Number(x.amount||0),nurseName:x.nurseName||""}));
  (window.getAutomaticLaundryEntries?.(p,expenses)||[]).forEach(x=>canteen.push({date:x.transactionDate,description:x.description,printDescription:x.printDescription,amount:Number(x.amount||0),withdrawal:true,laundryWeekly:true}));
- return {stay,canteen:canteen.sort((a,b)=>String(a.date).localeCompare(String(b.date)))};
+ const adjustments=(window.residenceFinancialAdjustmentEntries||[]).filter(match);
+ adjustments.forEach(x=>{
+  const amount=Number(x.amount||0),date=x.transactionDate||x.adjustmentDate;
+  if(x.accountType==="residence")stay.push({date,description:"تصحيح مالي للإقامة: "+x.reason,amount,adjustment:true});
+  else if(x.accountType==="canteen_funding")canteen.push({date,description:"تسوية إيداع كانتين: "+x.reason,amount,deposit:true,adjustment:true});
+  else if(x.accountType==="canteen_spending")canteen.push({date,description:"تسوية مصروف كانتين: "+x.reason,amount,withdrawal:true,adjustment:true});
+ });
+ return {stay,canteen:canteen.sort((a,b)=>String(a.date).localeCompare(String(b.date))),adjustments};
 };
 window.renderPatientFinancialLedger=function(p){
  window.renderPatientInsuranceAccount?.(p);
@@ -1935,6 +1945,7 @@ window.renderPatientFinancialLedger=function(p){
  fill("financeStayRows",rows.stay.slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))),3);
  const deposits=rows.canteen.filter(x=>x.deposit).slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
  fill("financeCanteenRows",deposits,2);
+ const adjustmentBody=document.getElementById("financeAdjustmentRows");if(adjustmentBody){adjustmentBody.replaceChildren();const adjustments=(rows.adjustments||[]).slice().sort((a,b)=>String(b.transactionDate||"").localeCompare(String(a.transactionDate||"")));if(!adjustments.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=4;td.textContent="لا توجد تصحيحات مالية مسجلة.";tr.append(td);adjustmentBody.append(tr);}else adjustments.forEach(x=>{const tr=document.createElement("tr"),account=x.accountType==="residence"?"الإقامة":x.accountType==="canteen_funding"?"إيداع كانتين":"مصروف كانتين";[x.transactionDate||"—",account,x.reason||"—",fmt(x.amount)].forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.append(td);});adjustmentBody.append(tr);});}
  const paid=rows.stay.reduce((a,x)=>a+Number(x.amount||0),0),deposited=deposits.reduce((a,x)=>a+Number(x.amount||0),0),withdrawn=rows.canteen.filter(x=>!x.deposit).reduce((a,x)=>a+Number(x.amount||0),0);
  const start=String(p.admissionDate||document.getElementById("admissionDate")?.value||"");
  const end=String(document.getElementById("asOfDate")?.value||localDateValue());
@@ -2075,7 +2086,7 @@ window.saveResidencePatient = async function(payload){
  });
 };
 
-const demoCollectionNames=["demo_settings","demo_insurance_transactions","demo_insurance_receipt_index","demo_exit_settlements","demo_test_batches","demo_expense_entries","demo_audit_logs","demo_referral_doctors","demo_reception_doctors","demo_patients","demo_stays","demo_payments","demo_canteen_transactions","demo_canteen_deposits","demo_grade_prices","demo_canteen_prices","demo_discounts","demo_referral_commissions","demo_reception_commissions","demo_patient_national_index","demo_system_counters"];
+const demoCollectionNames=["demo_settings","demo_insurance_transactions","demo_insurance_receipt_index","demo_exit_settlements","demo_test_batches","demo_expense_entries","demo_audit_logs","demo_referral_doctors","demo_reception_doctors","demo_patients","demo_stays","demo_payments","demo_canteen_transactions","demo_canteen_deposits","demo_grade_prices","demo_canteen_prices","demo_discounts","demo_referral_commissions","demo_reception_commissions","demo_patient_national_index","demo_system_counters","demo_financial_adjustments"];
 const purgeDemoButton=document.getElementById("purgeDemoFirestore");
 
 const diagnoseDemoFinanceButton=document.getElementById("diagnoseDemoFinance");
@@ -2206,8 +2217,8 @@ window.refreshPatientFinancialLedgerInternal = async function(patient,generation
  const show=value=>{if(status)status.textContent=value;};
  show("جارٍ تحميل الحركات المالية من قاعدة البيانات...");
  try{
-  const demoNames=["demo_payments","demo_canteen_deposits","demo_canteen_transactions","demo_expense_entries","demo_insurance_transactions"];
-  const liveNames=["payments","canteen_deposits","canteen_transactions","patient_expense_entries","insurance_transactions"];
+  const demoNames=["demo_payments","demo_canteen_deposits","demo_canteen_transactions","demo_expense_entries","demo_insurance_transactions","demo_financial_adjustments"];
+  const liveNames=["payments","canteen_deposits","canteen_transactions","patient_expense_entries","insurance_transactions","financial_adjustments"];
   const allNames=[...demoNames,...liveNames];
   const patientCollection=patient.storageCollection||(patient.demoOnly?"demo_patients":"patients");
   const patientDocumentId=patient.firestoreDocId||patient.id||patient.documentId;
@@ -2240,14 +2251,15 @@ window.refreshPatientFinancialLedgerInternal = async function(patient,generation
    return result.value.docs.map(d=>({...d.data(),firestoreDocId:d.id,demoOnly:demo}));
   });
   const failed=results.map((result,index)=>result.status==="rejected"?allNames[index]+": "+(result.reason?.code||result.reason?.message||"read failed"):null).filter(Boolean);
-  const requiredIndexes=patient.demoOnly===true||patient.storageCollection==="demo_patients"?[0,1,2,3,4]:[5,6,7,8,9];
+  const requiredIndexes=patientCollection==="demo_patients"?[0,1,2,3,4,5]:[6,7,8,9,10,11];
   const requiredFailures=requiredIndexes.map(index=>results[index].status==="rejected"?allNames[index]+": "+(results[index].reason?.code||results[index].reason?.message||"read failed"):null).filter(Boolean);
   if(requiredFailures.length)throw new Error("تعذر التحقق الكامل من الحساب المالي؛ أوقفنا التصفية لحماية الأرصدة. "+requiredFailures.join(" | "));
-  window.residencePaymentEntries=[...rows[0],...rows[5]];
-  window.residenceCanteenDeposits=[...rows[1],...rows[6]];
-  window.residenceCanteenTransactions=[...rows[2],...rows[7]];
-  window.residenceExpenseEntries=[...rows[3],...rows[8]];
-  window.residenceInsuranceTransactions=[...rows[4],...rows[9]];
+  window.residencePaymentEntries=[...rows[0],...rows[6]];
+  window.residenceCanteenDeposits=[...rows[1],...rows[7]];
+  window.residenceCanteenTransactions=[...rows[2],...rows[8]];
+  window.residenceExpenseEntries=[...rows[3],...rows[9]];
+  window.residenceInsuranceTransactions=[...rows[4],...rows[10]];
+  window.residenceFinancialAdjustmentEntries=[...rows[5],...rows[11]];
   window.residenceLedgerLoadedAt=Date.now();
   window.financialLedgerFresh=true;
   if(typeof window.renderPatientFinancialLedger!=="function")throw new Error("دالة عرض الحساب المالي غير متاحة.");
