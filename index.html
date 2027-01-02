@@ -2130,6 +2130,7 @@ window.updateResidencePatientProfile=async function(patient,payload){
  const oldIndexRef=nationalIdChanged?doc(db,indexCollection,oldNationalKey):null;
  const newIndexRef=nationalIdChanged?doc(db,indexCollection,newNationalKey):null;
  payload.name=String(payload.fullName||"").trim();
+ payload.birthDate=payload.birthDate||patient.birthDate||"";
  const editableFields=["fullName","name","nationalId","birthDate","age","gender","department","ward","room","admissionDate","residenceGradePeriods","referringDoctor","receivingDoctor","referralDoctorId","receptionDoctorId","ref","rec","guarantorName","relationship","phone","canteenAgreement"];
  const oldValue={},newValue={},changedFields=[];
  editableFields.forEach(key=>{const before=patient[key]??null,after=payload[key]??(key==="residenceGradePeriods"?patient.residenceGradePeriods:null);if(JSON.stringify(before)!==JSON.stringify(after)){oldValue[key]=before;newValue[key]=after;changedFields.push(key);}});
