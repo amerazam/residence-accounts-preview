@@ -915,12 +915,13 @@ function calculate(){
   if(d1)d1.textContent='أدخل تاريخ الدخول وتاريخ احتساب صحيحين.';if(d2)d2.textContent='';if(d3)d3.textContent='';return;
  }
  const patient=window.currentFinancialPatient||selectedPatient;
- const billing=calculateResidenceCharge(patient,end,"running");
- const periodsEl=document.getElementById("gradePeriodDetails");if(periodsEl){const periods=billing.periods||[];periodsEl.textContent=periods.length?periods.map(x=>x.grade+" من "+x.startDate+" إلى "+x.endDate+" — "+x.days+" يوم — "+money(x.amount)).join(" | "):"لا توجد فترات درجات مسجلة."; }
- const {days,running,settlement}=billing;
+ const runningBilling=calculateResidenceCharge(patient,end,"running");
+ const settlementBilling=calculateResidenceCharge(patient,end,"settlement");
+ const periodsEl=document.getElementById("gradePeriodDetails");if(periodsEl){const periods=settlementBilling.periods||[];periodsEl.textContent=periods.length?periods.map(x=>x.grade+" من "+x.startDate+" إلى "+x.endDate+" — "+x.days+" يوم — "+money(x.amount)).join(" | "):"لا توجد فترات درجات مسجلة."; }
+ const days=settlementBilling.days,running=runningBilling.running,settlement=settlementBilling.settlement;
  const weekCount=Math.ceil(days/7),completed=Math.floor(days/7),partial=days%7;
  const detailRun='مدة الإقامة: '+days+' يومًا — الأسبوع الجاري رقم '+weekCount+' محسوب كاملًا أثناء استمرار الإقامة.';
- const detailSet=days<7?'الحد الأدنى للإقامة أسبوع كامل.':completed+' أسبوع مكتمل'+(partial?' + '+partial+' أيام فعلية من الأسبوع الأخير × '+money(billing.dailyAt?billing.dailyAt(completed):dailyRate):' — لا توجد أيام زائدة.');
+ const detailSet=days<7?'الحد الأدنى للإقامة أسبوع كامل.':completed+' أسبوع مكتمل'+(partial?' + '+partial+' أيام فعلية من الأسبوع الأخير حسب سعر الدرجة في كل فترة.':' — لا توجد أيام زائدة.');
  document.getElementById('runningCost').textContent=money(running);
  document.getElementById('runningDetail').textContent=detailRun;
  document.getElementById('settlementCost').textContent=money(settlement);
