@@ -842,7 +842,7 @@ function calculateResidenceCharge(patient,endDate,mode="settlement"){
  }
  let settlement=running;
  if(days<7){
-  const firstWeekGrades=gradePeriods.filter(p=>p.startDate<=end&&(!p.endDate||p.endDate>=start)).map(p=>String(p.grade||""));
+  const firstWeekEnd=new Date(dateOnly(start)+6*86400000).toISOString().slice(0,10);\n  const firstWeekGrades=gradePeriods.filter(p=>p.startDate<=firstWeekEnd&&(!p.endDate||p.endDate>=start)).map(p=>String(p.grade||""));
   const highest=firstWeekGrades.reduce((best,g)=>price(g,0,"weekly")>price(best,0,"weekly")?g:best,firstWeekGrades[0]||patient.grade);
   settlement=price(highest,0,"weekly");
  }
