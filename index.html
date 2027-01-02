@@ -136,7 +136,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;bor
 <section id="finance">
 <div id="financeReadOnlyBanner" class="notice" style="display:none;border-right-color:#a34c4c;background:#fff4f2;color:#873f3f;font-weight:bold">هذه الحالة تم خروجها — الملف المالي للمعاينة فقط، ولا يمكن إجراء أي تعديلات أو إضافة معاملات.</div>
 <div class="fin-title"><div><h2>الملف المالي للمريض — إدارة حسابات الإقامة والكانتين</h2><div class="meta">الرئيسية / الاستقبال / الملف المالي للمريض (الشاشة 4)</div></div><div class="meta">الكود: <b id="patientCode">—</b>　|　درجة الإقامة: <b id="patientGrade">—</b>　|　حالة الحساب: <b id="financeStatus">نشط</b>　<span id="financeStatusNote" style="color:#39815e">● مقيم حاليًا</span></div></div>
-<div class="card patient-card"><div class="card-head"><h3>▤ بطاقة بيانات المريض والضامن والاتفاق</h3><button class="secondary" onclick="openPatientEditDialog()">✎ تعديل البيانات الأساسية والكانتين</button></div>
+<div class="card patient-card"><div class="card-head"><h3>▤ بطاقة بيانات المريض والضامن والاتفاق</h3><div><button class="secondary" onclick="openPatientEditDialog()">✎ تعديل البيانات الأساسية والكانتين</button> <button class="secondary" onclick="correctResidenceGrade()">تصويب درجة الإقامة</button> <button class="secondary" onclick="transferResidenceGrade()">تعديل درجة الإقامة (نقل فعلي)</button></div></div>
 <div class="patient-data">
 <div><h4>بيانات المريض</h4><p>الاسم: <b id="patientName">—</b></p><p>كود المريض: <b id="financePatientCode">—</b></p><p>الرقم القومي: <b id="financeNationalId">—</b></p><p>السن: <b id="financeAge">—</b>　 النوع: <b id="financeGender">—</b></p></div>
 <div><h4>الإقامة والأطباء</h4><p>تاريخ الدخول: <b id="financeAdmissionDate">—</b></p><p>القسم والجناح: <b id="financeWard">—</b></p><p>درجة الإقامة: <b id="financeGrade">—</b></p><p>طبيب التحويل: <b id="financeReferringDoctor">—</b></p><p>طبيب الاستقبال: <b id="financeReceivingDoctor">—</b></p></div>
@@ -602,6 +602,46 @@ async function savePatientProfileEdits(){
  }catch(error){alert("تعذر حفظ التعديلات: "+(error?.code||error?.message||"خطأ غير معروف"));}
  finally{if(button){button.disabled=false;button.textContent="حفظ التعديلات";}}
 }
+
+async function persistResidenceGradeChange(patient,periods,newGrade,changeType,effectiveDate,reason){
+ if(!authenticatedOwner)throw new Error("هذه العملية متاحة للمالك فقط.");
+ if(!patient?.firestoreDocId||!patient?.code)throw new Error("تعذر تحديد ملف المريض.");
+ if(!reason.trim())throw new Error("سبب التعديل مطلوب للتدقيق.");
+ const patientRef=doc(db,patient.storageCollection||"demo_patients",patient.firestoreDocId),auditRef=doc(collection(db,"demo_audit_logs"));
+ const oldValue={grade:patient.grade,residenceGradePeriods:patient.residenceGradePeriods||[]};
+ const nextVersion=Number(patient.financialLedgerVersion||0)+1;
+ await runTransaction(db,async tx=>{
+  const snap=await tx.get(patientRef);
+  if(!snap.exists()||snap.data().code!==patient.code||snap.data().status!=="admitted")throw new Error("ملف المريض غير متاح للتعديل.");
+  tx.set(patientRef,{grade:newGrade,gradeCode:({فردي:"A",زوجي:"B",جماعي:"C",VIP:"S"})[newGrade],residenceGradePeriods:periods,financialLedgerVersion:nextVersion,financialLedgerUpdatedAt:serverTimestamp(),updatedAt:serverTimestamp(),updatedBy:authenticatedOwner.uid},{merge:true});
+  tx.set(auditRef,{action:changeType,entityType:"patient",entityId:patient.firestoreDocId,patientCode:patient.code,oldValue,newValue:{grade:newGrade,residenceGradePeriods:periods},effectiveDate,reason,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()});
+ });
+ patient.grade=newGrade;patient.gradeCode=({فردي:"A",زوجي:"B",جماعي:"C",VIP:"S"})[newGrade];patient.residenceGradePeriods=periods;patient.financialLedgerVersion=nextVersion;
+ document.getElementById("financeGrade").textContent=patient.grade+" ("+patient.gradeCode+")";
+ document.getElementById("patientGrade").textContent=patient.grade+" ("+patient.gradeCode+")";
+ calculate();await window.refreshPatientFinancialLedger?.(patient,{force:true});
+ alert("تم حفظ تغيير درجة الإقامة وإثباته في سجل المراجعة.");
+}
+async function correctResidenceGrade(){
+ const p=selectedPatient||window.currentFinancialPatient;if(!p||p.status==="discharged"){alert("افتح ملف مريض مقيم أولًا.");return;}
+ const grade=prompt("اكتب درجة الإقامة الصحيحة من: فردي، زوجي، جماعي، VIP",p.grade||"");if(!grade)return;
+ if(!["فردي","زوجي","جماعي","VIP"].includes(grade.trim())){alert("درجة الإقامة غير صحيحة.");return;}
+ const reason=prompt("سبب تصويب الدرجة (إلزامي):");if(!reason)return;
+ const periods=[{grade:grade.trim(),startDate:p.admissionDate,endDate:null,changeType:"correction"}];
+ try{await persistResidenceGradeChange(p,periods,grade.trim(),"residence_grade_corrected",p.admissionDate,reason);}catch(e){alert("تعذر التصويب: "+(e.message||e));}
+}
+async function transferResidenceGrade(){
+ const p=selectedPatient||window.currentFinancialPatient;if(!p||p.status==="discharged"){alert("افتح ملف مريض مقيم أولًا.");return;}
+ const date=prompt("تاريخ بدء الدرجة الجديدة بصيغة YYYY-MM-DD",localDateValue());if(!date||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||date<p.admissionDate){alert("تاريخ النقل غير صحيح.");return;}
+ const grade=prompt("اكتب الدرجة الجديدة: فردي، زوجي، جماعي، VIP");if(!grade)return;
+ if(!["فردي","زوجي","جماعي","VIP"].includes(grade.trim())){alert("درجة الإقامة غير صحيحة.");return;}
+ const reason=prompt("سبب النقل (إلزامي):");if(!reason)return;
+ const current=(Array.isArray(p.residenceGradePeriods)&&p.residenceGradePeriods.length?p.residenceGradePeriods:[{grade:p.grade,startDate:p.admissionDate,endDate:null}]).map(x=>({...x}));
+ const last=current[current.length-1];if(last.startDate>=date){alert("تاريخ النقل يجب أن يأتي بعد بداية الفترة الحالية.");return;}
+ last.endDate=new Date(dateOnly(date)-86400000).toISOString().slice(0,10);
+ current.push({grade:grade.trim(),startDate:date,endDate:null,changeType:"transfer"});
+ try{await persistResidenceGradeChange(p,current,grade.trim(),"residence_grade_transferred",date,reason);}catch(e){alert("تعذر تغيير الدرجة: "+(e.message||e));}
+}
 async function openPatientByCode(code){
  const patient=patientRecords.find(p=>p.code===code);
  if(!patient){alert('تعذر العثور على بيانات هذا المريض في قاعدة البيانات. حدّث الصفحة وحاول مرة أخرى.');return;}
@@ -785,18 +825,29 @@ function grades(){let w=document.getElementById('dept').value==='حريم';docum
 function dateOnly(s){const [y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)}
 function calculateResidenceCharge(patient,endDate,mode="settlement"){
  const start=String(patient?.admissionDate||""),end=String(endDate||"");
- if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||end<start)return {days:0,running:0,settlement:0};
+ if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(start)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(end)||end<start)return {days:0,running:0,settlement:0,periods:[]};
  const days=Math.floor((dateOnly(end)-dateOnly(start))/86400000)+1;
- const weeks=Math.ceil(days/7),completed=Math.floor(days/7),partial=days%7;
- const grade=String(patient?.grade||"").trim(),rates=window.residenceGradePriceMap?.[grade];
- const weeklyPrices=Array.isArray(rates?.weeklyPrices)?rates.weeklyPrices:[];
- const dailyPrices=Array.isArray(rates?.dailyPrices)?rates.dailyPrices:[];
- const weeklyAt=index=>{const value=Number(weeklyPrices[Math.min(index,19)]??rates?.weeklyPrice);return Number.isFinite(value)&&value>0?value:Number(tariffs[0]||0);};
- const dailyAt=index=>{const value=Number(dailyPrices[Math.min(index,19)]??rates?.dailyPrice);return Number.isFinite(value)&&value>0?value:Number(dailyRate||0);};
- const running=Array.from({length:weeks},(_,i)=>weeklyAt(i)).reduce((sum,value)=>sum+value,0);
- const settlementBeforeMinimum=Array.from({length:completed},(_,i)=>weeklyAt(i)).reduce((sum,value)=>sum+value,0)+partial*dailyAt(completed);
- const settlement=Math.max(weeklyAt(0),settlementBeforeMinimum);
- return {days,running,settlement:patient?.medicalExitException&&end===patient.dischargeDate?0:settlement,weeklyAt,dailyAt};
+ const gradePeriods=(Array.isArray(patient.residenceGradePeriods)&&patient.residenceGradePeriods.length?patient.residenceGradePeriods:[{grade:patient.grade,startDate:start,endDate:null}]).map(x=>({...x,startDate:String(x.startDate||start),endDate:x.endDate?String(x.endDate):null})).sort((a,b)=>a.startDate.localeCompare(b.startDate));
+ const price=(grade,index,kind)=>{const rates=window.residenceGradePriceMap?.[String(grade||"").trim()];const arr=kind==="weekly"?rates?.weeklyPrices:rates?.dailyPrices;const fallback=kind==="weekly"?rates?.weeklyPrice:rates?.dailyPrice;const v=Number(arr?.[Math.min(index,19)]??fallback);return Number.isFinite(v)&&v>0?v:Number(kind==="weekly"?(tariffs[0]||0):dailyRate||0);};
+ const periods=[];let running=0;
+ for(let i=0;i<gradePeriods.length;i++){
+  const p=gradePeriods[i],from=p.startDate<start?start:p.startDate,toRaw=p.endDate&&p.endDate<end?p.endDate:end;
+  const next=gradePeriods[i+1]?.startDate;if(next&&toRaw>=next){} 
+  const to=toRaw;
+  if(to<from||from>end)continue;
+  const count=Math.floor((dateOnly(to)-dateOnly(from))/86400000)+1;
+  const complete=Math.floor(count/7),partial=count%7;
+  let amount=Array.from({length:complete},(_,j)=>price(p.grade,j,"weekly")).reduce((a,b)=>a+b,0)+partial*price(p.grade,complete,"daily");
+  running+=amount;periods.push({grade:p.grade,startDate:from,endDate:to,days:count,amount,weeklyPrice:price(p.grade,0,"weekly")});
+ }
+ let settlement=running;
+ if(days<7){
+  const firstWeekGrades=gradePeriods.filter(p=>p.startDate<=end&&(!p.endDate||p.endDate>=start)).map(p=>String(p.grade||""));
+  const highest=firstWeekGrades.reduce((best,g)=>price(g,0,"weekly")>price(best,0,"weekly")?g:best,firstWeekGrades[0]||patient.grade);
+  settlement=price(highest,0,"weekly");
+ }
+ if(patient?.medicalExitException&&end===patient.dischargeDate)settlement=0;
+ return {days,running,settlement,periods};
 }
 function calculate(){
  const startEl=document.getElementById('admissionDate'),asOfEl=document.getElementById('asOfDate');
@@ -865,8 +916,10 @@ function printAccountStatement(){
  const grade=(p.grade||'—')+(p.gradeCode?' ('+p.gradeCode+')':'');
  const isDischarged=p.status==="discharged"||p.status==="graduated";
  const stayStatus=isDischarged?"تاريخ الخروج: "+fmt(p.dischargeDate):"مازال موجود حتى تاريخ: "+fmt(localDateValue());
+ const gradePeriods=Array.isArray(p.residenceGradePeriods)&&p.residenceGradePeriods.length?p.residenceGradePeriods:[{grade:p.grade,startDate:p.admissionDate,endDate:p.dischargeDate||localDateValue()}];
+ const gradePeriodRows=gradePeriods.map(x=>"<tr><td>"+fmt(x.startDate)+"</td><td>"+fmt(x.endDate||p.dischargeDate||localDateValue())+"</td><td>"+esc(x.grade||"—")+"</td></tr>").join("");
  const w=window.open('','_blank');if(!w){alert('اسمح بفتح نافذة الطباعة لهذا الموقع ثم حاول مرة أخرى.');return;}
- w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>بيان تكاليف</title><style>body{font-family:Tahoma,Arial,sans-serif;color:#302923;margin:25px;font-size:14px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:4px solid #4fa66a;padding-bottom:12px;margin-bottom:20px}h1{text-align:center;font-size:23px;margin:0}.stay-note{margin:12px 0 18px;line-height:2;font-size:16px;font-weight:700;color:#302923;background:#f5f8f5;border-right:4px solid #4fa66a;padding:10px 12px}h2{font-size:17px;margin:22px 0 8px}table{width:100%;border-collapse:collapse;margin:8px 0 18px}td,th{border:1px solid #b9c8bd;padding:9px;text-align:right}th{background:#edf6ef}.empty{text-align:center;color:#777}.sign{margin-top:55px;text-align:left}.identity{font-weight:bold;color:#755044}.stay-note{margin:6px 0 10px;line-height:1.8}@media print{body{margin:12mm}}</style></head><body><header><div class="identity">دار الحياة<br>حسابات الإقامة الداخلية</div><h1>بيان تكاليف</h1><div>تاريخ الإصدار: '+fmt(localDateValue())+'</div></header><h2>بيانات الحالة</h2><table><tr><th>اسم المريض</th><td>'+esc(patientName)+'</td><th>كود المريض</th><td>'+esc(p.code||'—')+'</td></tr><tr><th>درجة الإقامة</th><td>'+esc(grade)+'</td><th>تاريخ الدخول</th><td>'+fmt(p.admissionDate)+'</td></tr><tr><th>تاريخ الخروج</th><td colspan="3">'+esc(stayStatus)+'</td></tr></table><h2>مدفوعات الإقامة</h2><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>'+tableRows(rows.stay||[])+'</tbody></table><p class="stay-note">المبالغ المدفوعة تحت حساب:<br>الإقامة الداخلية - الإشراف الطبي - الرعاية التمريضية - الأدوية والمستلزمات الطبية - الفحوصات المعملية - رسوم المجلس الإقليمي.</p><h2>مدفوعات كانتين</h2><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>'+tableRows(canteenPayments)+'</tbody></table><h2>حساب التأمين المستقل</h2><p>المسدد: '+money(insurance.deposited)+' — المسترد: '+money(insurance.refunded)+' — الرصيد: '+money(insurance.balance)+'</p><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>'+tableRows(insurance.transactions.map(x=>({date:x.transactionDate||x.paymentDate||x.depositDate,description:x.transactionType==="insurance_refund"||x.transactionType==="refund"?"رد التأمين":"إيداع التأمين",amount:x.amount})))+'</tbody></table><div class="sign">توقيع موظف الاستقبال: ....................................</div><script>window.onload=function(){window.print()}<\\/script></body></html>');
+ w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>بيان تكاليف</title><style>body{font-family:Tahoma,Arial,sans-serif;color:#302923;margin:25px;font-size:14px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:4px solid #4fa66a;padding-bottom:12px;margin-bottom:20px}h1{text-align:center;font-size:23px;margin:0}.stay-note{margin:12px 0 18px;line-height:2;font-size:16px;font-weight:700;color:#302923;background:#f5f8f5;border-right:4px solid #4fa66a;padding:10px 12px}h2{font-size:17px;margin:22px 0 8px}table{width:100%;border-collapse:collapse;margin:8px 0 18px}td,th{border:1px solid #b9c8bd;padding:9px;text-align:right}th{background:#edf6ef}.empty{text-align:center;color:#777}.sign{margin-top:55px;text-align:left}.identity{font-weight:bold;color:#755044}.stay-note{margin:6px 0 10px;line-height:1.8}@media print{body{margin:12mm}}</style></head><body><header><div class="identity">دار الحياة<br>حسابات الإقامة الداخلية</div><h1>بيان تكاليف</h1><div>تاريخ الإصدار: '+fmt(localDateValue())+'</div></header><h2>بيانات الحالة</h2><table><tr><th>اسم المريض</th><td>'+esc(patientName)+'</td><th>كود المريض</th><td>'+esc(p.code||'—')+'</td></tr><tr><th>درجة الإقامة</th><td>'+esc(grade)+'</td><th>تاريخ الدخول</th><td>'+fmt(p.admissionDate)+'</td></tr><tr><th>تاريخ الخروج</th><td colspan="3">'+esc(stayStatus)+'</td></tr></table><h2>فترات درجات الإقامة</h2><table><thead><tr><th>من</th><th>إلى</th><th>الدرجة</th></tr></thead><tbody>'+gradePeriodRows+'</tbody></table><h2>مدفوعات الإقامة</h2><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>'+tableRows(rows.stay||[])+'</tbody></table><p class="stay-note">المبالغ المدفوعة تحت حساب:<br>الإقامة الداخلية - الإشراف الطبي - الرعاية التمريضية - الأدوية والمستلزمات الطبية - الفحوصات المعملية - رسوم المجلس الإقليمي.</p><h2>مدفوعات كانتين</h2><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>'+tableRows(canteenPayments)+'</tbody></table><h2>حساب التأمين المستقل</h2><p>المسدد: '+money(insurance.deposited)+' — المسترد: '+money(insurance.refunded)+' — الرصيد: '+money(insurance.balance)+'</p><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>'+tableRows(insurance.transactions.map(x=>({date:x.transactionDate||x.paymentDate||x.depositDate,description:x.transactionType==="insurance_refund"||x.transactionType==="refund"?"رد التأمين":"إيداع التأمين",amount:x.amount})))+'</tbody></table><div class="sign">توقيع موظف الاستقبال: ....................................</div><script>window.onload=function(){window.print()}<\\/script></body></html>');
  w.document.close();
 }
 async function quickExpense(type,amountId,descId,extraId){
