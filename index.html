@@ -1955,6 +1955,64 @@ window.renderPatientFinancialLedger=function(p){
  set("financeStayDue",fmt(due));set("financeStayPaid",fmt(paid));set("financeStayRemaining",fmt(Math.max(0,due-paid)));
  set("financeCanteenDeposited",fmt(deposited));set("financeCanteenSpent",fmt(withdrawn));set("financeCanteenBalance",fmt(deposited-withdrawn));
 };
+window.saveFinancialAdjustment=async function(patient,payload){
+ if(!authenticatedOwner)throw new Error("هذه العملية متاحة للمالك فقط.");
+ const patientCollection=patient?.storageCollection||(patient?.demoOnly?"demo_patients":"patients");
+ const isDemo=patientCollection==="demo_patients";
+ const patientId=String(patient?.firestoreDocId||patient?.id||"");
+ const allowed=new Set(["residence","canteen_funding","canteen_spending"]);
+ const amount=Number(payload?.amount),reason=String(payload?.reason||"").trim();
+ if(!patientId||!patient?.code)throw new Error("تعذر تحديد ملف المريض.");
+ if(patient.status!=="admitted")throw new Error("لا يمكن إضافة تصحيح مالي بعد اعتماد الخروج.");
+ if(!allowed.has(payload?.accountType)||!Number.isFinite(amount)||amount===0||!reason)throw new Error("نوع التسوية أو المبلغ أو سبب التصحيح غير صالح.");
+ const patientRef=doc(db,patientCollection,patientId);
+ const adjustmentRef=doc(collection(db,isDemo?"demo_financial_adjustments":"financial_adjustments"));
+ const auditRef=doc(collection(db,isDemo?"demo_audit_logs":"audit_logs"));
+ await runTransaction(db,async tx=>{
+  const snapshot=await tx.get(patientRef);
+  if(!snapshot.exists()||snapshot.data().code!==patient.code)throw new Error("تعذر مطابقة ملف المريض.");
+  const current=snapshot.data(),version=Number(current.financialLedgerVersion||0);
+  if(current.status!=="admitted")throw new Error("لا يمكن إضافة تصحيح مالي بعد اعتماد الخروج.");
+  if(version!==Number(payload.ledgerVersion))throw new Error("تغير الحساب المالي منذ مراجعته. حدّث الحساب ثم أعد التصحيح.");
+  const nextVersion=version+1;
+  const row={patientId:current.patientId??patient.patientId??patientId,patientDocumentId:patientId,patientCode:patient.code,patientName:current.fullName||current.name||patient.fullName||"",accountType:payload.accountType,amount,reason,transactionDate:payload.transactionDate||localDateValue(),demoOnly:isDemo,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid};
+  tx.set(patientRef,{financialLedgerVersion:nextVersion,financialLedgerUpdatedAt:serverTimestamp()},{merge:true});
+  tx.set(adjustmentRef,row);
+  tx.set(auditRef,{action:"financial_adjustment_added",entityType:"financial_adjustment",entityId:adjustmentRef.id,patientId,patientCode:patient.code,accountType:payload.accountType,amount,reason,actorUid:authenticatedOwner.uid,createdAt:serverTimestamp()});
+  patient.financialLedgerVersion=nextVersion;
+ });
+ return adjustmentRef.id;
+};
+async function correctFinancialLedger(){
+ const patient=selectedPatient||window.currentFinancialPatient;
+ if(!patient){alert("افتح ملف المريض أولًا.");return;}
+ if(patient.status!=="admitted"){alert("لا يمكن تعديل حساب ملف تم اعتماد خروجه.");return;}
+ if(!authenticatedOwner){alert("هذه العملية متاحة للمالك فقط.");return;}
+ try{
+  await window.refreshPatientFinancialLedger?.(patient,{force:true});
+  if(window.financialLedgerFresh!==true)throw new Error("تعذر تحميل دفتر الحساب كاملًا؛ لم نسمح بالتصحيح.");
+  const selection=prompt("اختر الحساب المراد تصحيحه:\n1 - الإقامة\n2 - إيداع الكانتين\n3 - مصروفات الكانتين");
+  if(selection===null)return;
+  const accountType=({"1":"residence","2":"canteen_funding","3":"canteen_spending"})[selection.trim()];
+  if(!accountType)throw new Error("اختيار الحساب غير صحيح.");
+  const amountText=prompt("اكتب قيمة التصحيح بالجنيه. الموجب يزيد الحركة، والسالب يخفضها أو يعكس جزءًا منها:");
+  if(amountText===null)return;
+  const amount=Number(amountText);
+  if(!Number.isFinite(amount)||amount===0)throw new Error("أدخل مبلغًا صحيحًا غير صفري.");
+  const reason=prompt("سبب التصحيح (إلزامي):");
+  if(reason===null)return;
+  if(!reason.trim())throw new Error("سبب التصحيح مطلوب.");
+  const rows=window.getPatientLedgerRows(patient),sum=items=>items.reduce((total,row)=>total+Number(row.amount||0),0);
+  const stayBalance=sum(rows.stay);
+  const fundingBalance=sum(rows.canteen.filter(row=>row.deposit));
+  const spendingBalance=sum(rows.canteen.filter(row=>!row.deposit));
+  const balance=accountType==="residence"?stayBalance:accountType==="canteen_funding"?fundingBalance:spendingBalance;
+  if(balance+amount< -0.001)throw new Error("التصحيح سيجعل رصيد الحساب سالبًا؛ راجع المبلغ.");
+  await window.saveFinancialAdjustment(patient,{accountType,amount,reason:reason.trim(),transactionDate:localDateValue(),ledgerVersion:patient.financialLedgerVersion});
+  await window.refreshPatientFinancialLedger?.(patient,{force:true});
+  alert("تم تسجيل التصحيح كحركة مالية جديدة وربطه بدفتر الحساب وسجل المراجعة دون تعديل أي حركة أصلية.");
+ }catch(error){alert("تعذر تسجيل التصحيح المالي: "+(error?.code||error?.message||"خطأ غير معروف"));}
+}
 window.savePatientExpenseEntry=async function(entry){
  if(!authenticatedOwner)throw new Error("انتهت جلسة المالك.");
  window.assertResidencePatientEditable?.(entry?.patientCode);
