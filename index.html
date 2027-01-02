@@ -272,6 +272,7 @@ function prepareExitForm(){
  if(patient.status==="discharged"){if(out)out.textContent="هذا الملف مسجل كخريج ولا يمكن تنفيذ خروج جديد له.";return;}
  const rows=window.getPatientLedgerRows?.(patient)||{stay:[],canteen:[]};
  const stayPaid=rows.stay.reduce((sum,row)=>sum+Number(row.amount||0),0);
+ const residenceDiscount=(rows.adjustments||[]).filter(row=>row.accountType==="residence_discount"||row.discountKey).reduce((sum,row)=>sum+Math.abs(Number(row.amount||0)),0);
  const canteenDeposits=rows.canteen.filter(row=>row.deposit).reduce((sum,row)=>sum+Number(row.amount||0),0);
  const canteenSpent=rows.canteen.filter(row=>!row.deposit).reduce((sum,row)=>sum+Number(row.amount||0),0);
  const exitDate=localDateValue();
@@ -289,7 +290,7 @@ function prepareExitForm(){
  put("exitPatientGrade",(patient.grade||"—")+" ("+(patient.gradeCode||"—")+")");
  put("exitStayDuration",cost.days+" يومًا");
  const set=(id,value)=>{const el=document.getElementById(id);if(el)el.value=String(value);};
- set("exitStayTotal",cost.settlement);
+ set("exitStayTotal",Math.max(0,cost.settlement-residenceDiscount));
  set("exitStayPreviouslyPaid",stayPaid);
  set("exitStayPaid",0);
  set("exitCanteenTotal",canteenSpent);
@@ -1609,11 +1610,13 @@ window.completeResidenceDischarge=async function(patient,payload){
   const allLedgerRows=[...stayRows,...canteenDepositRows,...canteenWithdrawalRows,...expenseRows,...adjustmentRows];
   const invalidLedgerRows=allLedgerRows.filter(row=>!window.isPatientLedgerEntryForPatient?.(row,ledgerPatient));
   if(invalidLedgerRows.length)throw new Error("توجد حركات مالية بكود المريض نفسه لكن بهوية أو بيئة مختلفة؛ أوقفنا الخروج حتى لا تُنسب حركة لملف آخر.");
-  const residenceAdjustments=adjustmentRows.filter(row=>row.accountType==="residence");
+  const residenceAdjustments=adjustmentRows.filter(row=>row.accountType==="residence"&&!row.discountKey);
+  const residenceDiscountAdjustments=adjustmentRows.filter(row=>row.accountType==="residence_discount"||row.discountKey);
   const canteenFundingAdjustments=adjustmentRows.filter(row=>row.accountType==="canteen_funding");
   const canteenSpendingAdjustments=adjustmentRows.filter(row=>row.accountType==="canteen_spending");
-  if(adjustmentRows.some(row=>!["residence","canteen_funding","canteen_spending"].includes(row.accountType)||!Number.isFinite(Number(row.amount))||Number(row.amount)===0||!String(row.reason||"").trim()))throw new Error("توجد تسوية مالية غير صالحة أو غير مكتملة؛ أوقفنا الخروج.");
+  if(adjustmentRows.some(row=>!["residence","residence_discount","canteen_funding","canteen_spending"].includes(row.accountType)||!Number.isFinite(Number(row.amount))||Number(row.amount)===0||!String(row.reason||"").trim()))throw new Error("توجد تسوية مالية غير صالحة أو غير مكتملة؛ أوقفنا الخروج.");
   const currentStayPaid=sum(stayRows)+sum(residenceAdjustments);
+  const currentResidenceDiscount=sum(residenceDiscountAdjustments.map(row=>Math.abs(Number(row.amount||0))));
   const currentCanteenDeposited=sum(canteenDepositRows)+sum(canteenFundingAdjustments);
   const automaticLaundry=window.getAutomaticLaundryEntries?.({...patient,...patientData},expenseRows)||[];
   const currentCanteenSpent=sum(canteenWithdrawalRows)+sum(expenseRows)+sum(automaticLaundry)+sum(canteenSpendingAdjustments);
@@ -1734,7 +1737,7 @@ window.saveReferralResidenceDiscount=async function(patient,data){
   const nextVersion=currentVersion+1;
   tx.set(patientRef,{financialLedgerVersion:nextVersion,financialLedgerUpdatedAt:serverTimestamp(),updatedAt:serverTimestamp(),updatedBy:authenticatedOwner.uid},{merge:true});
   tx.set(discountRef,row);
-  tx.set(residenceAdjustmentRef,{patientId:latest.patientId??patient.patientId??patient.firestoreDocId,patientDocumentId:patient.firestoreDocId,patientCode:patient.code,patientName:latest.fullName||latest.name||patientName,accountType:"residence",amount:-total,reason:"خصم إقامة لصالح المريض — "+reason,transactionDate:effectiveDate,discountKey:key,discountAllocation:{doctorShareAmount:doctorShare,centerShareAmount:centerShare,referralDoctorId:doctorId},demoOnly:isDemo,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
+  tx.set(residenceAdjustmentRef,{patientId:latest.patientId??patient.patientId??patient.firestoreDocId,patientDocumentId:patient.firestoreDocId,patientCode:patient.code,patientName:latest.fullName||latest.name||patientName,accountType:"residence_discount",amount:total,reason:"خصم إقامة لصالح المريض — "+reason,transactionDate:effectiveDate,discountKey:key,discountAllocation:{doctorShareAmount:doctorShare,centerShareAmount:centerShare,referralDoctorId:doctorId},demoOnly:isDemo,createdAt:serverTimestamp(),createdBy:authenticatedOwner.uid});
   tx.set(auditRef,audit);
  });
  patient.financialLedgerVersion=currentVersion+1;
@@ -2123,7 +2126,8 @@ window.getPatientLedgerRows=function(p){
  const adjustments=(window.residenceFinancialAdjustmentEntries||[]).filter(match);
  adjustments.forEach(x=>{
   const amount=Number(x.amount||0),date=x.transactionDate||x.adjustmentDate;
-  if(x.accountType==="residence")stay.push({date,description:"تصحيح مالي للإقامة: "+x.reason,amount,adjustment:true});
+  if(x.accountType==="residence"&&!x.discountKey)stay.push({date,description:"تصحيح مالي للإقامة: "+x.reason,amount,adjustment:true});
+  else if(x.accountType==="residence_discount"||x.discountKey){}
   else if(x.accountType==="canteen_funding")canteen.push({date,description:"تسوية إيداع كانتين: "+x.reason,amount,deposit:true,adjustment:true});
   else if(x.accountType==="canteen_spending")canteen.push({date,description:"تسوية مصروف كانتين: "+x.reason,amount,withdrawal:true,adjustment:true});
  });
@@ -2141,7 +2145,8 @@ window.renderPatientFinancialLedger=function(p){
  const start=String(p.admissionDate||document.getElementById("admissionDate")?.value||"");
  const end=String(document.getElementById("asOfDate")?.value||localDateValue());
  const billing=calculateResidenceCharge(p,end,p.status==="discharged"?"settlement":"running");
- const due=billing.days? (p.status==="discharged"?billing.settlement:billing.running):0;
+ const residenceDiscount=(rows.adjustments||[]).filter(x=>x.accountType==="residence_discount"||x.discountKey).reduce((sum,x)=>sum+Math.abs(Number(x.amount||0)),0);
+ const due=Math.max(0,billing.days? (p.status==="discharged"?billing.settlement:billing.running)-residenceDiscount:0);
  const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
  set("financeStayDue",fmt(due));set("financeStayPaid",fmt(paid));set("financeStayRemaining",fmt(Math.max(0,due-paid)));
  set("financeCanteenDeposited",fmt(deposited));set("financeCanteenSpent",fmt(withdrawn));set("financeCanteenBalance",fmt(deposited-withdrawn));
