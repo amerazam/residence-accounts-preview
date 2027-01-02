@@ -662,7 +662,7 @@ async function correctResidenceGrade(){
 }
 async function transferResidenceGrade(){
  const p=selectedPatient||window.currentFinancialPatient;if(!p||p.status==="discharged"){alert("افتح ملف مريض مقيم أولًا.");return;}
- const date=prompt("تاريخ بدء الدرجة الجديدة بصيغة YYYY-MM-DD",localDateValue());if(!date||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||date<p.admissionDate){alert("تاريخ النقل غير صحيح.");return;}
+ const date=prompt("تاريخ بدء الدرجة الجديدة بصيغة YYYY-MM-DD",localDateValue());if(!date||!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<p.admissionDate){alert("تاريخ النقل غير صحيح.");return;}
  const grade=prompt("اكتب الدرجة الجديدة: فردي، زوجي، جماعي، VIP");if(!grade)return;
  if(!["فردي","زوجي","جماعي","VIP"].includes(grade.trim())){alert("درجة الإقامة غير صحيحة.");return;}
  const reason=prompt("سبب النقل (إلزامي):");if(!reason)return;
@@ -855,7 +855,7 @@ function grades(){let w=document.getElementById('dept').value==='حريم';docum
 function dateOnly(s){const [y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)}
 function calculateResidenceCharge(patient,endDate,mode="settlement"){
  const start=String(patient?.admissionDate||""),end=String(endDate||"");
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(start)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(end)||end<start)return {days:0,running:0,settlement:0,periods:[]};
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||end<start)return {days:0,running:0,settlement:0,periods:[]};
  const days=Math.floor((dateOnly(end)-dateOnly(start))/86400000)+1;
  const gradePeriods=(Array.isArray(patient.residenceGradePeriods)&&patient.residenceGradePeriods.length?patient.residenceGradePeriods:[{grade:patient.grade,startDate:start,endDate:null}]).map(x=>({...x,startDate:String(x.startDate||start),endDate:x.endDate?String(x.endDate):null})).sort((a,b)=>a.startDate.localeCompare(b.startDate));
  const price=(grade,index,kind)=>{const rates=window.residenceGradePriceMap?.[String(grade||"").trim()];const arr=kind==="weekly"?rates?.weeklyPrices:rates?.dailyPrices;const fallback=kind==="weekly"?rates?.weeklyPrice:rates?.dailyPrice;const v=Number(arr?.[Math.min(index,19)]??fallback);return Number.isFinite(v)&&v>0?v:Number(kind==="weekly"?(tariffs[0]||0):dailyRate||0);};
@@ -872,7 +872,8 @@ function calculateResidenceCharge(patient,endDate,mode="settlement"){
  }
  let settlement=running;
  if(days<7){
-  const firstWeekEnd=new Date(dateOnly(start)+6*86400000).toISOString().slice(0,10);\n  const firstWeekGrades=gradePeriods.filter(p=>p.startDate<=firstWeekEnd&&(!p.endDate||p.endDate>=start)).map(p=>String(p.grade||""));
+  const firstWeekEnd=new Date(dateOnly(start)+6*86400000).toISOString().slice(0,10);
+  const firstWeekGrades=gradePeriods.filter(p=>p.startDate<=firstWeekEnd&&(!p.endDate||p.endDate>=start)).map(p=>String(p.grade||""));
   const highest=firstWeekGrades.reduce((best,g)=>price(g,0,"weekly")>price(best,0,"weekly")?g:best,firstWeekGrades[0]||patient.grade);
   settlement=price(highest,0,"weekly");
  }
@@ -1964,9 +1965,9 @@ window.updateResidencePatientProfile=async function(patient,payload){
  if(!authenticatedOwner)throw new Error("انتهت جلسة المالك.");
  window.assertResidencePatientEditable?.(patient?.code);
  if(!patient?.firestoreDocId||!patient?.code)throw new Error("تعذر تحديد ملف المريض.");
- if(!/^\\d{14}$/.test(String(payload.nationalId||"")))throw new Error("الرقم القومي يجب أن يتكون من 14 رقمًا.");
+ if(!/^\d{14}$/.test(String(payload.nationalId||"")))throw new Error("الرقم القومي يجب أن يتكون من 14 رقمًا.");
  if(!String(payload.fullName||"").trim()||!String(payload.admissionDate||""))throw new Error("الاسم وتاريخ الدخول مطلوبان.");
- if(!/^\\d{11}$/.test(String(payload.phone||"")))throw new Error("رقم الهاتف يجب أن يتكون من 11 رقمًا.");
+ if(!/^\d{11}$/.test(String(payload.phone||"")))throw new Error("رقم الهاتف يجب أن يتكون من 11 رقمًا.");
  if(!String(payload.guarantorName||"").trim()||!String(payload.relationship||"").trim())throw new Error("اسم الضامن وصلة القرابة مطلوبان.");
  const dailyLimit=Number(payload.canteenAgreement?.dailyLimit);
  if(!Number.isFinite(dailyLimit)||dailyLimit<0)throw new Error("حد الإنفاق اليومي غير صالح.");
