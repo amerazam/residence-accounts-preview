@@ -878,23 +878,23 @@ function calculateResidenceCharge(patient,endDate,mode="settlement"){
  const days=Math.floor((dateOnly(end)-dateOnly(start))/86400000)+1;
  const gradePeriods=(Array.isArray(patient.residenceGradePeriods)&&patient.residenceGradePeriods.length?patient.residenceGradePeriods:[{grade:patient.grade,startDate:start,endDate:null}]).map(x=>({...x,startDate:String(x.startDate||start),endDate:x.endDate?String(x.endDate):null})).sort((a,b)=>a.startDate.localeCompare(b.startDate));
  const price=(grade,index,kind)=>{const rates=window.residenceGradePriceMap?.[String(grade||"").trim()];const arr=kind==="weekly"?rates?.weeklyPrices:rates?.dailyPrices;const fallback=kind==="weekly"?rates?.weeklyPrice:rates?.dailyPrice;const v=Number(arr?.[Math.min(index,19)]??fallback);return Number.isFinite(v)&&v>0?v:Number(kind==="weekly"?(tariffs[0]||0):dailyRate||0);};
- const periods=[];let running=0;
+ const periods=[];let running=0,settlement=0;
  if(!gradePeriods.length||gradePeriods[0].startDate>start)return {days:0,running:0,settlement:0,periods:[]};
  for(let i=0;i<gradePeriods.length;i++){
   const p=gradePeriods[i],next=gradePeriods[i+1];
   if(next&&p.endDate&&(dateOnly(p.endDate)+86400000!==dateOnly(next.startDate)))return {days:0,running:0,settlement:0,periods:[]};
   const from=p.startDate<start?start:p.startDate;
   const inferredEnd=next&&!p.endDate?new Date(dateOnly(next.startDate)-86400000).toISOString().slice(0,10):p.endDate;
-  const toRaw=inferredEnd&&inferredEnd<end?inferredEnd:end;
-  const to=toRaw;
+  const to=inferredEnd&&inferredEnd<end?inferredEnd:end;
   if(to<from||from>end)continue;
   const count=Math.floor((dateOnly(to)-dateOnly(from))/86400000)+1;
   const complete=Math.floor(count/7),partial=count%7;
-  let amount=mode==="running"?Array.from({length:Math.ceil(count/7)},(_,j)=>price(p.grade,j,"weekly")).reduce((a,b)=>a+b,0):Array.from({length:complete},(_,j)=>price(p.grade,j,"weekly")).reduce((a,b)=>a+b,0)+partial*price(p.grade,complete,"daily");
-  running+=amount;periods.push({grade:p.grade,startDate:from,endDate:to,days:count,amount,weeklyPrice:price(p.grade,0,"weekly")});
+  const runningAmount=Array.from({length:Math.ceil(count/7)},(_,j)=>price(p.grade,j,"weekly")).reduce((a,b)=>a+b,0);
+  const settlementAmount=Array.from({length:complete},(_,j)=>price(p.grade,j,"weekly")).reduce((a,b)=>a+b,0)+partial*price(p.grade,complete,"daily");
+  running+=runningAmount;settlement+=settlementAmount;
+  periods.push({grade:p.grade,startDate:from,endDate:to,days:count,amount:mode==="running"?runningAmount:settlementAmount,runningAmount,settlementAmount,weeklyPrice:price(p.grade,0,"weekly")});
  }
  if(!periods.length||periods[periods.length-1].endDate<end)return {days:0,running:0,settlement:0,periods:[]};
- let settlement=running;
  if(days<7){
   const firstWeekEnd=new Date(dateOnly(start)+6*86400000).toISOString().slice(0,10);
   const firstWeekGrades=gradePeriods.filter(p=>p.startDate<=firstWeekEnd&&(!p.endDate||p.endDate>=start)).map(p=>String(p.grade||""));
